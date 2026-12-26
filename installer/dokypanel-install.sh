@@ -135,10 +135,10 @@ preflight() {
     fi
 
     local pub_ip="" mail_host="mail.${SERVER_HOSTNAME}"
-    pub_ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')"
+    pub_ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}' || true)"
     local h ips
     for h in "$PANEL_HOST" "$mail_host"; do
-        ips="$(getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')"
+        ips="$(getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
         if [[ -z "$ips" ]]; then
             warn "A(z) ${h} még nem oldódik fel (nincs A rekord). Let's Encrypt helyett önaláírt tanúsítvány készül; a DNS beállítása után a tanúsítvány a panelről vagy a megfelelő szakasz újrafuttatásával igényelhető."
         elif [[ -n "$pub_ip" && "$ips" != *"$pub_ip"* ]]; then
