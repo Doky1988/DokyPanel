@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Database;
 use App\Models\MetricSample;
+use App\Models\Site;
 use App\Services\AgentClient;
 use App\Services\AgentException;
 use Illuminate\Support\Carbon;
@@ -45,9 +47,10 @@ class DashboardController extends Controller
             'chart' => $chart,
             'certs' => $expiring,
             'kpi' => [
-                'sites' => 0,
+                'sites' => Site::count(),
+                'sites_active' => Site::where('enabled', true)->count(),
                 'mailboxes' => 0,
-                'databases' => 0,
+                'databases' => Database::count(),
                 'certs' => count($certs),
             ],
         ]);

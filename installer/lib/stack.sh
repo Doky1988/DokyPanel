@@ -39,6 +39,14 @@ stage_stack() {
         roundcube roundcube-mysql roundcube-plugins \
         certbot
 
+    # Graceful PHP-FPM reload: finish in-flight requests (e.g. the panel request that
+    # triggered a website change) instead of terminating workers immediately.
+    for v in $PHP_VERSIONS; do
+        if [[ -f "/etc/php/${v}/fpm/php-fpm.conf" ]] && ! grep -q '^process_control_timeout' "/etc/php/${v}/fpm/php-fpm.conf"; then
+            sed -i '/^\[global\]/a process_control_timeout = 10s' "/etc/php/${v}/fpm/php-fpm.conf"
+        fi
+    done
+
     log "PHP CLI alapértelmezett verzió: $DEFAULT_PHP"
     update-alternatives --set php "/usr/bin/php${DEFAULT_PHP}" >>"$LOG_FILE" 2>&1 || true
 
@@ -66,6 +74,12 @@ acl dokypanel-local {
     ::1;
 };
 
+include "/etc/bind/rndc.key";
+
+controls {
+    inet 127.0.0.1 port 953 allow { 127.0.0.1; } keys { "rndc-key"; };
+};
+
 options {
     directory "/var/cache/bind";
 
@@ -85,7 +99,6 @@ options {
     version none;
 };
 
-controls { };
 EOF
     mkdir -p /etc/bind/zones
     chown bind:bind /etc/bind/zones
@@ -147,6 +160,13 @@ EOF
     run_quiet systemctl enable --now redis-server rspamd clamav-freshclam
     run_quiet systemctl restart rspamd
     run_quiet systemctl restart dovecot
+
+    log "Tűzfal: FTP és DNS portok megnyitása"
+    ufw allow 21/tcp >>"$LOG_FILE" 2>&1 || true
+    ufw allow 40110:40210/tcp >>"$LOG_FILE" 2>&1 || true
+    ufw allow 53/tcp >>"$LOG_FILE" 2>&1 || true
+    ufw allow 53/udp >>"$LOG_FILE" 2>&1 || true
+    ufw reload >>"$LOG_FILE" 2>&1 || true
 
     log "Stack telepítve."
 }

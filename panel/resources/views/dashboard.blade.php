@@ -37,7 +37,7 @@
     </div>
     <div class="actions">
         <a class="btn" href="{{ route('module', 'levelezes') }}"><svg class="ic"><use href="#i-mail"></use></svg>Új postafiók</a>
-        <a class="btn primary" href="{{ route('module', 'weboldalak') }}"><svg class="ic"><use href="#i-plus"></use></svg>Új weboldal</a>
+        <a class="btn primary" href="{{ route('sites.create') }}"><svg class="ic"><use href="#i-plus"></use></svg>Új weboldal</a>
     </div>
 </div>
 
@@ -52,7 +52,7 @@
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Weboldalak</span><span class="icon-chip teal"><svg class="ic"><use href="#i-globe"></use></svg></span></div>
         <div class="kpi-value">{{ $kpi['sites'] }}</div>
-        <div class="kpi-foot">Az M1 mérföldkőben érhető el</div>
+        <div class="kpi-foot">{{ $kpi['sites_active'] }} aktív</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Postafiókok</span><span class="icon-chip blue"><svg class="ic"><use href="#i-mail"></use></svg></span></div>
@@ -62,7 +62,7 @@
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Adatbázisok</span><span class="icon-chip violet"><svg class="ic"><use href="#i-database"></use></svg></span></div>
         <div class="kpi-value">{{ $kpi['databases'] }}</div>
-        <div class="kpi-foot">Az M1 mérföldkőben érhető el</div>
+        <div class="kpi-foot">MariaDB 11.8</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Tanúsítványok</span><span class="icon-chip amber"><svg class="ic"><use href="#i-shield-check"></use></svg></span></div>
@@ -227,7 +227,7 @@
                 <div class="card-title">Tanúsítványok</div>
                 <div class="card-sub">Let&rsquo;s Encrypt · automatikus megújítás</div>
             </div>
-            <a class="link" href="{{ route('module', 'tanusitvanyok') }}">Kezelés <svg class="ic" style="width:13px;height:13px"><use href="#i-arrow"></use></svg></a>
+            <a class="link" href="{{ route('certs.index') }}">Kezelés <svg class="ic" style="width:13px;height:13px"><use href="#i-arrow"></use></svg></a>
         </div>
         <div class="card-body" style="padding-top:8px">
             @forelse ($certs as $cert)

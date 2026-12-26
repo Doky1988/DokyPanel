@@ -13,7 +13,25 @@ func (a *Agent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/status", a.handleStatus)
 	mux.HandleFunc("/v1/services", a.handleServices)
 	mux.HandleFunc("/v1/services/", a.handleServiceAction)
+
+	// Certificates
 	mux.HandleFunc("/v1/certs", a.handleCerts)
+	mux.HandleFunc("/v1/certs/issue", a.handleCertIssue)
+
+	// Websites (M1)
+	mux.HandleFunc("/v1/sites/apply", a.handleSiteApply)
+	mux.HandleFunc("/v1/sites/delete", a.handleSiteDelete)
+
+	// DNS zones (M1)
+	mux.HandleFunc("/v1/dns/apply", a.handleDNSApply)
+	mux.HandleFunc("/v1/dns/delete", a.handleDNSDelete)
+
+	// Databases (M1)
+	mux.HandleFunc("/v1/db/apply", a.handleDBApply)
+	mux.HandleFunc("/v1/db/password", a.handleDBPassword)
+	mux.HandleFunc("/v1/db/delete", a.handleDBDelete)
+	mux.HandleFunc("/v1/db/dump", a.handleDBDump)
+
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
 	})

@@ -105,7 +105,9 @@ MAIL_MAILER=log
 MAIL_FROM_ADDRESS="noreply@${SERVER_HOSTNAME}"
 MAIL_FROM_NAME="\${APP_NAME}"
 DOKYPANEL_PANEL_HOST=${PANEL_HOST}
+DOKYPANEL_SERVER_HOSTNAME=${SERVER_HOSTNAME}
 DOKYPANEL_AGENT_SOCKET=/run/dokypanel/agent.sock
+DOKYPANEL_PMA_ENV=${CONF_DIR}/pma.env
 DOKYPANEL_AGENT_TOKEN_FILE=${CONF_DIR}/agent.token
 EOF
 
@@ -159,6 +161,172 @@ EOF
         log "Már létezik felhasználó (${user_count}) – a kezdeti admin fiók nem jön létre újra, a meglévő beállítások (e-mail, jelszó, 2FA) érintetlenek maradnak."
     fi
 
+    # ---------- M1: phpMyAdmin, ProFTPD (SQL + FTPS), service DB users ----------
+    local pma_pass="" ftp_pass=""
+    if [[ -f "$CONF_DIR/pma.env" ]]; then
+        # shellcheck disable=SC1091
+        source "$CONF_DIR/pma.env"
+        pma_pass="${PMA_DB_PASS:-}"
+    fi
+    if [[ -z "$pma_pass" ]]; then
+        pma_pass="$(gen_password 32)"
+        write_conf "$CONF_DIR/pma.env" 0640 root:dokypanel <<EOF
+PMA_DB_USER=dokypanel_pma
+PMA_DB_PASS=${pma_pass}
+EOF
+    fi
+    if [[ -f "$CONF_DIR/ftp.env" ]]; then
+        # shellcheck disable=SC1091
+        source "$CONF_DIR/ftp.env"
+        ftp_pass="${FTP_DB_PASS:-}"
+    fi
+    if [[ -z "$ftp_pass" ]]; then
+        ftp_pass="$(gen_password 32)"
+        write_conf "$CONF_DIR/ftp.env" 0600 root:root <<EOF
+FTP_DB_USER=dokypanel_ftp
+FTP_DB_PASS=${ftp_pass}
+EOF
+    fi
+
+    log "MariaDB szolgáltatás-fiókok (phpMyAdmin, ProFTPD)"
+    mariadb <<SQL >>"$LOG_FILE" 2>&1
+CREATE USER IF NOT EXISTS 'dokypanel_pma'@'localhost' IDENTIFIED BY '${pma_pass}';
+ALTER USER 'dokypanel_pma'@'localhost' IDENTIFIED BY '${pma_pass}';
+GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost' WITH GRANT OPTION;
+CREATE USER IF NOT EXISTS 'dokypanel_ftp'@'localhost' IDENTIFIED BY '${ftp_pass}';
+ALTER USER 'dokypanel_ftp'@'localhost' IDENTIFIED BY '${ftp_pass}';
+GRANT SELECT ON \`${db_name}\`.\`ftp_users\` TO 'dokypanel_ftp'@'localhost';
+FLUSH PRIVILEGES;
+SQL
+
+    log "ProFTPD virtuális FTP (MariaDB + FTPS) beállítása"
+    sed -i -E 's/^#LoadModule mod_sql\.c/LoadModule mod_sql.c/; s/^#LoadModule mod_sql_mysql\.c/LoadModule mod_sql_mysql.c/; s/^#LoadModule mod_tls\.c/LoadModule mod_tls.c/' /etc/proftpd/modules.conf
+    install -d -m 0755 -o proftpd -g nogroup /etc/proftpd/tls
+    install -d -m 0750 -o proftpd -g nogroup /var/log/proftpd
+    if [[ ! -s /etc/proftpd/tls/ftp.key ]]; then
+        openssl req -x509 -nodes -newkey rsa:2048 -days 3650 -subj "/CN=${SERVER_HOSTNAME}" \
+            -addext "subjectAltName=DNS:${SERVER_HOSTNAME},DNS:mail.${SERVER_HOSTNAME},DNS:ftp.${SERVER_HOSTNAME},DNS:${PANEL_HOST}" \
+            -keyout /etc/proftpd/tls/ftp.key -out /etc/proftpd/tls/ftp.crt >>"$LOG_FILE" 2>&1 || die "ProFTPD TLS tanúsítvány generálás sikertelen"
+        chown proftpd:nogroup /etc/proftpd/tls/ftp.key /etc/proftpd/tls/ftp.crt
+        chmod 0644 /etc/proftpd/tls/ftp.key
+        chmod 0644 /etc/proftpd/tls/ftp.crt
+    fi
+    write_conf /etc/proftpd/sql.conf 0600 proftpd:nogroup <<EOF
+# DokyPanel – ProFTPD SQL hitelesítés (virtuális felhasználók a panel adatbázisából)
+SQLBackend mysql
+SQLConnectInfo ${db_name}@localhost ${FTP_DB_USER:-dokypanel_ftp} ${ftp_pass}
+SQLAuthTypes Crypt
+SQLAuthenticate users
+SQLUserInfo ftp_users username password uid gid homedir shell
+SQLUserWhereClause "active = 1"
+SQLMinID 500
+EOF
+    write_conf /etc/proftpd/proftpd.conf 0644 root:root <<'EOF'
+# DokyPanel által kezelt ProFTPD konfiguráció – ne szerkeszd kézzel.
+ServerName "DokyPanel FTP"
+ServerType standalone
+DefaultServer on
+Port 21
+UseIPv6 off
+
+Include /etc/proftpd/modules.conf
+
+User proftpd
+Group nogroup
+Umask 022 022
+AllowOverwrite on
+
+TimeoutNoTransfer 600
+TimeoutStalled 600
+TimeoutIdle 1200
+AllowStoreRestart on
+AllowRetrieveRestart on
+DeleteAbortedStores on
+
+TransferLog /var/log/proftpd/xferlog
+SystemLog /var/log/proftpd/proftpd.log
+SyslogLevel info
+WtmpLog off
+
+RequireValidShell off
+AuthPAM off
+AuthOrder mod_sql.c
+Include /etc/proftpd/sql.conf
+
+# Virtuális felhasználók a saját weboldal-könyvtárukba zárva
+DefaultRoot ~
+
+# FTPS: titkosított kapcsolat kötelező
+<IfModule mod_tls.c>
+    TLSEngine on
+    TLSLog /var/log/proftpd/tls.log
+    TLSProtocol TLSv1.2 TLSv1.3
+    TLSRSACertificateFile /etc/proftpd/tls/ftp.crt
+    TLSRSACertificateKeyFile /etc/proftpd/tls/ftp.key
+    TLSCipherSuite HIGH:!aNULL:!MD5
+    TLSVerifyClient off
+    TLSRequired on
+    # Allow clients that do not reuse the control-channel TLS session on the data channel
+    TLSOptions NoSessionReuseRequired
+</IfModule>
+
+PassivePorts 40110 40210
+EOF
+    proftpd -t >>"$LOG_FILE" 2>&1 || die "proftpd konfiguráció teszt sikertelen"
+    run_quiet systemctl restart proftpd
+
+    log "phpMyAdmin 5.2.3 telepítése"
+    local pma_ver="5.2.3"
+    if [[ ! -f /usr/share/phpmyadmin/index.php ]]; then
+        local tmpd
+        tmpd="$(mktemp -d)"
+        curl -fsSL "https://files.phpmyadmin.net/phpMyAdmin/${pma_ver}/phpMyAdmin-${pma_ver}-all-languages.tar.gz" -o "$tmpd/pma.tar.gz" || die "phpMyAdmin letöltés sikertelen"
+        if curl -fsSL "https://files.phpmyadmin.net/phpMyAdmin/${pma_ver}/phpMyAdmin-${pma_ver}-all-languages.tar.gz.sha256" -o "$tmpd/pma.sha256" 2>/dev/null; then
+            (cd "$tmpd" && printf '%s  pma.tar.gz\n' "$(awk '{print $1}' pma.sha256)" | sha256sum -c - >>"$LOG_FILE" 2>&1) || die "phpMyAdmin SHA256 ellenőrzés sikertelen"
+        fi
+        rm -rf /usr/share/phpmyadmin
+        mkdir -p /usr/share/phpmyadmin
+        tar -xzf "$tmpd/pma.tar.gz" -C /usr/share/phpmyadmin --strip-components=1 || die "phpMyAdmin kicsomagolás sikertelen"
+        rm -rf "$tmpd"
+        chown -R root:root /usr/share/phpmyadmin
+        find /usr/share/phpmyadmin -type d -exec chmod 0755 {} +
+        find /usr/share/phpmyadmin -type f -exec chmod 0644 {} +
+    fi
+    install -d -m 0750 -o root -g dokypanel /etc/phpmyadmin
+    install -d -m 0700 -o dokypanel -g dokypanel /var/lib/phpmyadmin/tmp
+    local blowfish=""
+    if [[ -f /etc/phpmyadmin/config.inc.php ]]; then
+        blowfish="$(grep -oP "blowfish_secret'\] = '\\K[^']+" /etc/phpmyadmin/config.inc.php || true)"
+    fi
+    [[ -z "$blowfish" ]] && blowfish="$(gen_secret 32)"
+    write_conf /etc/phpmyadmin/config.inc.php 0640 root:dokypanel <<EOF
+<?php
+declare(strict_types=1);
+
+// DokyPanel által generált phpMyAdmin konfiguráció – ne szerkeszd kézzel.
+\$cfg['blowfish_secret'] = '${blowfish}';
+\$cfg['TempDir'] = '/var/lib/phpmyadmin/tmp';
+\$cfg['UploadDir'] = '';
+\$cfg['SaveDir'] = '';
+\$cfg['PmaNoRelation_DisableWarning'] = true;
+\$cfg['VersionCheck'] = false;
+\$cfg['SendErrorReports'] = 'never';
+
+\$i = 0;
+\$i++;
+\$cfg['Servers'][\$i]['host'] = '127.0.0.1';
+\$cfg['Servers'][\$i]['port'] = '3306';
+\$cfg['Servers'][\$i]['auth_type'] = 'signon';
+\$cfg['Servers'][\$i]['SignonSession'] = 'dokypanel_pma';
+\$cfg['Servers'][\$i]['SignonURL'] = 'https://${PANEL_HOST}/login';
+\$cfg['Servers'][\$i]['LogoutURL'] = 'https://${PANEL_HOST}/';
+\$cfg['Servers'][\$i]['AllowNoPassword'] = false;
+\$cfg['Servers'][\$i]['compress'] = false;
+\$cfg['Servers'][\$i]['AllowRoot'] = false;
+EOF
+    chown root:dokypanel /etc/phpmyadmin/config.inc.php
+    ln -sfn /etc/phpmyadmin/config.inc.php /usr/share/phpmyadmin/config.inc.php
+
     # ---------- PHP-FPM pool ----------
     log "PHP-FPM pool (dokypanel) beállítása"
     write_conf "/etc/php/${DEFAULT_PHP}/fpm/pool.d/dokypanel.conf" 0644 root:root <<EOF
@@ -178,17 +346,17 @@ pm.max_spare_servers = 4
 pm.max_requests = 500
 
 chdir = ${PANEL_DIR}
-request_terminate_timeout = 120s
+request_terminate_timeout = 300s
 
 php_admin_value[error_log] = ${LOG_DIR}/panel-php.log
 php_admin_flag[log_errors] = on
 php_admin_flag[display_errors] = off
-php_admin_value[memory_limit] = 256M
-php_admin_value[upload_max_filesize] = 16M
-php_admin_value[post_max_size] = 20M
-php_admin_value[max_execution_time] = 120
+php_admin_value[memory_limit] = 512M
+php_admin_value[upload_max_filesize] = 64M
+php_admin_value[post_max_size] = 64M
+php_admin_value[max_execution_time] = 300
 php_admin_value[expose_php] = Off
-php_admin_value[open_basedir] = ${PANEL_DIR}:/tmp:/usr/share/php:/var/lib/php/sessions:${CONF_DIR}:/run/dokypanel
+php_admin_value[open_basedir] = ${PANEL_DIR}:/tmp:/usr/share/php:/var/lib/php/sessions:${CONF_DIR}:/run/dokypanel:/usr/share/phpmyadmin:/etc/phpmyadmin:/var/lib/phpmyadmin
 php_admin_value[session.save_path] = /var/lib/php/sessions
 php_admin_flag[opcache.enable] = on
 EOF

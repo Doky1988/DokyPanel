@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"net"
 	"net/http"
 	"os"
 	"os/user"
@@ -84,13 +85,14 @@ func dpkgVersion(pkg string) string {
 // ---------- system status ----------
 
 type HostInfo struct {
-	Hostname string   `json:"hostname"`
-	OS       string   `json:"os"`
-	Kernel   string   `json:"kernel"`
-	CPUs     int      `json:"cpus"`
-	Uptime   int64    `json:"uptime"`
-	Load     []string `json:"load"`
-	Time     string   `json:"time"`
+	Hostname   string   `json:"hostname"`
+	OS         string   `json:"os"`
+	Kernel     string   `json:"kernel"`
+	CPUs       int      `json:"cpus"`
+	Uptime     int64    `json:"uptime"`
+	Load       []string `json:"load"`
+	Time       string   `json:"time"`
+	PublicIPv4 string   `json:"public_ipv4"`
 }
 
 type MemInfo struct {
@@ -332,13 +334,14 @@ func (a *Agent) collectStatus() SystemStatus {
 
 	return SystemStatus{
 		Host: HostInfo{
-			Hostname: hostname,
-			OS:       readOSRelease(),
-			Kernel:   readKernel(),
-			CPUs:     cpus,
-			Uptime:   readUptime(),
-			Load:     readLoad(),
-			Time:     time.Now().Format(time.RFC3339),
+			Hostname:   hostname,
+			OS:         readOSRelease(),
+			Kernel:     readKernel(),
+			CPUs:       cpus,
+			Uptime:     readUptime(),
+			Load:       readLoad(),
+			Time:       time.Now().Format(time.RFC3339),
+			PublicIPv4: publicIPv4(),
 		},
 		CPU:      cpuPercent(),
 		Memory:   mi,
@@ -365,4 +368,22 @@ func currentUser() string {
 		return ""
 	}
 	return u.Username
+}
+
+// publicIPv4 returns the first global IPv4 address of the server.
+func publicIPv4() string {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return ""
+	}
+	for _, addr := range addrs {
+		ipNet, ok := addr.(*net.IPNet)
+		if !ok || ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() {
+			continue
+		}
+		if ip4 := ipNet.IP.To4(); ip4 != nil {
+			return ip4.String()
+		}
+	}
+	return ""
 }

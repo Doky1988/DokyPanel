@@ -1,0 +1,146 @@
+@extends('layouts.app')
+@section('title', $zone->domain)
+@section('subtitle', 'DNS zóna · '.$zone->records->count().' rekord · BIND 9.20')
+
+@section('content')
+<div class="crumbs">
+    <a href="{{ route('dns.index') }}">DNS zónák</a><span>›</span><span>{{ $zone->domain }}</span>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <div>
+            <div class="card-title">Delegálás a regisztrátornál</div>
+            <div class="card-sub">A zóna már él a szerver BIND-jében; a nyilvános DNS akkor vált, ha a domain névkiszolgálói ide mutatnak</div>
+        </div>
+        <span class="icon-chip blue"><svg class="ic"><use href="#i-dns"></use></svg></span>
+    </div>
+    <div class="card-body">
+        <div class="grid-half">
+            <div class="ns-box">
+                <span class="muted">Névkiszolgálók (NS)</span>
+                <code>{{ $zone->nameservers()[0] }}</code>
+                <code>{{ $zone->nameservers()[1] }}</code>
+                <span class="note">A regisztrátor „egyéni névkiszolgálók” beállításánál ezeket add meg.</span>
+            </div>
+            <div class="ns-box">
+                <span class="muted">Glue rekordok (ha a névkiszolgálók a domain alatt vannak)</span>
+                <code>ns1.{{ $zone->domain }} → a szerver IPv4 címe</code>
+                <code>ns2.{{ $zone->domain }} → a szerver IPv4 címe</code>
+                <span class="note">A glue rekordok a regisztrátornál (pl. Porkbun: Domain Details → Glue Records) vehetők fel. Az NS csere után a régi szolgáltató DNS-e már nem használatos.</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card table-card">
+    <div class="toolbar">
+        <div>
+            <div class="card-title">Rekordok</div>
+            <div class="card-sub">Minden módosítás előtt a zóna átmegy a BIND saját ellenőrzésén (named-checkzone, named-checkconf)</div>
+        </div>
+    </div>
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr><th>Név</th><th>Típus</th><th>TTL</th><th>Prioritás</th><th>Érték</th><th></th></tr>
+            </thead>
+            <tbody>
+                @forelse ($zone->records as $record)
+                    <tr>
+                        <td><span class="badge gray mono">{{ $record->name }}</span></td>
+                        <td><span class="badge {{ in_array($record->type, ['A', 'AAAA']) ? 'green' : (in_array($record->type, ['CNAME', 'MX', 'NS']) ? 'blue' : 'violet') }}">{{ $record->type }}</span></td>
+                        <td class="mono">{{ $record->ttl }}</td>
+                        <td class="mono">{{ $record->priority ?? '—' }}</td>
+                        <td class="mono break">{{ $record->content }}</td>
+                        <td>
+                            <div class="row-actions">
+                                <form method="POST" action="{{ route('dns.records.destroy', [$zone, $record]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $record->type }} {{ $record->name }} rekordot?">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="icon-action" type="submit" title="Rekord törlése" aria-label="Rekord törlése"><svg class="ic"><use href="#i-stop"></use></svg></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6"><div class="note">Nincs rekord a zónában.</div></td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="table-foot">
+        <span>{{ $zone->records->count() }} rekord</span>
+        <span>SOA és NS rekordokat a rendszer automatikusan kezel</span>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <div>
+            <div class="card-title">Rekord hozzáadása</div>
+            <div class="card-sub">A zóna a hozzáadás után azonnal újratöltődik</div>
+        </div>
+        <span class="icon-chip teal"><svg class="ic"><use href="#i-plus"></use></svg></span>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ route('dns.records.store', $zone) }}" data-submit-once autocomplete="off">
+            @csrf
+            <div class="record-form">
+                <div class="field">
+                    <label for="name">Név</label>
+                    <input id="name" name="name" type="text" class="input mono" value="{{ old('name') }}" placeholder="@ vagy www" required maxlength="253" spellcheck="false">
+                </div>
+                <div class="field">
+                    <label for="type">Típus</label>
+                    <select id="type" name="type" class="input">
+                        @foreach (\App\Models\DnsRecord::TYPES as $type)
+                            <option value="{{ $type }}" @selected(old('type', 'A') === $type)>{{ $type }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="ttl">TTL (mp)</label>
+                    <input id="ttl" name="ttl" type="number" class="input" value="{{ old('ttl', 300) }}" min="30" max="86400">
+                </div>
+                <div class="field">
+                    <label for="priority">Prioritás</label>
+                    <input id="priority" name="priority" type="number" class="input" value="{{ old('priority') }}" min="0" max="65535" placeholder="MX-hez">
+                </div>
+                <div class="field">
+                    <label for="content">Érték</label>
+                    <input id="content" name="content" type="text" class="input mono" value="{{ old('content') }}" placeholder="pl. 1.2.3.4, pelda.hu, szöveg" required maxlength="2048" spellcheck="false">
+                </div>
+                <div class="field">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="btn primary">Hozzáadás</button>
+                </div>
+            </div>
+            @if ($errors->any())
+                <div class="alert error" style="margin-top:12px"><svg class="ic"><use href="#i-alert"></use></svg><div>{{ $errors->first() }}</div></div>
+            @endif
+            <p class="note" style="margin:12px 0 0">
+                <strong>A / AAAA:</strong> IPv4 vagy IPv6 cím · <strong>CNAME / NS:</strong> hosztnév (a pontot a rendszer pótolja) · <strong>MX:</strong> prioritás + cél hosztnév ·
+                <strong>TXT / SPF / DKIM / DMARC:</strong> szöveg (a rendszer idézőjelekbe teszi és 255 karakterenként darabolja) · <strong>CAA:</strong> pl. <span class="mono">0 issue letsencrypt.org</span>.
+                A név lehet <span class="mono">@</span> (a zóna csúcsa), <span class="mono">*</span> (wildcard) vagy relatív név, pl. <span class="mono">_dmarc</span>.
+            </p>
+        </form>
+    </div>
+</div>
+
+<div class="card danger-zone">
+    <div class="card-head">
+        <div>
+            <div class="card-title">Zóna törlése</div>
+            <div class="card-sub">Törli a zónafájlt és a BIND konfigurációból is eltávolítja a zónát.</div>
+        </div>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ route('dns.destroy', $zone) }}" data-confirm="Biztosan törlöd a(z) {{ $zone->domain }} zónát? Ez nem visszavonható." data-submit-once>
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="btn danger">Zóna törlése</button>
+        </form>
+    </div>
+</div>
+@endsection

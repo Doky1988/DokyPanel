@@ -15,6 +15,7 @@
     $user = auth()->user();
     $initial = mb_strtoupper(mb_substr($user->name ?? 'A', 0, 1));
     $isModule = fn (string $slug) => request()->routeIs('module') && request()->route('slug') === $slug;
+    $badge = fn (int $n) => $n > 0 ? $n : null;
 @endphp
 <div class="app">
     <aside class="sidebar">
@@ -30,24 +31,29 @@
                 <svg class="ic"><use href="#i-dashboard"></use></svg><span class="nav-text">Áttekintés</span>
             </a>
             <div class="nav-label">Tárhely és domain</div>
-            <a class="nav-item {{ $isModule('weboldalak') ? 'active' : '' }}" href="{{ route('module', 'weboldalak') }}" title="Weboldalak">
+            <a class="nav-item {{ request()->routeIs('sites.*') ? 'active' : '' }}" href="{{ route('sites.index') }}" title="Weboldalak">
                 <svg class="ic"><use href="#i-globe"></use></svg><span class="nav-text">Weboldalak</span>
+                @if ($badge($nav['sites'] ?? 0))<span class="nav-badge">{{ $nav['sites'] }}</span>@endif
             </a>
-            <a class="nav-item {{ $isModule('adatbazisok') ? 'active' : '' }}" href="{{ route('module', 'adatbazisok') }}" title="Adatbázisok">
+            <a class="nav-item {{ request()->routeIs('databases.*') ? 'active' : '' }}" href="{{ route('databases.index') }}" title="Adatbázisok">
                 <svg class="ic"><use href="#i-database"></use></svg><span class="nav-text">Adatbázisok</span>
+                @if ($badge($nav['databases'] ?? 0))<span class="nav-badge">{{ $nav['databases'] }}</span>@endif
             </a>
-            <a class="nav-item {{ $isModule('dns') ? 'active' : '' }}" href="{{ route('module', 'dns') }}" title="DNS zónák">
+            <a class="nav-item {{ request()->routeIs('dns.*') ? 'active' : '' }}" href="{{ route('dns.index') }}" title="DNS zónák">
                 <svg class="ic"><use href="#i-dns"></use></svg><span class="nav-text">DNS zónák</span>
+                @if ($badge($nav['zones'] ?? 0))<span class="nav-badge">{{ $nav['zones'] }}</span>@endif
             </a>
             <a class="nav-item {{ $isModule('levelezes') ? 'active' : '' }}" href="{{ route('module', 'levelezes') }}" title="Levelezés">
                 <svg class="ic"><use href="#i-mail"></use></svg><span class="nav-text">Levelezés</span>
             </a>
-            <a class="nav-item {{ $isModule('ftp') ? 'active' : '' }}" href="{{ route('module', 'ftp') }}" title="FTP fiókok">
+            <a class="nav-item {{ request()->routeIs('ftp.*') ? 'active' : '' }}" href="{{ route('ftp.index') }}" title="FTP fiókok">
                 <svg class="ic"><use href="#i-folder"></use></svg><span class="nav-text">FTP fiókok</span>
+                @if ($badge($nav['ftp'] ?? 0))<span class="nav-badge">{{ $nav['ftp'] }}</span>@endif
             </a>
             <div class="nav-label">Biztonság</div>
-            <a class="nav-item {{ $isModule('tanusitvanyok') ? 'active' : '' }}" href="{{ route('module', 'tanusitvanyok') }}" title="Tanúsítványok">
+            <a class="nav-item {{ request()->routeIs('certs.*') ? 'active' : '' }}" href="{{ route('certs.index') }}" title="Tanúsítványok">
                 <svg class="ic"><use href="#i-shield-check"></use></svg><span class="nav-text">Tanúsítványok</span>
+                @if ($badge($nav['certs'] ?? 0))<span class="nav-badge">{{ $nav['certs'] }}</span>@endif
             </a>
             <a class="nav-item {{ $isModule('backup') ? 'active' : '' }}" href="{{ route('module', 'backup') }}" title="Biztonsági mentés">
                 <svg class="ic"><use href="#i-archive"></use></svg><span class="nav-text">Biztonsági mentés</span>
@@ -111,12 +117,18 @@
         </header>
 
         <main class="content">
-            @if (session('success') || session('error'))
+            @if (session('success') || session('error') || session('warning'))
                 <div class="flash-stack">
                     @if (session('success'))
                         <div class="alert success" role="status">
                             <svg class="ic"><use href="#i-check"></use></svg>
                             <div>{{ session('success') }}</div>
+                        </div>
+                    @endif
+                    @if (session('warning'))
+                        <div class="alert" role="status">
+                            <svg class="ic"><use href="#i-alert"></use></svg>
+                            <div>{{ session('warning') }}</div>
                         </div>
                     @endif
                     @if (session('error'))

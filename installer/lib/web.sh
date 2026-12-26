@@ -84,6 +84,14 @@ EOF
         RewriteRule ^ index.php [L]
     </Directory>
 
+    Alias /phpmyadmin /usr/share/phpmyadmin
+    <Directory /usr/share/phpmyadmin>
+        Options -Indexes +FollowSymLinks
+        AllowOverride None
+        DirectoryIndex index.php
+        Require all granted
+    </Directory>
+
     <FilesMatch \\.php$>
         SetHandler "proxy:unix:/run/php/dokypanel.sock|fcgi://localhost"
     </FilesMatch>

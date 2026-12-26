@@ -2,11 +2,13 @@ package main
 
 import (
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -70,4 +72,51 @@ func (a *Agent) handleCerts(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	writeJSON(w, http.StatusOK, map[string]any{"certs": out})
+}
+
+// handleCertIssue requests (or renews) a Let's Encrypt certificate using the
+// HTTP-01 webroot challenge served from /var/www/acme.
+func (a *Agent) handleCertIssue(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	var req struct {
+		Domain  string   `json:"domain"`
+		Aliases []string `json:"aliases"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "hibás kérés")
+		return
+	}
+	req.Domain = strings.ToLower(strings.TrimSpace(req.Domain))
+	if !validDomain(req.Domain) {
+		writeJSONError(w, http.StatusBadRequest, "érvénytelen domain")
+		return
+	}
+	args := []string{"certonly", "--webroot", "-w", acmeWebroot,
+		"-d", req.Domain, "--cert-name", req.Domain,
+		"--non-interactive", "--agree-tos", "--register-unsafely-without-email", "--keep-until-expiring"}
+	seen := map[string]bool{req.Domain: true}
+	for _, alias := range req.Aliases {
+		alias = strings.ToLower(strings.TrimSpace(alias))
+		if alias == "" || seen[alias] {
+			continue
+		}
+		if !validDomain(alias) {
+			writeJSONError(w, http.StatusBadRequest, "érvénytelen alias domain: %s", alias)
+			return
+		}
+		seen[alias] = true
+		args = append(args, "-d", alias)
+	}
+	a.logger.Printf("cert issue: %s (aliases: %d)", req.Domain, len(seen)-1)
+	out, err := runCmd(180*time.Second, "certbot", args...)
+	resp := map[string]any{"ok": err == nil, "output": lastLines(out, 12)}
+	if err != nil {
+		resp["error"] = "A tanúsítvány igénylése sikertelen. Ellenőrizd, hogy a domain A rekordja erre a szerverre mutat-e, és hogy a 80-as port elérhető-e."
+		writeJSON(w, http.StatusOK, resp)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
 }

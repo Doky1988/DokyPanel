@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -31,6 +32,39 @@ class AgentClient
         return trim($token);
     }
 
+    private function send(string $method, string $path, array $data = [], int $timeout = 20): Response
+    {
+        try {
+            $pending = Http::withToken($this->token)
+                ->acceptJson()
+                ->timeout($timeout)
+                ->withOptions([
+                    'curl' => [CURLOPT_UNIX_SOCKET_PATH => $this->socket],
+                ]);
+
+            return $method === 'GET'
+                ? $pending->get('http://localhost'.$path)
+                : $pending->post('http://localhost'.$path, $data);
+        } catch (ConnectionException $e) {
+            throw new AgentException('A DokyPanel agent nem érhető el.', 0, $e);
+        }
+    }
+
+    private function request(string $method, string $path, array $data = [], int $timeout = 20): array
+    {
+        $response = $this->send($method, $path, $data, $timeout);
+
+        if (! $response->successful()) {
+            $message = $response->json('error') ?? ('HTTP '.$response->status());
+
+            throw new AgentException((string) $message);
+        }
+
+        return $response->json() ?? [];
+    }
+
+    // ---------- M0 ----------
+
     public function health(): array
     {
         return $this->request('GET', '/v1/health');
@@ -56,29 +90,78 @@ class AgentClient
         return $this->request('GET', '/v1/certs');
     }
 
-    private function request(string $method, string $path, array $data = [], int $timeout = 20): array
+    // ---------- M1: sites ----------
+
+    public function applySite(array $payload): array
     {
-        try {
-            $pending = Http::withToken($this->token)
-                ->acceptJson()
-                ->timeout($timeout)
-                ->withOptions([
-                    'curl' => [CURLOPT_UNIX_SOCKET_PATH => $this->socket],
-                ]);
+        return $this->request('POST', '/v1/sites/apply', $payload, 150);
+    }
 
-            $response = $method === 'GET'
-                ? $pending->get('http://localhost'.$path)
-                : $pending->post('http://localhost'.$path, $data);
-        } catch (ConnectionException $e) {
-            throw new AgentException('A DokyPanel agent nem érhető el.', 0, $e);
-        }
+    public function deleteSite(array $payload): array
+    {
+        return $this->request('POST', '/v1/sites/delete', $payload, 150);
+    }
 
+    public function issueCert(string $domain, array $aliases = []): array
+    {
+        return $this->request('POST', '/v1/certs/issue', [
+            'domain' => $domain,
+            'aliases' => array_values($aliases),
+        ], 200);
+    }
+
+    // ---------- M1: DNS ----------
+
+    public function applyZone(string $domain, array $records, array $nameservers = []): array
+    {
+        return $this->request('POST', '/v1/dns/apply', [
+            'domain' => $domain,
+            'records' => array_values($records),
+            'nameservers' => array_values($nameservers),
+        ], 60);
+    }
+
+    public function deleteZone(string $domain): array
+    {
+        return $this->request('POST', '/v1/dns/delete', ['domain' => $domain], 60);
+    }
+
+    // ---------- M1: databases ----------
+
+    public function dbApply(string $name, string $user, string $password): array
+    {
+        return $this->request('POST', '/v1/db/apply', [
+            'name' => $name,
+            'user' => $user,
+            'password' => $password,
+        ], 60);
+    }
+
+    public function dbPassword(string $user, string $password): array
+    {
+        return $this->request('POST', '/v1/db/password', [
+            'user' => $user,
+            'password' => $password,
+        ], 30);
+    }
+
+    public function dbDelete(string $name, string $user): array
+    {
+        return $this->request('POST', '/v1/db/delete', [
+            'name' => $name,
+            'user' => $user,
+        ], 60);
+    }
+
+    public function dumpDatabase(string $name): string
+    {
+        $response = $this->send('POST', '/v1/db/dump', ['name' => $name], 180);
         if (! $response->successful()) {
             $message = $response->json('error') ?? ('HTTP '.$response->status());
 
-            throw new AgentException('Agent hiba: '.$message);
+            throw new AgentException((string) $message);
         }
 
-        return $response->json() ?? [];
+        return $response->body();
     }
 }

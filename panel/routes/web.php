@@ -3,10 +3,16 @@
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\CertController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DatabaseController;
+use App\Http\Controllers\DnsController;
+use App\Http\Controllers\FtpController;
+use App\Http\Controllers\PhpMyAdminController;
 use App\Http\Controllers\PlaceholderController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -24,6 +30,44 @@ Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->
 Route::middleware(['auth', '2fa'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
+    // Websites
+    Route::get('/weboldalak', [SiteController::class, 'index'])->name('sites.index');
+    Route::get('/weboldalak/uj', [SiteController::class, 'create'])->name('sites.create');
+    Route::post('/weboldalak', [SiteController::class, 'store'])->name('sites.store');
+    Route::get('/weboldalak/{site}/szerkesztes', [SiteController::class, 'edit'])->name('sites.edit');
+    Route::put('/weboldalak/{site}', [SiteController::class, 'update'])->name('sites.update');
+    Route::post('/weboldalak/{site}/ssl', [SiteController::class, 'issueSsl'])->name('sites.ssl');
+    Route::delete('/weboldalak/{site}', [SiteController::class, 'destroy'])->name('sites.destroy');
+
+    // Databases + phpMyAdmin
+    Route::get('/adatbazisok', [DatabaseController::class, 'index'])->name('databases.index');
+    Route::get('/adatbazisok/uj', [DatabaseController::class, 'create'])->name('databases.create');
+    Route::post('/adatbazisok', [DatabaseController::class, 'store'])->name('databases.store');
+    Route::post('/adatbazisok/{database}/jelszo', [DatabaseController::class, 'password'])->name('databases.password');
+    Route::get('/adatbazisok/{database}/dump', [DatabaseController::class, 'dump'])->name('databases.dump');
+    Route::delete('/adatbazisok/{database}', [DatabaseController::class, 'destroy'])->name('databases.destroy');
+    Route::get('/pma-sso', [PhpMyAdminController::class, 'sso'])->name('phpmyadmin.sso');
+
+    // DNS zones
+    Route::get('/dns', [DnsController::class, 'index'])->name('dns.index');
+    Route::get('/dns/uj', [DnsController::class, 'create'])->name('dns.create');
+    Route::post('/dns', [DnsController::class, 'store'])->name('dns.store');
+    Route::get('/dns/{zone}', [DnsController::class, 'show'])->name('dns.show');
+    Route::post('/dns/{zone}/rekordok', [DnsController::class, 'storeRecord'])->name('dns.records.store');
+    Route::delete('/dns/{zone}/rekordok/{record}', [DnsController::class, 'destroyRecord'])->name('dns.records.destroy');
+    Route::delete('/dns/{zone}', [DnsController::class, 'destroy'])->name('dns.destroy');
+
+    // FTP accounts
+    Route::get('/ftp', [FtpController::class, 'index'])->name('ftp.index');
+    Route::post('/ftp', [FtpController::class, 'store'])->name('ftp.store');
+    Route::put('/ftp/{ftp}', [FtpController::class, 'update'])->name('ftp.update');
+    Route::delete('/ftp/{ftp}', [FtpController::class, 'destroy'])->name('ftp.destroy');
+
+    // Certificates
+    Route::get('/tanusitvanyok', [CertController::class, 'index'])->name('certs.index');
+    Route::post('/tanusitvanyok/{name}/ujrageneralas', [CertController::class, 'renew'])->name('certs.renew');
+
+    // Services, audit log, settings
     Route::get('/szolgaltatasok', [ServiceController::class, 'index'])->name('services.index');
     Route::post('/szolgaltatasok/{name}/{action}', [ServiceController::class, 'action'])
         ->whereIn('action', ['start', 'stop', 'restart', 'reload'])
@@ -40,5 +84,6 @@ Route::middleware(['auth', '2fa'])->group(function () {
     Route::post('/beallitasok/2fa/disable', [SettingsController::class, 'totpDisable'])->name('settings.totp.disable');
     Route::post('/beallitasok/2fa/recovery', [SettingsController::class, 'recoveryCodes'])->name('settings.totp.recovery');
 
+    // Upcoming modules (M2/M3)
     Route::get('/modul/{slug}', [PlaceholderController::class, 'show'])->name('module');
 });

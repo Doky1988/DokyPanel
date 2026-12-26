@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Database;
+use App\Models\DnsZone;
+use App\Models\FtpUser;
+use App\Models\Site;
 use App\Services\AgentClient;
 use App\Services\AgentException;
 use Illuminate\Support\Facades\Cache;
@@ -20,14 +24,17 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.app', function ($view) {
             $topbar = Cache::remember('dokypanel.topbar', 10, function () {
                 try {
-                    $status = app(AgentClient::class)->status();
+                    $agent = app(AgentClient::class);
+                    $status = $agent->status();
                     $services = $status['services'] ?? [];
+                    $certCount = count($agent->certs()['certs'] ?? []);
 
                     return [
                         'agent_ok' => true,
                         'active' => count(array_filter($services, fn ($s) => ! empty($s['active']))),
                         'total' => count($services),
                         'hostname' => $status['host']['hostname'] ?? gethostname(),
+                        'certs' => $certCount,
                     ];
                 } catch (AgentException $e) {
                     return [
@@ -35,11 +42,20 @@ class AppServiceProvider extends ServiceProvider
                         'active' => 0,
                         'total' => 0,
                         'hostname' => gethostname(),
+                        'certs' => 0,
                     ];
                 }
             });
 
-            $view->with('topbar', $topbar);
+            $nav = [
+                'sites' => Site::count(),
+                'databases' => Database::count(),
+                'zones' => DnsZone::count(),
+                'ftp' => FtpUser::count(),
+                'certs' => (int) ($topbar['certs'] ?? 0),
+            ];
+
+            $view->with('topbar', $topbar)->with('nav', $nav);
         });
     }
 }
