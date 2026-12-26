@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Database;
+use App\Models\MailMailbox;
 use App\Models\MetricSample;
 use App\Models\Site;
 use App\Services\AgentClient;
@@ -49,7 +50,7 @@ class DashboardController extends Controller
             'kpi' => [
                 'sites' => Site::count(),
                 'sites_active' => Site::where('enabled', true)->count(),
-                'mailboxes' => 0,
+                'mailboxes' => MailMailbox::count(),
                 'databases' => Database::count(),
                 'certs' => count($certs),
             ],

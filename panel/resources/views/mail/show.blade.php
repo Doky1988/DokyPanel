@@ -1,0 +1,230 @@
+@extends('layouts.app')
+@section('title', $domain->domain)
+@section('subtitle', 'Levelezés · '.$domain->mailboxes->count().' postafiók · '.$domain->aliases->count().' alias')
+
+@php $allOk = ! in_array(false, $checks, true); @endphp
+
+@section('content')
+<div class="crumbs">
+    <a href="{{ route('mail.index') }}">Levelezés</a><span>›</span><span>{{ $domain->domain }}</span>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <div>
+            <div class="card-title">DNS ellenőrzés</div>
+            <div class="card-sub">A nyilvános DNS-ből ellenőrizve · a levélkézbesítéshez (Gmail, Outlook) ezeknek rendben kell lenniük</div>
+        </div>
+        <span class="badge {{ $allOk ? 'green' : 'amber' }}"><span class="dot"></span>{{ $allOk ? 'Minden rendben' : 'Hiányzó rekordok' }}</span>
+    </div>
+    <div class="card-body">
+        <div class="grid-half">
+            <div class="ns-box">
+                <div class="kv"><span class="k">MX rekord ({{ $domain->domain }})</span><span class="v">{!! $checks['mx'] ? '<span class="badge green">Rendben</span>' : '<span class="badge red">Hiányzik</span>' !!}</span></div>
+                <div class="kv"><span class="k">SPF (TXT)</span><span class="v">{!! $checks['spf'] ? '<span class="badge green">Rendben</span>' : '<span class="badge red">Hiányzik</span>' !!}</span></div>
+                <div class="kv"><span class="k">DKIM ({{ $domain->dkimName() }})</span><span class="v">{!! $checks['dkim'] ? '<span class="badge green">Rendben</span>' : '<span class="badge red">Hiányzik</span>' !!}</span></div>
+                <div class="kv"><span class="k">DMARC (_dmarc)</span><span class="v">{!! $checks['dmarc'] ? '<span class="badge green">Rendben</span>' : '<span class="badge red">Hiányzik</span>' !!}</span></div>
+                <div class="kv"><span class="k">PTR ({{ $serverIp ?: 'szerver IP' }})</span><span class="v">{!! $checks['ptr'] ? '<span class="badge green">Rendben</span>' : '<span class="badge red">Ellenőrizd</span>' !!}</span></div>
+            </div>
+            <div class="ns-box">
+                <span class="muted">Hova kell felvenni?</span>
+                @if ($zone)
+                    <span>Ez a domain a panel <strong>BIND zónájában</strong> van ({{ $zone->domain }}). A hiányzó rekordokat a „BIND zóna frissítése” gombbal egy kattintással beírhatod.</span>
+                    <form method="POST" action="{{ route('mail.dns.sync', $domain) }}" data-submit-once style="margin-top:6px">
+                        @csrf
+                        <button type="submit" class="btn sm"><svg class="ic"><use href="#i-refresh"></use></svg>BIND zóna frissítése</button>
+                    </form>
+                    <span class="note">A nyilvános DNS azonban csak akkor vált, ha a domain névkiszolgálói a saját BIND-re mutatnak. Amíg külső DNS-szolgáltatót (pl. Hetzner) használsz, a rekordokat ott is fel kell venni.</span>
+                @else
+                    <span>Ez a domain <strong>külső DNS-szolgáltatónál</strong> van (pl. Hetzner DNS, Cloudflare). A jobb oldali táblázatban látható rekordokat ott kell felvenned – a BIND zóna ehhez nem kell.</span>
+                @endif
+            </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="card-title" style="margin-bottom:10px">Szükséges DNS rekordok</div>
+        <div class="table-scroll">
+            <table style="min-width:760px">
+                <thead><tr><th>Típus</th><th>Név</th><th>Érték</th><th></th></tr></thead>
+                <tbody>
+                    @foreach ($records as $i => $rec)
+                        <tr>
+                            <td><span class="badge {{ $rec['type'] === 'MX' ? 'blue' : 'violet' }}">{{ $rec['type'] }}</span></td>
+                            <td class="mono break">{{ $rec['name'] }}</td>
+                            <td class="mono break" id="dnsrec-{{ $i }}">{{ $rec['type'] === 'MX' ? ($rec['priority'] ?? 10).' '.$rec['value'] : $rec['value'] }}</td>
+                            <td>
+                                <button type="button" class="icon-action" data-copy="dnsrec-{{ $i }}" title="Érték másolása" aria-label="Érték másolása"><svg class="ic"><use href="#i-copy"></use></svg></button>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        <p class="note" style="margin:10px 0 0">A DKIM rekord értéke a domain létrehozásakor generált nyilvános kulcs. Ha a DNS-szolgáltató a hosszú TXT rekordot több részletre bontja, az rendben van – a teljes értéket egyben kell megadni.</p>
+    </div>
+</div>
+
+<div class="card table-card">
+    <div class="toolbar">
+        <div>
+            <div class="card-title">Postafiókok</div>
+            <div class="card-sub">Bejelentkezés: IMAP/POP3 vagy a webmail · SMTP hitelesítés ugyanezzel a jelszóval</div>
+        </div>
+        <div class="grow"></div>
+        <a class="btn" href="https://mail.{{ config('dokypanel.server_hostname') }}/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-external"></use></svg>Webmail megnyitása</a>
+    </div>
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr><th>E-mail cím</th><th>Név</th><th>Kvóta</th><th>Státusz</th><th></th></tr>
+            </thead>
+            <tbody>
+                @forelse ($domain->mailboxes as $mb)
+                    <tr>
+                        <td>
+                            <div class="domain-cell">
+                                <span class="site-avatar sa-blue">{{ mb_strtoupper(mb_substr($mb->local_part, 0, 1)) }}</span>
+                                <div>
+                                    <div class="domain-name mono">{{ $mb->email }}</div>
+                                    <div class="domain-path">/var/vmail/{{ $domain->domain }}/{{ $mb->local_part }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{ $mb->name ?: '—' }}</td>
+                        <td><span class="badge gray">{{ number_format($mb->quota_mb, 0, ',', ' ') }} MB</span></td>
+                        <td>
+                            <span class="badge {{ $mb->active ? 'green' : 'amber' }}"><span class="dot"></span>{{ $mb->active ? 'Aktív' : 'Letiltva' }}</span>
+                            @if ($mb->autoresponder_enabled)
+                                <span class="badge violet">Automatikus válasz</span>
+                            @endif
+                        </td>
+                        <td>
+                            <div class="row-actions">
+                                <a class="icon-action" href="{{ route('mail.mailboxes.edit', [$domain, $mb]) }}" title="Szerkesztés" aria-label="Szerkesztés"><svg class="ic"><use href="#i-gear"></use></svg></a>
+                                <form method="POST" action="{{ route('mail.mailboxes.destroy', [$domain, $mb]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $mb->email }} postafiókot és az összes levelét? Ez nem visszavonható.">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="icon-action" type="submit" title="Törlés" aria-label="Törlés"><svg class="ic"><use href="#i-stop"></use></svg></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5"><div class="note">Még nincs postafiók ezen a domainen. Hozz létre egyet lent.</div></td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="grid-half" style="align-items:start">
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <div class="card-title">Új postafiók</div>
+                <div class="card-sub">A jelszó generálható, és csak létrehozáskor jelenik meg egyszer</div>
+            </div>
+            <span class="icon-chip teal"><svg class="ic"><use href="#i-plus"></use></svg></span>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('mail.mailboxes.store', $domain) }}" data-submit-once autocomplete="off">
+                @csrf
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="local_part">Postafiók neve</label>
+                        <input id="local_part" name="local_part" type="text" class="input mono" value="{{ old('local_part') }}" placeholder="info" required maxlength="64" autocapitalize="off" spellcheck="false">
+                        @error('local_part') <span class="error-text">{{ $message }}</span> @enderror
+                        <span class="hint">A cím: <span class="mono">&lt;név&gt;@{{ $domain->domain }}</span></span>
+                    </div>
+                    <div class="field">
+                        <label for="name">Megjelenített név (opcionális)</label>
+                        <input id="name" name="name" type="text" class="input" value="{{ old('name') }}" placeholder="pl. Adminisztrátor" maxlength="120">
+                        @error('name') <span class="error-text">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="quota_mb">Kvóta (MB)</label>
+                        <input id="quota_mb" name="quota_mb" type="number" class="input" value="{{ old('quota_mb', 1024) }}" min="64" max="102400" step="64">
+                        @error('quota_mb') <span class="error-text">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field">
+                        <label for="password">Jelszó (opcionális)</label>
+                        <input id="password" name="password" type="text" class="input mono" value="{{ old('password') }}" placeholder="Ha üres, generálunk egyet" minlength="8" maxlength="100" autocomplete="new-password" spellcheck="false">
+                        @error('password') <span class="error-text">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+                <button type="submit" class="btn primary">Postafiók létrehozása</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <div class="card-title">Aliasok és továbbítások</div>
+                <div class="card-sub">Pl. info → admin@, vagy @domain catch-all → egy postafiók</div>
+            </div>
+            <span class="icon-chip violet"><svg class="ic"><use href="#i-folder"></use></svg></span>
+        </div>
+        <div class="card-body">
+            <div class="table-scroll" style="margin-bottom:14px">
+                <table style="min-width:420px">
+                    <thead><tr><th>Forrás</th><th>Cél</th><th></th></tr></thead>
+                    <tbody>
+                        @forelse ($domain->aliases as $alias)
+                            <tr>
+                                <td class="mono break">{{ $alias->source }}</td>
+                                <td class="mono break">{{ $alias->destination }}</td>
+                                <td>
+                                    <div class="row-actions">
+                                        <form method="POST" action="{{ route('mail.aliases.destroy', [$domain, $alias]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $alias->source }} aliast?">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="icon-action" type="submit" title="Törlés" aria-label="Törlés"><svg class="ic"><use href="#i-stop"></use></svg></button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="3"><div class="note">Még nincs alias.</div></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <form method="POST" action="{{ route('mail.aliases.store', $domain) }}" data-submit-once autocomplete="off">
+                @csrf
+                <div class="field">
+                    <label for="source">Forrás (alias név vagy @)</label>
+                    <input id="source" name="source" type="text" class="input mono" value="{{ old('source') }}" placeholder="info&nbsp;&nbsp;vagy&nbsp;&nbsp;@" required maxlength="64" spellcheck="false">
+                    @error('source') <span class="error-text">{{ $message }}</span> @enderror
+                    <span class="hint">Név helyett a teljes címet is beírhatod; <span class="mono">@</span> = minden erre a domainre érkező, címzettként nem létező levél (catch-all).</span>
+                </div>
+                <div class="field">
+                    <label for="destination">Cél e-mail cím(ek)</label>
+                    <input id="destination" name="destination" type="text" class="input mono" value="{{ old('destination') }}" placeholder="admin@{{ $domain->domain }}" required maxlength="1000" spellcheck="false">
+                    @error('destination') <span class="error-text">{{ $message }}</span> @enderror
+                    <span class="hint">Több címet vesszővel válassz el. Lehet a saját domain postafiókja vagy külső cím is.</span>
+                </div>
+                <button type="submit" class="btn">Alias létrehozása</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="card danger-zone">
+    <div class="card-head">
+        <div>
+            <div class="card-title">Levelezési domain törlése</div>
+            <div class="card-sub">Törli a DKIM kulcsot, a Rspamd bejegyzést és a domain teljes levéltárát. Csak akkor lehetséges, ha már nincs postafiók.</div>
+        </div>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ route('mail.destroy', $domain) }}" data-confirm="Biztosan törlöd a(z) {{ $domain->domain }} levelezési domaint? Ez nem visszavonható." data-submit-once>
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="btn danger">Domain törlése</button>
+        </form>
+    </div>
+</div>
+@endsection

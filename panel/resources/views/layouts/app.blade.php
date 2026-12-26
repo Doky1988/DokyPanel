@@ -43,8 +43,9 @@
                 <svg class="ic"><use href="#i-dns"></use></svg><span class="nav-text">DNS zónák</span>
                 @if ($badge($nav['zones'] ?? 0))<span class="nav-badge">{{ $nav['zones'] }}</span>@endif
             </a>
-            <a class="nav-item {{ $isModule('levelezes') ? 'active' : '' }}" href="{{ route('module', 'levelezes') }}" title="Levelezés">
+            <a class="nav-item {{ request()->routeIs('mail.*') ? 'active' : '' }}" href="{{ route('mail.index') }}" title="Levelezés">
                 <svg class="ic"><use href="#i-mail"></use></svg><span class="nav-text">Levelezés</span>
+                @if ($badge($nav['mailboxes'] ?? 0))<span class="nav-badge">{{ $nav['mailboxes'] }}</span>@endif
             </a>
             <a class="nav-item {{ request()->routeIs('ftp.*') ? 'active' : '' }}" href="{{ route('ftp.index') }}" title="FTP fiókok">
                 <svg class="ic"><use href="#i-folder"></use></svg><span class="nav-text">FTP fiókok</span>

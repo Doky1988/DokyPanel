@@ -36,7 +36,7 @@
         @endif
     </div>
     <div class="actions">
-        <a class="btn" href="{{ route('module', 'levelezes') }}"><svg class="ic"><use href="#i-mail"></use></svg>Új postafiók</a>
+        <a class="btn" href="{{ route('mail.index') }}"><svg class="ic"><use href="#i-mail"></use></svg>Új postafiók</a>
         <a class="btn primary" href="{{ route('sites.create') }}"><svg class="ic"><use href="#i-plus"></use></svg>Új weboldal</a>
     </div>
 </div>
@@ -57,7 +57,7 @@
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Postafiókok</span><span class="icon-chip blue"><svg class="ic"><use href="#i-mail"></use></svg></span></div>
         <div class="kpi-value">{{ $kpi['mailboxes'] }}</div>
-        <div class="kpi-foot">Az M2 mérföldkőben érhető el</div>
+        <div class="kpi-foot">{{ \App\Models\MailDomain::count() }} domain</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Adatbázisok</span><span class="icon-chip violet"><svg class="ic"><use href="#i-database"></use></svg></span></div>

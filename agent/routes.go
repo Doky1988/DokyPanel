@@ -32,6 +32,13 @@ func (a *Agent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/db/delete", a.handleDBDelete)
 	mux.HandleFunc("/v1/db/dump", a.handleDBDump)
 
+	// Mail (M2)
+	mux.HandleFunc("/v1/mail/domain/apply", a.handleMailDomainApply)
+	mux.HandleFunc("/v1/mail/domain/delete", a.handleMailDomainDelete)
+	mux.HandleFunc("/v1/mail/sieve/apply", a.handleMailSieveApply)
+	mux.HandleFunc("/v1/mail/mailbox/delete", a.handleMailboxDelete)
+	mux.HandleFunc("/v1/mail/status", a.handleMailStatus)
+
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
 	})

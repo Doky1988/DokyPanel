@@ -153,6 +153,33 @@ class AgentClient
         ], 60);
     }
 
+    // ---------- M2: mail ----------
+
+    public function applyMailDomain(string $domain): array
+    {
+        return $this->request('POST', '/v1/mail/domain/apply', ['domain' => $domain], 90);
+    }
+
+    public function deleteMailDomain(string $domain): array
+    {
+        return $this->request('POST', '/v1/mail/domain/delete', ['domain' => $domain], 90);
+    }
+
+    public function applyMailSieve(string $email, string $script): array
+    {
+        return $this->request('POST', '/v1/mail/sieve/apply', ['email' => $email, 'script' => $script], 30);
+    }
+
+    public function deleteMailbox(string $email): array
+    {
+        return $this->request('POST', '/v1/mail/mailbox/delete', ['email' => $email], 30);
+    }
+
+    public function mailStatus(): array
+    {
+        return $this->request('GET', '/v1/mail/status', [], 15);
+    }
+
     public function dumpDatabase(string $name): string
     {
         $response = $this->send('POST', '/v1/db/dump', ['name' => $name], 180);

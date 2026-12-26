@@ -18,7 +18,7 @@ DokyPanel installer
 Options:
   --config FILE    Configuration file (default: /etc/dokypanel/install.conf)
   --no-config      Use built-in defaults and detected values only
-  --stage STAGE    Run a single stage: base, stack, agent, panel, web, all (default: all)
+  --stage STAGE    Run a single stage: base, stack, agent, panel, web, mail, all (default: all)
   --help           Show this help
 
 Stages:
@@ -28,6 +28,7 @@ Stages:
   agent   Build and install the DokyPanel agent (Go) as a systemd service
   panel   Deploy the DokyPanel web application (Laravel), database, PHP-FPM pool, cron
   web     Apache vhost for the panel and the Let's Encrypt certificate
+  mail    Postfix, Dovecot, Rspamd, ClamAV, Roundcube webmail, mail certificate, firewall
 
 The installer is idempotent: stages can be re-run safely.
 EOF
@@ -62,8 +63,8 @@ fi
 apply_defaults
 
 case "$STAGE" in
-    all) STAGES="base stack agent panel web" ;;
-    base|stack|agent|panel|web) STAGES="$STAGE" ;;
+    all) STAGES="base stack agent panel web mail" ;;
+    base|stack|agent|panel|web|mail) STAGES="$STAGE" ;;
     *) die "Ismeretlen szakasz: $STAGE" ;;
 esac
 

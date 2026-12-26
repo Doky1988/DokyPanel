@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Database;
 use App\Models\DnsZone;
 use App\Models\FtpUser;
+use App\Models\MailMailbox;
 use App\Models\Site;
 use App\Services\AgentClient;
 use App\Services\AgentException;
@@ -53,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
                 'zones' => DnsZone::count(),
                 'ftp' => FtpUser::count(),
                 'certs' => (int) ($topbar['certs'] ?? 0),
+                'mailboxes' => MailMailbox::count(),
             ];
 
             $view->with('topbar', $topbar)->with('nav', $nav);

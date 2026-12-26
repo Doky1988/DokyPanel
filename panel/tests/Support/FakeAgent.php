@@ -105,6 +105,46 @@ class FakeAgent extends AgentClient
         return ['ok' => true];
     }
 
+    public array $sieveCalls = [];
+
+    public bool $failMail = false;
+
+    public function applyMailDomain(string $domain): array
+    {
+        $this->calls[] = ['applyMailDomain', $domain];
+        if ($this->failMail) {
+            throw new AgentException('szimulált mail hiba');
+        }
+
+        return ['ok' => true, 'domain' => $domain, 'selector' => 'dkim', 'dkim_record' => 'v=DKIM1; k=rsa; p=TESTPUBLICKEY'.str_repeat('A', 80)];
+    }
+
+    public function deleteMailDomain(string $domain): array
+    {
+        $this->calls[] = ['deleteMailDomain', $domain];
+
+        return ['ok' => true];
+    }
+
+    public function applyMailSieve(string $email, string $script): array
+    {
+        $this->sieveCalls[] = ['email' => $email, 'script' => $script];
+
+        return ['ok' => true];
+    }
+
+    public function deleteMailbox(string $email): array
+    {
+        $this->calls[] = ['deleteMailbox', $email];
+
+        return ['ok' => true];
+    }
+
+    public function mailStatus(): array
+    {
+        return ['ok' => true, 'queue' => 0];
+    }
+
     public function dumpDatabase(string $name): string
     {
         $this->calls[] = ['dumpDatabase', $name];

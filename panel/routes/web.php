@@ -8,6 +8,9 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\DnsController;
 use App\Http\Controllers\FtpController;
+use App\Http\Controllers\MailAliasController;
+use App\Http\Controllers\MailDomainController;
+use App\Http\Controllers\MailMailboxController;
 use App\Http\Controllers\PhpMyAdminController;
 use App\Http\Controllers\PlaceholderController;
 use App\Http\Controllers\ServiceController;
@@ -62,6 +65,20 @@ Route::middleware(['auth', '2fa'])->group(function () {
     Route::post('/ftp', [FtpController::class, 'store'])->name('ftp.store');
     Route::put('/ftp/{ftp}', [FtpController::class, 'update'])->name('ftp.update');
     Route::delete('/ftp/{ftp}', [FtpController::class, 'destroy'])->name('ftp.destroy');
+
+    // Mail (M2)
+    Route::get('/levelezes', [MailDomainController::class, 'index'])->name('mail.index');
+    Route::get('/levelezes/uj', [MailDomainController::class, 'create'])->name('mail.create');
+    Route::post('/levelezes', [MailDomainController::class, 'store'])->name('mail.store');
+    Route::get('/levelezes/{mailDomain}', [MailDomainController::class, 'show'])->name('mail.show');
+    Route::post('/levelezes/{mailDomain}/dns', [MailDomainController::class, 'syncDns'])->name('mail.dns.sync');
+    Route::delete('/levelezes/{mailDomain}', [MailDomainController::class, 'destroy'])->name('mail.destroy');
+    Route::post('/levelezes/{mailDomain}/postafiak', [MailMailboxController::class, 'store'])->name('mail.mailboxes.store');
+    Route::get('/levelezes/{mailDomain}/postafiak/{mailbox}/szerkesztes', [MailMailboxController::class, 'edit'])->name('mail.mailboxes.edit');
+    Route::put('/levelezes/{mailDomain}/postafiak/{mailbox}', [MailMailboxController::class, 'update'])->name('mail.mailboxes.update');
+    Route::delete('/levelezes/{mailDomain}/postafiak/{mailbox}', [MailMailboxController::class, 'destroy'])->name('mail.mailboxes.destroy');
+    Route::post('/levelezes/{mailDomain}/aliasok', [MailAliasController::class, 'store'])->name('mail.aliases.store');
+    Route::delete('/levelezes/{mailDomain}/aliasok/{alias}', [MailAliasController::class, 'destroy'])->name('mail.aliases.destroy');
 
     // Certificates
     Route::get('/tanusitvanyok', [CertController::class, 'index'])->name('certs.index');
