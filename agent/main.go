@@ -36,6 +36,7 @@ type Agent struct {
 	token  string
 	svcs   []ServiceDef
 	cache  *VersionCache
+	jobs   *JobRunner
 	logger *log.Logger
 }
 
@@ -68,6 +69,7 @@ func main() {
 		token:  token,
 		svcs:   managedServices(),
 		cache:  newVersionCache(),
+		jobs:   newJobRunner(),
 		logger: logger,
 	}
 	if gid, err := lookupGroupGID("dokypanel"); err == nil {

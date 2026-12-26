@@ -100,6 +100,9 @@ class Format
             'settings.2fa_enabled' => 'Kétfaktoros hitelesítés bekapcsolva',
             'settings.2fa_disabled' => 'Kétfaktoros hitelesítés kikapcsolva',
             'settings.recovery_codes_regenerated' => 'Helyreállítási kódok újragenerálva',
+            'system.updates.apply' => 'Csomagfrissítések telepítése',
+            'system.phpmyadmin.update' => 'phpMyAdmin frissítése',
+            'system.reboot' => 'Szerver újraindítása',
             default => $action,
         };
     }
@@ -110,6 +113,7 @@ class Format
             str_starts_with($action, 'login') => 'i-key',
             $action === 'logout' => 'i-logout',
             str_starts_with($action, 'service.') => 'i-zap',
+            str_starts_with($action, 'system.') => 'i-refresh',
             str_starts_with($action, 'settings.') => 'i-sliders',
             str_starts_with($action, 'site.') => 'i-globe',
             str_starts_with($action, 'mail.') => 'i-mail',
@@ -126,6 +130,8 @@ class Format
             $action === 'login.failed', $action === 'login.2fa_failed' => 'rose',
             str_starts_with($action, 'settings.') => 'violet',
             str_starts_with($action, 'service.') => 'blue',
+            $action === 'system.reboot' => 'amber',
+            str_starts_with($action, 'system.') => 'blue',
             $action === 'login.success' => 'green',
             default => 'teal',
         };

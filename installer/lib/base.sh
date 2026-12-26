@@ -50,6 +50,18 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT::Periodic::AutocleanInterval "7";
 EOF
+    # A Sury PHP repó is tartozzon az automatikusan frissülő források közé, és a rendszer
+    # SOHA ne induljon újra magától (reboot csak kézi művelet a panelről).
+    write_conf /etc/apt/apt.conf.d/52dokypanel-unattended-upgrades <<'EOF'
+// DokyPanel – automatikus frissítések: Debian + Sury PHP. Automatikus újraindítás SOHA.
+Unattended-Upgrade::Origins-Pattern {
+    "origin=deb.sury.org,codename=${distro_codename}";
+};
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "false";
+Unattended-Upgrade::Remove-Unused-Dependencies "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+EOF
     run_quiet systemctl enable --now unattended-upgrades
 
     log "fail2ban engedélyezése"

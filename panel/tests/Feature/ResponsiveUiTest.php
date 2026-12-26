@@ -80,7 +80,7 @@ class ResponsiveUiTest extends TestCase
 
         $this->assertStringContainsString('8 órával ezelőtt', $html);
         $this->assertStringNotContainsString('órával ezelőtt', str_replace('8 órával ezelőtt', '', $html));
-        $this->assertStringContainsString('rootként', $html);
+        $this->assertStringContainsString('unattended-upgrades naponta automatikusan telepíti', $html);
         $this->assertStringNotContainsString('rootkánt', $html);
     }
 

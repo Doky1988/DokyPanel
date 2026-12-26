@@ -126,6 +126,10 @@ git pull                                      # vagy az új csomag kicsomagolás
   DKIM, DMARC) és a valós idejű DNS-ellenőrzést. Külső DNS-szolgáltatónál ezeket ott kell felvenni.
 - **Biztonsági mentés:** napi automatikus mentés 02:00 körül (`dokypanel-backup.timer`), a panel
   „Biztonsági mentés” oldalán kézzel is indítható és visszaállítható.
+- **Frissítések:** a Debian és a Sury PHP biztonsági frissítéseit az `unattended-upgrades` naponta telepíti;
+  a szerver soha nem indul újra magától. A maradék csomagfrissítést (előtte automatikus biztonsági mentéssel)
+  és a phpMyAdmin frissítését a panel „Rendszerállapot” oldalán lehet indítani, utóellenőrzéssel; a
+  phpMyAdmin hiba esetén automatikusan visszaáll a korábbi verzióra.
 - **SSH:** a telepítő nem módosítja az SSH beállításait; a Rendszerállapot oldal jelzi, ha root- vagy
   jelszavas belépés engedélyezett.
 

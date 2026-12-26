@@ -224,6 +224,33 @@ class AgentClient
         return $this->request('GET', '/v1/system/check', [], 120);
     }
 
+    // ---------- M5: updates ----------
+
+    public function systemJob(): array
+    {
+        return $this->request('GET', '/v1/system/job', [], 15);
+    }
+
+    public function systemUpdatesStart(): array
+    {
+        return $this->request('POST', '/v1/system/updates/apply', [], 30);
+    }
+
+    public function systemReboot(): array
+    {
+        return $this->request('POST', '/v1/system/reboot', [], 20);
+    }
+
+    public function phpMyAdminInfo(): array
+    {
+        return $this->request('GET', '/v1/system/phpmyadmin', [], 40);
+    }
+
+    public function phpMyAdminUpdateStart(): array
+    {
+        return $this->request('POST', '/v1/system/phpmyadmin/update', [], 30);
+    }
+
     public function logs(string $name, int $lines = 200): array
     {
         return $this->request('GET', '/v1/logs?name='.rawurlencode($name).'&lines='.$lines, [], 30);

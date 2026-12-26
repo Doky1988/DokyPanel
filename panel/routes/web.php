@@ -117,5 +117,9 @@ Route::middleware(['auth', '2fa'])->group(function () {
 
     // System health & system logs (M3)
     Route::get('/rendszerallapot', [SystemController::class, 'index'])->name('system.index');
+    Route::post('/rendszerallapot/frissites', [SystemController::class, 'applyUpdates'])->name('system.updates.apply');
+    Route::get('/rendszerallapot/frissites/allapot', [SystemController::class, 'updatesStatus'])->name('system.updates.status');
+    Route::post('/rendszerallapot/phpmyadmin/frissites', [SystemController::class, 'phpMyAdminUpdate'])->name('system.phpmyadmin.update');
+    Route::post('/rendszerallapot/ujrainditas', [SystemController::class, 'reboot'])->name('system.reboot');
     Route::get('/naplok/rendszer', [SystemLogController::class, 'index'])->name('logs.system');
 });

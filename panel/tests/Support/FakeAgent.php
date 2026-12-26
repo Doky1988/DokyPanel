@@ -167,14 +167,19 @@ class FakeAgent extends AgentClient
         return ['ok' => true, 'backups' => $this->backups, 'keep' => 7];
     }
 
+    public bool $failBackupRun = false;
+
     public function backupRun(): array
     {
+        $this->calls[] = ['backupRun'];
+        if ($this->failBackupRun) {
+            throw new AgentException('a mentés nem sikerült');
+        }
         $b = [
             'id' => '20261227-020000', 'created_at' => '2026-12-27T02:00:00+01:00',
             'size_bytes' => 123456, 'parts' => ['databases', 'www', 'mail', 'etc'],
         ];
         array_unshift($this->backups, $b);
-        $this->calls[] = ['backupRun'];
 
         return ['ok' => true, 'backup' => $b];
     }
@@ -222,17 +227,87 @@ class FakeAgent extends AgentClient
         return ['ok' => true];
     }
 
+    public bool $rebootRequired = false;
+
+    public array $pmaInfo = [
+        'installed' => '5.2.3', 'latest' => '5.2.3', 'date' => '2025-10-08',
+        'update_available' => false, 'can_update' => false, 'major_update' => false, 'reachable' => true,
+    ];
+
+    public bool $failPmaInfo = false;
+
+    public ?array $job = null;
+
+    public bool $failUpdatesStart = false;
+
+    public bool $failPmaUpdateStart = false;
+
+    public bool $failReboot = false;
+
     public function systemCheck(): array
     {
         return [
             'time' => '2026-12-27T10:00:00+01:00',
-            'reboot_required' => false,
+            'reboot_required' => $this->rebootRequired,
             'ssh' => ['permitrootlogin' => 'yes', 'passwordauthentication' => 'yes', 'pubkeyauthentication' => 'yes'],
             'updates' => ['total' => 2, 'security' => 1, 'list' => ['php8.4-fpm → 8.4.30', 'linux-image → 6.12.123']],
             'firewall' => ['enabled' => true, 'rules' => count($this->fwRules)],
             'fail2ban' => ['jails' => [['name' => 'sshd', 'banned' => 1, 'total_banned' => 5]], 'banned' => 1],
             'backups' => ['count' => count($this->backups), 'last' => $this->backups[0]['created_at'] ?? null],
         ];
+    }
+
+    public function systemJob(): array
+    {
+        return ['job' => $this->job];
+    }
+
+    public function systemUpdatesStart(): array
+    {
+        $this->calls[] = ['systemUpdatesStart'];
+        if ($this->failUpdatesStart) {
+            throw new AgentException('már fut egy karbantartási feladat');
+        }
+        $this->job = [
+            'id' => '20261227-101500-updates', 'kind' => 'updates', 'running' => true,
+            'started' => '2026-12-27T10:15:00+01:00', 'ok' => false,
+        ];
+
+        return ['ok' => true, 'job' => $this->job];
+    }
+
+    public function systemReboot(): array
+    {
+        $this->calls[] = ['systemReboot'];
+        if ($this->failReboot) {
+            throw new AgentException('az újraindítás nem indítható');
+        }
+
+        return ['ok' => true];
+    }
+
+    public function phpMyAdminInfo(): array
+    {
+        $this->calls[] = ['phpMyAdminInfo'];
+        if ($this->failPmaInfo) {
+            throw new AgentException('phpmyadmin.net nem érhető el');
+        }
+
+        return $this->pmaInfo;
+    }
+
+    public function phpMyAdminUpdateStart(): array
+    {
+        $this->calls[] = ['phpMyAdminUpdateStart'];
+        if ($this->failPmaUpdateStart) {
+            throw new AgentException('a phpMyAdmin már naprakész (5.2.3)');
+        }
+        $this->job = [
+            'id' => '20261227-101600-phpmyadmin', 'kind' => 'phpmyadmin', 'running' => true,
+            'started' => '2026-12-27T10:16:00+01:00', 'ok' => false,
+        ];
+
+        return ['ok' => true, 'job' => $this->job];
     }
 
     public function logs(string $name, int $lines = 200): array

@@ -48,6 +48,11 @@ func (a *Agent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/firewall/add", a.handleFirewallAdd)
 	mux.HandleFunc("/v1/firewall/delete", a.handleFirewallDelete)
 	mux.HandleFunc("/v1/system/check", a.handleSystemCheck)
+	mux.HandleFunc("/v1/system/job", a.handleJobStatus)
+	mux.HandleFunc("/v1/system/updates/apply", a.handleUpdatesApply)
+	mux.HandleFunc("/v1/system/reboot", a.handleReboot)
+	mux.HandleFunc("/v1/system/phpmyadmin", a.handlePmaInfo)
+	mux.HandleFunc("/v1/system/phpmyadmin/update", a.handlePmaUpdate)
 	mux.HandleFunc("/v1/logs", a.handleLogs)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

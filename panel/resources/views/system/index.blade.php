@@ -26,6 +26,71 @@
         <div><strong>A DokyPanel agent nem érhető el.</strong> {{ $agentError }}</div>
     </div>
 @else
+@php
+    $jobDetails = is_array($job['details'] ?? null) ? $job['details'] : [];
+    $jobHealth = is_array($jobDetails['health'] ?? null) ? $jobDetails['health'] : [];
+    $jobKindLabel = ($job['kind'] ?? '') === 'phpmyadmin' ? 'phpMyAdmin frissítés' : 'Csomagfrissítés';
+@endphp
+@if ($job)
+    @if (! empty($job['running']))
+        <div class="alert info" role="status" data-job-poll="{{ route('system.updates.status') }}">
+            <svg class="ic"><use href="#i-refresh"></use></svg>
+            <div>
+                <strong>{{ $jobKindLabel }} folyamatban…</strong>
+                <span data-job-elapsed>Az oldal automatikusan frissül, amikor elkészült.</span>
+                (kezdve: {{ \Illuminate\Support\Carbon::parse($job['started'])->timezone('Europe/Budapest')->format('H:i:s') }})
+            </div>
+        </div>
+    @elseif (! empty($job['ok']))
+        @if (($job['kind'] ?? '') === 'phpmyadmin')
+            <div class="alert success" role="status">
+                <svg class="ic"><use href="#i-check"></use></svg>
+                <div>
+                    <strong>A phpMyAdmin frissítése elkészült.</strong>
+                    {{ $jobDetails['previous'] ?? '?' }} → {{ $jobDetails['installed'] ?? '?' }}@if (! empty($jobDetails['backup'])) · mentés: <span class="mono">{{ basename((string) $jobDetails['backup']) }}</span>@endif
+                    · <a class="link" href="{{ route('phpmyadmin.sso') }}" target="_blank" rel="noopener">phpMyAdmin megnyitása</a>
+                </div>
+            </div>
+        @elseif (! empty($jobHealth['ok']))
+            <div class="alert success" role="status">
+                <svg class="ic"><use href="#i-check"></use></svg>
+                <div>
+                    <strong>A frissítés elkészült.</strong>
+                    {{ (int) ($jobDetails['upgraded_count'] ?? 0) }} csomag frissítve @if (! empty($jobDetails['added_count'])) · {{ (int) $jobDetails['added_count'] }} új csomag @endif · az ellenőrzés rendben ({{ (int) ($jobHealth['services_active'] ?? 0) }}/{{ (int) ($jobHealth['services_total'] ?? 0) }} szolgáltatás aktív).
+                    @if (! empty($jobDetails['upgraded']))
+                        <details class="restore">
+                            <summary>Frissített csomagok ({{ count($jobDetails['upgraded']) }})</summary>
+                            <div class="check-list mt-1">
+                                @foreach (array_slice($jobDetails['upgraded'], 0, 60) as $u)
+                                    <div class="mono text-sm break">{{ $u }}</div>
+                                @endforeach
+                            </div>
+                        </details>
+                    @endif
+                </div>
+            </div>
+        @else
+            <div class="alert" role="alert">
+                <svg class="ic"><use href="#i-alert"></use></svg>
+                <div>
+                    <strong>A frissítés lefutott, de az ellenőrzés problémát talált:</strong>
+                    {{ implode('; ', array_map('strval', (array) ($jobHealth['problems'] ?? []))) }}.
+                    Nézd meg a Szolgáltatások oldalt és a rendszernaplókat; ha kell, állítsd vissza a frissítés előtti biztonsági mentést a Biztonsági mentés oldalon.
+                </div>
+            </div>
+        @endif
+    @else
+        <div class="alert error" role="alert">
+            <svg class="ic"><use href="#i-alert"></use></svg>
+            <div>
+                <strong>{{ $jobKindLabel }} – hiba:</strong> {{ $job['error'] ?? 'ismeretlen hiba' }}
+                @if (! empty($jobDetails['output_tail']))
+                    <div class="mono text-sm mt-1 break">{{ $jobDetails['output_tail'] }}</div>
+                @endif
+            </div>
+        </div>
+    @endif
+@endif
 <div class="kpi-grid">
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Szolgáltatások</span><span class="icon-chip {{ $activeCount === count($services) ? 'green' : 'amber' }}"><svg class="ic"><use href="#i-server"></use></svg></span></div>
@@ -98,14 +163,20 @@
                     <svg class="ic {{ $reboot ? 'check-warn' : 'check-ok' }}"><use href="#i-{{ $reboot ? 'alert' : 'check' }}"></use></svg>
                     <div class="grow">
                         <div class="check-title">{{ $reboot ? 'Újraindítás szükséges' : 'Nem szükséges újraindítás' }}</div>
-                        <div class="check-desc">{{ $reboot ? 'A rendszer egy frissítés után újraindítást kér (pl. kernel). Ütemezett időpontban indítsd újra a szervert.' : 'A legutóbbi frissítésekhez nem kért újraindítást a rendszer.' }}</div>
+                        <div class="check-desc">{{ $reboot ? 'A rendszer egy frissítés után újraindítást kér (pl. kernel). A szerver soha nem indul újra magától – ha az időpont megfelelő, itt indíthatod újra.' : 'A legutóbbi frissítésekhez nem kért újraindítást a rendszer.' }}</div>
+                        @if ($reboot)
+                            <form method="POST" action="{{ route('system.reboot') }}" class="mt-2" data-submit-once data-confirm="Biztosan újraindítod a szervert most? A panel, a weboldalak és a levelezés néhány percig nem lesz elérhető.">
+                                @csrf
+                                <button type="submit" class="btn sm danger"><svg class="ic"><use href="#i-reload"></use></svg>Újraindítás most</button>
+                            </form>
+                        @endif
                     </div>
                 </div>
                 <div class="check-row">
                     <svg class="ic {{ ($updates['security'] ?? 0) > 0 ? 'check-warn' : 'check-ok' }}"><use href="#i-{{ ($updates['security'] ?? 0) > 0 ? 'alert' : 'check' }}"></use></svg>
                     <div class="grow">
                         <div class="check-title">{{ $updates['total'] ?? 0 }} elérhető csomagfrissítés ({{ $updates['security'] ?? 0 }} biztonsági)</div>
-                        <div class="check-desc">A biztonsági frissítéseket az unattended-upgrades naponta automatikusan telepíti. A többi frissítéshez rootként: <span class="mono">apt update &amp;&amp; apt upgrade</span></div>
+                        <div class="check-desc">A biztonsági frissítéseket (Debian és PHP) az unattended-upgrades naponta automatikusan telepíti. A maradék frissítéseket lent, a „Frissítések” kártyán telepítheted – előtte automatikus biztonsági mentés készül, a rendszer soha nem indul újra magától.</div>
                     </div>
                 </div>
                 <div class="check-row">
@@ -138,6 +209,47 @@
                     @endif
                 @else
                     <p class="note mt-0">Minden csomag naprakész.</p>
+                @endif
+
+                @if (($updates['total'] ?? 0) > 0)
+                    <div class="btn-row">
+                        <form method="POST" action="{{ route('system.updates.apply') }}" class="inline-form" data-submit-once data-confirm="Biztosan telepíted a(z) {{ $updates['total'] }} elérhető frissítést? Előtte automatikus biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat. A rendszer nem indul újra magától.">
+                            @csrf
+                            <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Összes frissítése most</button>
+                        </form>
+                    </div>
+                @endif
+                <p class="note mt-2 mb-0">Az automatikus frissítés a Debian és a Sury PHP biztonsági javításait telepíti naponta; a PHP-FPM és más szolgáltatások közben újratöltődnek, a szerver nem indul újra. A kézi frissítés előtt biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat és a weboldalak elérhetőségét.</p>
+
+                <div class="divider"></div>
+                <div class="card-title mb-2">phpMyAdmin</div>
+                @if ($pmaError)
+                    <p class="note mt-0">A phpMyAdmin állapota nem kérdezhető le: {{ $pmaError }}</p>
+                @elseif ($pma)
+                    <div class="kv"><span class="k">Telepített verzió</span><span class="v mono">{{ ($pma['installed'] ?? '') !== '' ? $pma['installed'] : 'Nincs telepítve' }}</span></div>
+                    <div class="kv"><span class="k">Legújabb elérhető</span><span class="v mono">@if (empty($pma['reachable'])) nem ellenőrizhető @else {{ $pma['latest'] ?? '—' }} @if (! empty($pma['date'])) ({{ $pma['date'] }}) @endif @endif</span></div>
+                    <div class="kv"><span class="k">Állapot</span><span class="v">
+                        @if (! empty($pma['can_update']))
+                            <span class="badge amber">Új verzió érhető el: {{ $pma['latest'] }}</span>
+                        @elseif (! empty($pma['major_update']))
+                            <span class="badge amber">Újabb főverzió ({{ $pma['latest'] }}) – kézi frissítés</span>
+                        @elseif (! empty($pma['reachable']))
+                            <span class="badge green"><span class="dot"></span>Naprakész</span>
+                        @else
+                            <span class="badge gray">Nem ellenőrizhető</span>
+                        @endif
+                    </span></div>
+                    @if (! empty($pma['can_update']))
+                        <div class="btn-row">
+                            <form method="POST" action="{{ route('system.phpmyadmin.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a phpMyAdmin-t ({{ $pma['installed'] ?? '?' }} → {{ $pma['latest'] }})? A frissítés előtt biztonsági mentés készül a jelenlegi verzióról; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
+                                @csrf
+                                <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>phpMyAdmin frissítése ({{ $pma['latest'] }})</button>
+                            </form>
+                        </div>
+                    @endif
+                    <p class="note mt-2 mb-0">A phpMyAdmin kézi telepítésű, ezért nem apt csomag: a frissítés csak azonos főverzión belül (5.x) érhető el, SHA256 ellenőrzéssel, a jelenlegi verzió mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez.</p>
+                @else
+                    <p class="note mt-0">A phpMyAdmin állapota nem érhető el.</p>
                 @endif
             </div>
         </div>

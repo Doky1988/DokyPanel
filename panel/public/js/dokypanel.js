@@ -158,6 +158,29 @@
     });
   }
 
+  // Karbantartási feladat (frissítés) állapotának figyelése a Rendszerállapot oldalon
+  var jobPoll = document.querySelector('[data-job-poll]');
+  if (jobPoll) {
+    var jobUrl = jobPoll.getAttribute('data-job-poll');
+    var jobElapsed = jobPoll.querySelector('[data-job-elapsed]');
+    var pollJob = function () {
+      fetch(jobUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (data && data.job && data.job.running) {
+            if (jobElapsed) {
+              jobElapsed.textContent = 'Fut: ' + (data.elapsed || 0) + ' mp · az oldal automatikusan frissül, amikor elkészült.';
+            }
+            setTimeout(pollJob, 2500);
+          } else {
+            window.location.reload();
+          }
+        })
+        .catch(function () { setTimeout(pollJob, 5000); });
+    };
+    setTimeout(pollJob, 2500);
+  }
+
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!(form instanceof HTMLFormElement)) {
