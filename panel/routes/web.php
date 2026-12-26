@@ -33,6 +33,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
 
     Route::get('/beallitasok', [SettingsController::class, 'index'])->name('settings.index');
     Route::post('/beallitasok/jelszo', [SettingsController::class, 'updatePassword'])->name('settings.password');
+    Route::post('/beallitasok/email', [SettingsController::class, 'updateEmail'])->name('settings.email');
     Route::post('/beallitasok/2fa/init', [SettingsController::class, 'totpInit'])->name('settings.totp.init');
     Route::post('/beallitasok/2fa/cancel', [SettingsController::class, 'totpCancel'])->name('settings.totp.cancel');
     Route::post('/beallitasok/2fa/enable', [SettingsController::class, 'totpEnable'])->name('settings.totp.enable');

@@ -52,6 +52,13 @@ if [[ "$NO_CONFIG" -eq 0 && -f "$CONFIG_FILE" ]]; then
     # shellcheck disable=SC1090
     source "$CONFIG_FILE"
 fi
+
+# Optional interactive prompt: the initial admin e-mail address (fresh installs only).
+if [[ -z "${ADMIN_EMAIL:-}" && -t 0 ]]; then
+    read -r -p "Kezdeti admin e-mail cím [admin@${PANEL_HOST:-panel.example.com}] (Enter = alapértelmezett): " _admin_email || true
+    [[ -n "${_admin_email:-}" ]] && ADMIN_EMAIL="$_admin_email"
+fi
+
 apply_defaults
 
 case "$STAGE" in

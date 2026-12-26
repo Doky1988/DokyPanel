@@ -8,8 +8,12 @@ PANEL_HOST=panel.example.com
 # The server's own FQDN (Postfix myhostname, HELO/EHLO, PTR should match it).
 SERVER_HOSTNAME=example.com
 
-# Initial administrator account of the panel.
-ADMIN_EMAIL=admin@example.com
+# Initial administrator account of the panel (fresh installs only).
+# ADMIN_EMAIL is optional: leave it out (or empty) to use admin@<PANEL_HOST>,
+# or answer the interactive prompt. Afterwards the e-mail address, password
+# and 2FA can be changed any time in the panel (Settings) and the installer
+# never overwrites an existing account.
+#ADMIN_EMAIL=you@example.com
 ADMIN_NAME=Admin
 
 # Server timezone.

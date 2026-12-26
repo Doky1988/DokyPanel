@@ -6,7 +6,8 @@ LOG_FILE="${LOG_FILE:-/var/log/dokypanel/install.log}"
 apply_defaults() {
     PANEL_HOST="${PANEL_HOST:-panel.example.com}"
     SERVER_HOSTNAME="${SERVER_HOSTNAME:-$(hostname -f 2>/dev/null || hostname)}"
-    ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
+    # Optional: only used on a fresh install (no users yet). Can be changed in the panel later.
+    ADMIN_EMAIL="${ADMIN_EMAIL:-admin@${PANEL_HOST}}"
     ADMIN_NAME="${ADMIN_NAME:-Admin}"
     TIMEZONE="${TIMEZONE:-Europe/Budapest}"
     PHP_VERSIONS="${PHP_VERSIONS:-8.4 8.5}"

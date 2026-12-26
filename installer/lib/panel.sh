@@ -136,27 +136,28 @@ EOF
         sudo -u dokypanel -- /usr/bin/php8.4 artisan view:cache
     ) >>"$LOG_FILE" 2>&1 || die "Laravel artisan parancs sikertelen (részletek: $LOG_FILE)"
 
-    # ---------- admin account ----------
-    local cred_file="$CONF_DIR/credentials.txt" panel_email panel_pass
-    if [[ -f "$cred_file" ]]; then
-        # shellcheck disable=SC1090
-        source "$cred_file"
-        panel_email="${PANEL_EMAIL:-$ADMIN_EMAIL}"
-        panel_pass="${PANEL_PASSWORD:-}"
-    fi
-    if [[ -z "${panel_email:-}" || -z "${panel_pass:-}" ]]; then
-        panel_email="$ADMIN_EMAIL"
+    # ---------- admin account (fresh installs only) ----------
+    # Existing accounts, their e-mail address, password and 2FA settings are never
+    # touched by the installer: the panel user manages them in the UI.
+    local cred_file="$CONF_DIR/credentials.txt" user_count="0"
+    user_count="$(mariadb -N -B -e "SELECT COUNT(*) FROM \`${db_name}\`.users" 2>/dev/null || echo 0)"
+    if [[ "${user_count:-0}" == "0" ]]; then
+        local panel_email="${ADMIN_EMAIL:-admin@${PANEL_HOST}}"
+        local panel_pass
         panel_pass="$(gen_password 20)"
-    fi
-    (
-        cd "$PANEL_DIR"
-        sudo -u dokypanel -- /usr/bin/php8.4 artisan dokypanel:admin --email="$panel_email" --name="$ADMIN_NAME" --password="$panel_pass" --reset
-    ) >>"$LOG_FILE" 2>&1 || die "Admin fiók létrehozása sikertelen"
-    write_conf "$cred_file" 0600 root:root <<EOF
+        (
+            cd "$PANEL_DIR"
+            sudo -u dokypanel -- /usr/bin/php8.4 artisan dokypanel:admin --email="$panel_email" --name="${ADMIN_NAME:-Admin}" --password="$panel_pass"
+        ) >>"$LOG_FILE" 2>&1 || die "Admin fiók létrehozása sikertelen"
+        write_conf "$cred_file" 0600 root:root <<EOF
 PANEL_URL=https://${PANEL_HOST}
 PANEL_EMAIL=${panel_email}
 PANEL_PASSWORD=${panel_pass}
 EOF
+        log "Kezdeti admin fiók létrehozva: ${panel_email}"
+    else
+        log "Már létezik felhasználó (${user_count}) – a kezdeti admin fiók nem jön létre újra, a meglévő beállítások (e-mail, jelszó, 2FA) érintetlenek maradnak."
+    fi
 
     # ---------- PHP-FPM pool ----------
     log "PHP-FPM pool (dokypanel) beállítása"

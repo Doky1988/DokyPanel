@@ -71,6 +71,32 @@ class SettingsController extends Controller
         return redirect()->route('settings.index')->with('success', 'A jelszó megváltozott.');
     }
 
+    public function updateEmail(Request $request): RedirectResponse
+    {
+        $this->requirePassword($request);
+
+        $data = $request->validate([
+            'email' => [
+                'required',
+                'string',
+                'email:rfc',
+                'max:190',
+                Rule::unique('users', 'email')->ignore($request->user()->id),
+            ],
+        ], [
+            'email.unique' => 'Ezzel az e-mail címmel már létezik felhasználó.',
+        ]);
+
+        $user = $request->user();
+        $old = $user->email;
+        $user->email = strtolower(trim($data['email']));
+        $user->save();
+
+        AuditLogger::log('settings.email_changed', $user->email, 'Korábbi cím: '.$old);
+
+        return redirect()->route('settings.index')->with('success', 'A belépési e-mail cím megváltozott. Mostantól ezzel az e-mail címmel jelentkezhetsz be.');
+    }
+
     public function totpInit(Request $request): RedirectResponse
     {
         $this->requirePassword($request);

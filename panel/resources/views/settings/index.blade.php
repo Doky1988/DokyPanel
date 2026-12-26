@@ -43,6 +43,34 @@
         <div class="card">
             <div class="card-head">
                 <div>
+                    <div class="card-title">Belépési e-mail cím módosítása</div>
+                    <div class="card-sub">Ezzel az e-mail címmel jelentkezel be a panelre; később értesítési címként is használjuk</div>
+                </div>
+                <span class="icon-chip teal"><svg class="ic"><use href="#i-mail"></use></svg></span>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('settings.email') }}" data-submit-once autocomplete="off">
+                    @csrf
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="new_email">Új e-mail cím</label>
+                            <input id="new_email" name="email" type="email" class="input" value="{{ old('email', $user->email) }}" autocomplete="username" required maxlength="190">
+                            @error('email') <span class="error-text">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="email_current_password">Jelenlegi jelszó</label>
+                            <input id="email_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                            @error('current_password') <span class="error-text">{{ $message }}</span> @enderror
+                        </div>
+                    </div>
+                    <button type="submit" class="btn primary">E-mail cím módosítása</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <div>
                     <div class="card-title">Jelszó megváltoztatása</div>
                     <div class="card-sub">Legalább 12 karakter, kis- és nagybetű, szám</div>
                 </div>

@@ -59,6 +59,7 @@ class Format
             'service.restart' => 'Szolgáltatás újraindítása',
             'service.reload' => 'Szolgáltatás újratöltése',
             'settings.password_changed' => 'Jelszó megváltoztatva',
+            'settings.email_changed' => 'Belépési e-mail cím megváltoztatva',
             'settings.2fa_enabled' => 'Kétfaktoros hitelesítés bekapcsolva',
             'settings.2fa_disabled' => 'Kétfaktoros hitelesítés kikapcsolva',
             'settings.recovery_codes_regenerated' => 'Helyreállítási kódok újragenerálva',
