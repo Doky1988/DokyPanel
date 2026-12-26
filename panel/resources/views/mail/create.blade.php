@@ -22,7 +22,7 @@
                 <label for="domain">Domain</label>
                 <input id="domain" name="domain" type="text" class="input" value="{{ old('domain') }}" placeholder="pelda.hu" required maxlength="253" autocapitalize="off" spellcheck="false" autofocus>
                 @error('domain') <span class="error-text">{{ $message }}</span> @enderror
-                <span class="hint">A weboldal domainje és a levelezési domain lehet ugyanaz (pl. example.com). A domain MX rekordjának a <span class="mono">{{ $mailHost }}</span> hosztra kell mutatnia @if ($serverIp) (A rekord: {{ $serverIp }})@endif.</span>
+                <span class="hint">A weboldal domainje és a levelezési domain lehet ugyanaz (pl. pelda.hu). A domain MX rekordjának a <span class="mono">{{ $mailHost }}</span> hosztra kell mutatnia @if ($serverIp) (A rekord: {{ $serverIp }})@endif.</span>
             </div>
             @if ($sites->isNotEmpty())
                 <div class="field">
