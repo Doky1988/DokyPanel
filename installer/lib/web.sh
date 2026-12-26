@@ -85,6 +85,20 @@ EOF
         RewriteRule ^ index.php [L]
     </Directory>
 
+    # PWA: a service worker és a manifest mindig frissen ellenőrződik a böngészőben
+    <IfModule mod_headers.c>
+        <Files "sw.js">
+            Header set Cache-Control "no-cache, no-store, must-revalidate"
+            Header set Service-Worker-Allowed "/"
+        </Files>
+        <Files "manifest.webmanifest">
+            Header set Cache-Control "no-cache"
+        </Files>
+        <Files "offline.html">
+            Header set Cache-Control "no-cache"
+        </Files>
+    </IfModule>
+
     Alias /phpmyadmin /usr/share/phpmyadmin
     <Directory /usr/share/phpmyadmin>
         Options -Indexes +FollowSymLinks

@@ -186,6 +186,24 @@
     </div>
 
     <div class="stack">
+        <div class="card" id="pwa-card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title">Mobilalkalmazás</div>
+                    <div class="card-sub">Telepítsd a DokyPanel-t telefonra vagy asztali gépre – saját ikonnal, külön ablakban indul</div>
+                </div>
+                <span class="icon-chip teal"><svg class="ic"><use href="#i-install"></use></svg></span>
+            </div>
+            <div class="card-body">
+                <p class="note mt-0" data-pwa-status>Telepíthető alkalmazásként (PWA). Ha a böngésző felkínálja, itt megjelenik a telepítés gomb; Chrome/Edge alatt a címsáv telepítés ikonja is működik.</p>
+                <div class="btn-row" data-pwa-install hidden>
+                    <button type="button" class="btn primary" data-pwa-install-button><svg class="ic"><use href="#i-install"></use></svg>Alkalmazás telepítése</button>
+                </div>
+                <p class="note mt-2" data-pwa-ios hidden><strong>iPhone / iPad (Safari):</strong> érintsd meg a <strong>Megosztás</strong> gombot (négyzet felfelé nyíllal), majd válaszd a <strong>Főképernyőhöz adás</strong> pontot.</p>
+                <p class="note mt-2" data-pwa-done hidden>Az alkalmazás telepítve van – a kezdőképernyőről vagy az alkalmazáslistából indítható.</p>
+                <p class="note mt-2">Névjegy: <span class="mono">{{ config('dokypanel.panel_host') }}</span> · internetkapcsolat nélkül csak egy „Nincs kapcsolat” képernyő jelenik meg, a panel adatai nem tárolódnak az eszközön.</p>
+            </div>
+        </div>
         <div class="card">
             <div class="card-head">
                 <div>

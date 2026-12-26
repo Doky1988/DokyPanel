@@ -1,0 +1,65 @@
+{
+    "id": "/",
+    "name": "DokyPanel",
+    "short_name": "DokyPanel",
+    "description": "Szerverkezelő panel – weboldalak, adatbázisok, DNS, levelezés, FTP, tanúsítványok",
+    "lang": "hu",
+    "dir": "ltr",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#0b1220",
+    "theme_color": "#0b1220",
+    "categories": ["business", "productivity", "utilities"],
+    "icons": [
+        {
+            "src": "/pwa/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/pwa/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/pwa/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Weboldalak",
+            "short_name": "Weboldalak",
+            "description": "Weboldalak kezelése",
+            "url": "/weboldalak",
+            "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        },
+        {
+            "name": "Adatbázisok",
+            "short_name": "Adatbázisok",
+            "description": "MariaDB adatbázisok",
+            "url": "/adatbazisok",
+            "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        },
+        {
+            "name": "Levelezés",
+            "short_name": "Levelezés",
+            "description": "Levelezési domainek és postafiókok",
+            "url": "/levelezes",
+            "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        },
+        {
+            "name": "Biztonsági mentés",
+            "short_name": "Mentések",
+            "description": "Mentések és visszaállítás",
+            "url": "/biztonsagi-mentes",
+            "icons": [{ "src": "/pwa/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+        }
+    ]
+}

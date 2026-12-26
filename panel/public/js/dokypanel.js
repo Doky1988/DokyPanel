@@ -77,6 +77,87 @@
     }
   }
 
+  // PWA: service worker + telepítés (beforeinstallprompt / iOS útmutató)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+    });
+  }
+
+  var deferredPrompt = null;
+  var installWraps = document.querySelectorAll('[data-pwa-install]');
+  var installButtons = document.querySelectorAll('[data-pwa-install-button]');
+  var statusEl = document.querySelector('[data-pwa-status]');
+  var iosEl = document.querySelector('[data-pwa-ios]');
+  var doneEl = document.querySelector('[data-pwa-done]');
+
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true;
+  }
+
+  function setInstallVisible(visible) {
+    installWraps.forEach(function (wrap) { wrap.hidden = !visible; });
+  }
+
+  if (isStandalone()) {
+    if (statusEl) {
+      statusEl.textContent = 'A DokyPanel alkalmazásként fut ezen az eszközön.';
+    }
+    if (doneEl) {
+      doneEl.hidden = false;
+    }
+  } else {
+    var ua = navigator.userAgent || '';
+    var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOS && iosEl) {
+      iosEl.hidden = false;
+    }
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      deferredPrompt = event;
+      setInstallVisible(true);
+      if (statusEl) {
+        statusEl.textContent = 'A DokyPanel telepíthető erre az eszközre.';
+      }
+    });
+    window.addEventListener('appinstalled', function () {
+      deferredPrompt = null;
+      setInstallVisible(false);
+      if (iosEl) {
+        iosEl.hidden = true;
+      }
+      if (doneEl) {
+        doneEl.hidden = false;
+      }
+      if (statusEl) {
+        statusEl.textContent = 'Az alkalmazás telepítve van.';
+      }
+    });
+    installButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (!deferredPrompt) {
+          return;
+        }
+        var prompt = deferredPrompt;
+        deferredPrompt = null;
+        button.disabled = true;
+        setInstallVisible(false);
+        prompt.prompt();
+        if (prompt.userChoice && prompt.userChoice.then) {
+          prompt.userChoice.then(function (choice) {
+            button.disabled = false;
+            if (choice && choice.outcome === 'accepted' && statusEl) {
+              statusEl.textContent = 'Az alkalmazás telepítve van.';
+            }
+          }).catch(function () { button.disabled = false; });
+        } else {
+          button.disabled = false;
+        }
+      });
+    });
+  }
+
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!(form instanceof HTMLFormElement)) {
