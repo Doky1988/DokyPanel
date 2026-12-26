@@ -53,8 +53,7 @@ class MailTest extends TestCase
 
         $this->assertSame('dkim', $domain->dkim_selector);
         $this->assertStringStartsWith('v=DKIM1; k=rsa; p=TESTPUBLICKEY', $domain->dkim_public);
-        $this->assertSame('mail.server.example.com', $domain->mailHost());
-        $this->assertSame('mail.server.example.com', $domain->mailHost());
+        $this->assertSame('mail.example.com', $domain->mailHost());
 
         // The zone now contains MX, SPF, DMARC and DKIM records (added by the panel).
         $types = $zone->records()->get()->map(fn (DnsRecord $r) => $r->name.'/'.$r->type)->all();
@@ -219,7 +218,7 @@ class MailTest extends TestCase
         $domain = new MailDomain(['domain' => 'example.com', 'dkim_selector' => 'dkim', 'dkim_public' => 'v=DKIM1; k=rsa; p=ABC']);
         $records = collect(MailDns::requiredRecords($domain))->keyBy(fn ($r) => $r['type'].' '.$r['name']);
 
-        $this->assertSame('mail.server.example.com', $records['MX example.com']['value']);
+        $this->assertSame('mail.example.com', $records['MX example.com']['value']);
         $this->assertSame(10, $records['MX example.com']['priority']);
         $this->assertSame('v=spf1 mx -all', $records['TXT example.com']['value']);
         $this->assertStringContainsString('rua=mailto:dmarc@example.net', $records['TXT _dmarc.example.com']['value']);

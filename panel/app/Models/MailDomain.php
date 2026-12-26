@@ -24,9 +24,14 @@ class MailDomain extends Model
         return $this->hasMany(MailAlias::class, 'domain_id')->orderBy('source');
     }
 
+    /**
+     * The hostname the domain's MX record points to (also the A record name the panel
+     * creates in its own BIND zones). For the server's own domain this equals the
+     * server's mail hostname (mail.<server hostname>).
+     */
     public function mailHost(): string
     {
-        return 'mail.'.config('dokypanel.server_hostname');
+        return 'mail.'.$this->domain;
     }
 
     public function dkimName(): string
