@@ -1,0 +1,151 @@
+# DokyPanel telepítése (Debian 13)
+
+Ez az útmutató egy **friss, tiszta Debian 13 (trixie)** szerverre történő telepítést ír le. A
+telepítő semmilyen adatot nem hoz magával: domaineket, e-mail címeket és jelszavakat nem tartalmaz,
+minden szükséges értéket a telepítéskor vagy a panelen adsz meg. A meglévő adatokat (weboldalak,
+adatbázisok, postafiókok, tanúsítványok) a telepítő soha nem írja felül.
+
+## Előfeltételek
+
+- **Debian 13 (trixie)**, tiszta alaprendszer, `root` hozzáférés (SSH vagy konzol).
+- **Nyilvános IPv4 cím** a szerveren (a levelezéshez és a Let's Encrypthez; IPv6 nem kötelező).
+- **Legalább 2 GB RAM** (a teljes csomaggal, ClamAV-val kényelmesen 4 GB felett), 20 GB szabad lemez.
+- **Domain(ek)** és DNS-hozzáférés:
+  - a panel hosztneve (pl. `panel.example.com`) → A rekord a szerver IPv4 címére,
+  - a webmail hosztneve (`mail.example.com`) → A rekord a szerverre,
+  - a szerver saját hosztneve (pl. `server.example.com` vagy a fő domain) → A rekord a szerverre,
+    és a **PTR rekord** (reverse DNS) a tárhelyszolgáltatónál egyezzen ezzel a hosztnévvel.
+- A 25-ös kimenő port legyen nyitva (a legtöbb szolgáltatónál kérvényezni kell; ha zárt, a levelek
+  küldése nem működik, a fogadás igen).
+- **Tűzfal a szolgáltatónál:** ha van külső tűzfal, engedélyezd a 22, 80, 443, 25, 465, 587, 993,
+  995, 110, 143, 21 és 40110–40210 (TCP), valamint az 53 (TCP/UDP) portokat. A szerver saját UFW-je
+  ezeket automatikusan beállítja.
+- Ha a domain a panel **BIND** zónájában lesz: a domain névkiszolgálói a szerverre mutassanak
+  (glue rekordok a regisztrátornál). Külső DNS-szolgáltató (Hetzner, Cloudflare stb.) is használható:
+  akkor a DNS rekordokat ott kell felvenni, a BIND nem kötelező.
+
+## 1. A kód letöltése
+
+A repó **csak programkódot** tartalmaz (se `.env`, se `vendor/`, se adat, se tanúsítvány). Másold a
+szerverre az egyik módon:
+
+```bash
+# git klón (ha van repository elérés)
+git clone <repository-url> /root/dokypanel
+cd /root/dokypanel
+
+# vagy tömörített csomag (git archive) feltöltése és kicsomagolása
+# tar -xzf dokypanel.tar.gz -C /root/dokypanel
+```
+
+## 2. Telepítés
+
+### Interaktív (ajánlott)
+
+```bash
+cd /root/dokypanel
+./installer/dokypanel-install.sh
+```
+
+A telepítő csak akkor kérdez, ha a válasz nincs megadva:
+
+1. **A panel hosztneve** (pl. `panel.example.com`) – kötelező,
+2. **A szerver hosztneve** (alapértelmezés: a gép hosztneve),
+3. **Kezdeti admin e-mail cím** (alapértelmezés: `admin@<szerver hosztnév>`).
+
+Utána végigfut az előellenőrzés (OS, internet, DNS és PTR figyelmeztetések), majd a hat szakasz:
+`base` → `stack` → `agent` → `panel` → `web` → `mail`.
+
+### Előre megadott válaszokkal
+
+```bash
+cp installer/config/dokypanel.conf.example /etc/dokypanel/install.conf
+chmod 600 /etc/dokypanel/install.conf
+nano /etc/dokypanel/install.conf        # PANEL_HOST, SERVER_HOSTNAME, ADMIN_EMAIL, ...
+
+./installer/dokypanel-install.sh --config /etc/dokypanel/install.conf --non-interactive
+```
+
+A `/etc/dokypanel/install.conf` egy bash-változókat tartalmazó fájl; a lenti változók állíthatók:
+
+| Változó | Leírás | Alapértelmezés |
+|---|---|---|
+| `PANEL_HOST` | a panel hosztneve (kötelező) | – |
+| `SERVER_HOSTNAME` | a szerver FQDN-je (Postfix HELO, tanúsítványok, mail hoszt) | a gép hosztneve |
+| `ADMIN_EMAIL` | kezdeti admin e-mail cím (csak friss telepítésnél) | `admin@<SERVER_HOSTNAME>` |
+| `ADMIN_NAME` | admin megjelenített neve | `Admin` |
+| `TIMEZONE` | időzóna | `Europe/Budapest` |
+| `PHP_VERSIONS` | telepítendő PHP verziók | `"8.4 8.5"` |
+| `DEFAULT_PHP` | alapértelmezett PHP CLI | `8.4` |
+| `LETSENCRYPT_EMAIL` | e-mail a Let's Encrypt értesítésekhez | üres (e-mail nélküli regisztráció) |
+| `SWAP_SIZE_MB` | swap fájl mérete MB-ban, 0 = nincs | `2048` |
+| `SKIP_ACME` | `yes` = ne kérjen Let's Encrypt tanúsítványt, önaláírtat használjon | `no` |
+
+### Ha a DNS még nem a szerverre mutat (vagy teszttelepítés)
+
+A `--skip-acme` kapcsolóval (vagy `SKIP_ACME=yes`-sel) a telepítő **önaláírt tanúsítványt** készít a
+panelhez és a webmailhez, és így is teljesen feláll. Ugyanez történik automatikusan, ha a Let's
+Encrypt igénylés nem sikerül (pl. a DNS még nem propagált): a telepítő figyelmeztet és önaláírt
+tanúsítvánnyal folytatja. A rendes tanúsítvány később a DNS beállítása után a panelről (Weboldalak,
+illetve tanúsítvány igénylés) vagy a `web`/`mail` szakasz újrafuttatásával igényelhető.
+
+### Szakaszok külön-külön
+
+```bash
+./installer/dokypanel-install.sh --config /etc/dokypanel/install.conf --stage stack
+```
+
+| Szakasz | Mit telepít / állít be |
+|---|---|
+| `base` | alaprendszer: csomagok, időzóna, swap, sysctl, unattended-upgrades, fail2ban, UFW (22/80/443), `dokypanel` user, könyvtárak, napi mentés timere (02:00) |
+| `stack` | sury PHP 8.4/8.5, Apache + modulok, BIND, MariaDB, ProFTPD, Postfix, Dovecot, Rspamd, ClamAV, Redis, Roundcube, certbot; UFW: FTP és DNS portok |
+| `agent` | `dokypanel-agent` (Go) fordítása és systemd szolgáltatásként indítása, agent token |
+| `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, kezdeti admin (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, PHP-FPM pool, cron |
+| `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), phpMyAdmin alias |
+| `mail` | Postfix/Dovecot/Rspamd/Roundcube beállítás, mail tanúsítvány, webmail vhost, UFW levelező portok, fail2ban jail-ek |
+
+A szakaszok **idempotensek**: bármelyik újrafuttatható. A `panel` szakasz megőrzi az `APP_KEY`-t, az
+adatbázis-jelszavakat, a szolgáltatásfiókokat, a phpMyAdmin/ProFTPD konfigurációt és a meglévő admin
+fiókot (e-mail cím, jelszó, 2FA) – új admin csak akkor jön létre, ha még egyáltalán nincs felhasználó.
+
+### Kód frissítése egy meglévő szerveren
+
+```bash
+git pull                                      # vagy az új csomag kicsomagolása
+./installer/dokypanel-install.sh --config /etc/dokypanel/install.conf --stage agent
+./installer/dokypanel-install.sh --config /etc/dokypanel/install.conf --stage panel
+```
+
+## 3. A telepítés után
+
+- **Panel:** `https://<PANEL_HOST>` – a belépési adatok a `/etc/dokypanel/credentials.txt` fájlban
+  (csak root olvashatja). Első belépés után: jelszócsere, 2FA bekapcsolása (Beállítások).
+- **Webmail:** `https://mail.<SERVER_HOSTNAME>/` (működik, amint van levelezési domain és postafiók).
+- **Weboldalak, adatbázisok, DNS, levelezés, FTP:** a panel megfelelő menüpontjaiból hozhatók létre.
+- **Levelezés DNS rekordok:** a Levelezés → domain oldal mutatja a szükséges rekordokat (MX, SPF,
+  DKIM, DMARC) és a valós idejű DNS-ellenőrzést. Külső DNS-szolgáltatónál ezeket ott kell felvenni.
+- **Biztonsági mentés:** napi automatikus mentés 02:00 körül (`dokypanel-backup.timer`), a panel
+  „Biztonsági mentés” oldalán kézzel is indítható és visszaállítható.
+- **SSH:** a telepítő nem módosítja az SSH beállításait; a Rendszerállapot oldal jelzi, ha root- vagy
+  jelszavas belépés engedélyezett.
+
+## Hibakeresés
+
+- A telepítés naplója: `/var/log/dokypanel/install.log`.
+- Ha egy szakasz elhasználódott, futtasd újra önmagában (`--stage ...`) – a hibaüzenet és a napló
+  megmutatja az okot.
+- A panel naplója: `/opt/dokypanel/panel/storage/logs/laravel.log`, az agent naplója:
+  `journalctl -u dokypanel-agent`, a panelen: Naplók → Rendszernaplók.
+- A panel vagy a webmail önaláírt tanúsítvánnyal fut? A panel Tanúsítványok oldalán látszik; a rendes
+  tanúsítvány a DNS beállítása után a `web` (illetve `mail`) szakasz újrafuttatásával kérhető.
+
+## Ismert korlátok
+
+- Támogatott rendszer: **Debian 13 (trixie)** (x86_64 vagy arm64). Más disztribúció nem támogatott.
+- A levelezés és a tanúsítványok **IPv4**-re épülnek (a szervernek nyilvános IPv4 címe legyen).
+- **Offsite mentés** nincs beépítve: a mentések a szerver lemezén készülnek (7 napos megőrzés).
+  Külső másolat később rclone/restic alapon adható hozzá.
+- A panel egy adminisztrátorra készült (nincs ügyfél/reseller kezelés).
+- A telepítő a teljes szervert átállítja: tiszta, erre a célra szánt gépen használd.
+- A **tiszta konténeres teszt** (debootstrap + systemd-nspawn) a telepítő teljes folyamatát lefedi
+  `--skip-acme` mellett; a valódi Let's Encrypt igényléshez nyilvános IP és oda mutató DNS kell.

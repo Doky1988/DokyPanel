@@ -238,8 +238,9 @@ EOF
 EOF
     }
 
-    a2ensite dokypanel-mail >>"$LOG_FILE" 2>&1 || true
-    if [[ ! -f "$cert_full" ]]; then
+    # The mail vhost must serve the ACME webroot before a certificate can be issued.
+    if [[ ! -f "$cert_full" && "$SKIP_ACME" != "yes" ]]; then
+        a2ensite dokypanel-mail >>"$LOG_FILE" 2>&1 || true
         write_mail_http_vhost
         apache2ctl configtest >>"$LOG_FILE" 2>&1 || die "apache2ctl configtest hiba (mail HTTP vhost)"
         run_quiet systemctl reload apache2
@@ -251,24 +252,23 @@ EOF
             cb_args+=(--register-unsafely-without-email)
         fi
         certbot "${cb_args[@]}" >>"$LOG_FILE" 2>&1 || warn "A(z) ${mail_host} tanúsítvány igénylése sikertelen (van A rekord?); önaláírt tanúsítványt használunk."
+    elif [[ ! -f "$cert_full" ]]; then
+        log "Levelezés: Let's Encrypt igénylés kihagyva (SKIP_ACME=yes) – önaláírt tanúsítvány használata"
+    fi
+
+    # Fall back to a self-signed certificate when no Let's Encrypt certificate is available.
+    if [[ ! -f "$cert_full" || ! -f "$cert_key" ]]; then
+        ensure_selfsigned_cert "$mail_host"
+        cert_full="/etc/ssl/dokypanel/${mail_host}.crt"
+        cert_key="/etc/ssl/dokypanel/${mail_host}.key"
     fi
 
     # Dovecot/Postfix certificate copy (readable for both services)
-    if [[ -f "$cert_full" && -f "$cert_key" ]]; then
-        install -d -m 0750 -o root -g dovecot /etc/dovecot/certs
-        install -m 0644 -o root -g root "$cert_full" /etc/dovecot/dokypanel-mail.crt
-        install -m 0640 -o root -g dovecot "$cert_key" /etc/dovecot/dokypanel-mail.key
-        POSTFIX_CERT="$cert_full"
-        POSTFIX_KEY="$cert_key"
-    else
-        openssl req -x509 -nodes -newkey rsa:2048 -days 365 -subj "/CN=${mail_host}" \
-            -addext "subjectAltName=DNS:${mail_host}" \
-            -keyout /etc/dovecot/dokypanel-mail.key -out /etc/dovecot/dokypanel-mail.crt >>"$LOG_FILE" 2>&1 || die "Önaláírt mail tanúsítvány generálása sikertelen"
-        chown root:dovecot /etc/dovecot/dokypanel-mail.key
-        chmod 0640 /etc/dovecot/dokypanel-mail.key /etc/dovecot/dokypanel-mail.crt
-        POSTFIX_CERT="/etc/dovecot/dokypanel-mail.crt"
-        POSTFIX_KEY="/etc/dovecot/dokypanel-mail.key"
-    fi
+    install -d -m 0750 -o root -g dovecot /etc/dovecot/certs
+    install -m 0644 -o root -g root "$cert_full" /etc/dovecot/dokypanel-mail.crt
+    install -m 0640 -o root -g dovecot "$cert_key" /etc/dovecot/dokypanel-mail.key
+    POSTFIX_CERT="$cert_full"
+    POSTFIX_KEY="$cert_key"
     chmod 0640 /etc/dovecot/dovecot.conf
     # Dovecot master reads the cert as root; Postfix smtpd runs unchrooted and reads it as root before dropping privileges.
 

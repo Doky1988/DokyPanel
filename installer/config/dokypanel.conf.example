@@ -2,14 +2,14 @@
 # Copy to /etc/dokypanel/install.conf and edit. Every value is optional:
 # the installer asks nothing and fills in sensible defaults when omitted.
 
-# Hostname the panel will be reachable at (must resolve to this server for Let's Encrypt).
+# Hostname the panel will be reachable at (REQUIRED; must resolve to this server for Let's Encrypt).
 PANEL_HOST=panel.example.com
 
 # The server's own FQDN (Postfix myhostname, HELO/EHLO, PTR should match it).
 SERVER_HOSTNAME=example.com
 
 # Initial administrator account of the panel (fresh installs only).
-# ADMIN_EMAIL is optional: leave it out (or empty) to use admin@<PANEL_HOST>,
+# ADMIN_EMAIL is optional: leave it out (or empty) to use admin@<SERVER_HOSTNAME>,
 # or answer the interactive prompt. Afterwards the e-mail address, password
 # and 2FA can be changed any time in the panel (Settings) and the installer
 # never overwrites an existing account.
@@ -28,3 +28,7 @@ LETSENCRYPT_EMAIL=""
 
 # Swap file size in MB (0 disables creating one).
 SWAP_SIZE_MB=2048
+
+# Set to yes to skip Let's Encrypt and use self-signed certificates
+# (useful for testing, or when DNS does not point to the server yet).
+SKIP_ACME=no

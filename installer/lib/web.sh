@@ -4,6 +4,7 @@
 stage_web() {
     local cert_dir="/etc/letsencrypt/live/${PANEL_HOST}"
     local vhost="/etc/apache2/sites-available/dokypanel.conf"
+    local cert_full="${cert_dir}/fullchain.pem" cert_key="${cert_dir}/privkey.pem"
 
     mkdir -p "$ACME_WEBROOT/.well-known/acme-challenge"
     chmod 0755 "$ACME_WEBROOT" "$ACME_WEBROOT/.well-known" "$ACME_WEBROOT/.well-known/acme-challenge"
@@ -66,8 +67,8 @@ EOF
     DocumentRoot ${PANEL_DIR}/public
 
     SSLEngine on
-    SSLCertificateFile ${cert_dir}/fullchain.pem
-    SSLCertificateKeyFile ${cert_dir}/privkey.pem
+    SSLCertificateFile ${cert_full}
+    SSLCertificateKeyFile ${cert_key}
     SSLProtocol -all +TLSv1.2 +TLSv1.3
     SSLCompression off
     SSLHonorCipherOrder off
@@ -108,7 +109,7 @@ EOF
     log "Apache site engedélyezése (${PANEL_HOST})"
     a2dissite 000-default >>"$LOG_FILE" 2>&1 || true
 
-    if [[ ! -f "${cert_dir}/fullchain.pem" ]]; then
+    if [[ ! -f "$cert_full" && "$SKIP_ACME" != "yes" ]]; then
         write_http_vhost
         a2ensite dokypanel >>"$LOG_FILE" 2>&1
         apache2ctl configtest >>"$LOG_FILE" 2>&1 || die "apache2ctl configtest hiba (HTTP vhost)"
@@ -121,9 +122,18 @@ EOF
         else
             certbot_args+=(--register-unsafely-without-email)
         fi
-        certbot "${certbot_args[@]}" >>"$LOG_FILE" 2>&1 || die "certbot sikertelen (részletek: $LOG_FILE)"
+        certbot "${certbot_args[@]}" >>"$LOG_FILE" 2>&1 || warn "A(z) ${PANEL_HOST} Let's Encrypt tanúsítvány igénylése sikertelen (a DNS még nem erre a szerverre mutat?). Önaláírt tanúsítvánnyal folytatjuk; a DNS beállítása után a panelen vagy a 'web' szakasz újrafuttatásával igényelhető rendes tanúsítvány."
+    elif [[ ! -f "$cert_full" ]]; then
+        log "Let's Encrypt igénylés kihagyva (SKIP_ACME=yes) – önaláírt tanúsítvány használata"
     else
         log "Tanúsítvány már létezik: ${cert_dir}"
+    fi
+
+    if [[ ! -f "$cert_full" || ! -f "$cert_key" ]]; then
+        ensure_selfsigned_cert "$PANEL_HOST"
+        cert_full="/etc/ssl/dokypanel/${PANEL_HOST}.crt"
+        cert_key="/etc/ssl/dokypanel/${PANEL_HOST}.key"
+        warn "A panel önaláírt tanúsítvánnyal indul (${cert_full})."
     fi
 
     write_tls_vhost
@@ -131,6 +141,7 @@ EOF
     apache2ctl configtest >>"$LOG_FILE" 2>&1 || die "apache2ctl configtest hiba (TLS vhost)"
 
     # Reload Apache whenever certbot renews a certificate.
+    install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
     write_conf /etc/letsencrypt/renewal-hooks/deploy/reload-apache.sh 0755 root:root <<'EOF'
 #!/bin/sh
 systemctl reload apache2
@@ -139,9 +150,9 @@ EOF
     run_quiet systemctl reload apache2
     sleep 1
 
-    if curl -fsS --max-time 20 "https://${PANEL_HOST}/up" >/dev/null 2>&1; then
+    if curl -fsS -k --max-time 20 --resolve "${PANEL_HOST}:443:127.0.0.1" "https://${PANEL_HOST}/up" >/dev/null 2>&1; then
         log "A panel elérhető: https://${PANEL_HOST}"
     else
-        warn "A panel HTTPS ellenőrzés most nem sikerült – ellenőrizd a DNS-t és az Apache naplót."
+        warn "A panel HTTPS ellenőrzés most nem sikerült – ellenőrizd az Apache naplót (${LOG_FILE})."
     fi
 }

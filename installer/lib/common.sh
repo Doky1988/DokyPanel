@@ -4,10 +4,10 @@
 LOG_FILE="${LOG_FILE:-/var/log/dokypanel/install.log}"
 
 apply_defaults() {
-    PANEL_HOST="${PANEL_HOST:-panel.example.com}"
+    PANEL_HOST="${PANEL_HOST:-}"
     SERVER_HOSTNAME="${SERVER_HOSTNAME:-$(hostname -f 2>/dev/null || hostname)}"
     # Optional: only used on a fresh install (no users yet). Can be changed in the panel later.
-    ADMIN_EMAIL="${ADMIN_EMAIL:-admin@${PANEL_HOST}}"
+    ADMIN_EMAIL="${ADMIN_EMAIL:-admin@${SERVER_HOSTNAME}}"
     ADMIN_NAME="${ADMIN_NAME:-Admin}"
     TIMEZONE="${TIMEZONE:-Europe/Budapest}"
     PHP_VERSIONS="${PHP_VERSIONS:-8.4 8.5}"
@@ -20,6 +20,21 @@ apply_defaults() {
     STATE_DIR="${STATE_DIR:-/var/lib/dokypanel}"
     LOG_DIR="${LOG_DIR:-/var/log/dokypanel}"
     ACME_WEBROOT="${ACME_WEBROOT:-/var/www/acme}"
+    SKIP_ACME="${SKIP_ACME:-no}"
+}
+
+# ensure_selfsigned_cert HOST – create /etc/ssl/dokypanel/<host>.{crt,key} when missing.
+# Used as a fallback when Let's Encrypt is not reachable yet (DNS not pointing here) or skipped.
+ensure_selfsigned_cert() {
+    local host="$1" dir="/etc/ssl/dokypanel"
+    install -d -m 0755 -o root -g root "$dir"
+    if [[ ! -s "$dir/$host.crt" || ! -s "$dir/$host.key" ]]; then
+        openssl req -x509 -nodes -newkey rsa:2048 -days 3650 -subj "/CN=${host}" \
+            -addext "subjectAltName=DNS:${host}" \
+            -keyout "$dir/$host.key" -out "$dir/$host.crt" >>"$LOG_FILE" 2>&1 \
+            || die "Önaláírt tanúsítvány generálása sikertelen (${host})"
+    fi
+    chmod 0644 "$dir/$host.key" "$dir/$host.crt"
 }
 
 _ts() { date '+%Y-%m-%d %H:%M:%S'; }

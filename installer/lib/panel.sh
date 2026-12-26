@@ -45,7 +45,8 @@ SQL
         --exclude 'storage/logs/*' --exclude 'storage/framework/cache/data/*' \
         --exclude 'storage/framework/sessions/*' --exclude 'storage/framework/views/*' \
         --exclude 'storage/framework/testing/*' --exclude 'bootstrap/cache/*.php' \
-        --exclude 'public/storage' --exclude 'database/database.sqlite' \
+        --exclude 'public/storage' --exclude 'database/*.sqlite*' --exclude 'storage/app/*' \
+        --exclude 'storage/pail/*' --exclude '.env.*' \
         "$REPO_DIR/panel/" "$PANEL_DIR/" >>"$LOG_FILE" 2>&1 || die "rsync sikertelen"
 
     log "Composer függőségek telepítése (production)"
