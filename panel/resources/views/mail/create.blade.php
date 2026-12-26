@@ -7,7 +7,7 @@
     <a href="{{ route('mail.index') }}">Levelezés</a><span>›</span><span>Új levelezési domain</span>
 </div>
 
-<div class="card" style="max-width:820px">
+<div class="card cap-md">
     <div class="card-head">
         <div>
             <div class="card-title">Levelezési domain</div>
@@ -30,7 +30,7 @@
                     <span class="hint">Már létező weboldalak: {{ $sites->implode(', ') }}. Ha ezek egyikét használod, a domain már a szerverre mutat – csak az MX és a TXT rekordokat kell felvenni.</span>
                 </div>
             @endif
-            <div class="alert info" style="margin-bottom:16px">
+            <div class="alert info mb-3">
                 <svg class="ic"><use href="#i-alert"></use></svg>
                 <div>
                     A létrehozás után a domain adatlapján látod a <strong>DNS ellenőrzést</strong> és a felvenni szükséges rekordokat (MX, SPF, DKIM, DMARC) a másolás gombbal.

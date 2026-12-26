@@ -10,18 +10,18 @@
         <div class="kpi-foot">utf8mb4 · InnoDB</div>
     </div>
     <div class="kpi">
-        <div class="kpi-top"><span class="kpi-label">Adatbázis-felhasználók</span><span class="icon-chip blue"><svg class="ic"><use href="#i-user"></use></svg></span></div>
+        <div class="kpi-top"><span class="kpi-label">Felhasználók</span><span class="icon-chip blue"><svg class="ic"><use href="#i-user"></use></svg></span></div>
         <div class="kpi-value">{{ $databases->count() }}</div>
-        <div class="kpi-foot">minden felhasználó csak a saját adatbázisához fér hozzá</div>
+        <div class="kpi-foot">csak a saját adatbázisához fér hozzá</div>
     </div>
     <div class="kpi">
-        <div class="kpi-top"><span class="kpi-label">Adminisztráció</span><span class="icon-chip teal"><svg class="ic"><use href="#i-sliders"></use></svg></span></div>
-        <div class="kpi-value">phpMyAdmin</div>
+        <div class="kpi-top"><span class="kpi-label">Kezelés</span><span class="icon-chip teal"><svg class="ic"><use href="#i-sliders"></use></svg></span></div>
+        <div class="kpi-value is-text">phpMyAdmin</div>
         <div class="kpi-foot">5.2.3 · egyszeri bejelentkezéssel a panelből</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Elérés</span><span class="icon-chip green"><svg class="ic"><use href="#i-lock"></use></svg></span></div>
-        <div class="kpi-value">local</div>
+        <div class="kpi-value is-text">local</div>
         <div class="kpi-foot">a MariaDB csak a szerverről érhető el</div>
     </div>
 </div>
@@ -44,7 +44,7 @@
             <tbody>
                 @forelse ($databases as $database)
                     <tr>
-                        <td>
+                        <td class="cell-main">
                             <div class="domain-cell">
                                 <span class="site-avatar sa-violet"><svg class="ic"><use href="#i-database"></use></svg></span>
                                 <div>
@@ -53,9 +53,9 @@
                                 </div>
                             </div>
                         </td>
-                        <td><span class="badge gray mono">{{ $database->username }}</span></td>
-                        <td>{{ $database->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}</td>
-                        <td>
+                        <td data-label="Felhasználó"><span class="badge gray mono">{{ $database->username }}</span></td>
+                        <td data-label="Létrehozva">{{ $database->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}</td>
+                        <td data-label="">
                             <div class="row-actions">
                                 <a class="icon-action" href="{{ route('databases.dump', $database) }}" title="SQL mentés letöltése" aria-label="SQL mentés letöltése"><svg class="ic"><use href="#i-archive"></use></svg></a>
                                 <form method="POST" action="{{ route('databases.destroy', $database) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $database->name }} adatbázist és a hozzá tartozó felhasználót? Minden adat elvész, ez nem visszavonható.">
@@ -67,7 +67,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4"><div class="note" style="padding:10px 0">Még nincs adatbázis. Az „Új adatbázis” gombbal hozhatsz létre egyet; a phpMyAdminba a fenti gombbal, külön jelszó nélkül léphetsz be.</div></td></tr>
+                    <tr><td colspan="4"><div class="note">Még nincs adatbázis. Az „Új adatbázis” gombbal hozhatsz létre egyet; a phpMyAdminba a fenti gombbal, külön jelszó nélkül léphetsz be.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

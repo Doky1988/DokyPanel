@@ -36,7 +36,7 @@
             <tbody>
                 @forelse ($services as $svc)
                     <tr>
-                        <td>
+                        <td class="cell-main">
                             <div class="domain-cell">
                                 <span class="site-avatar sa-teal"><svg class="ic"><use href="#{{ $svcIcons[$svc['name']] ?? 'i-server' }}"></use></svg></span>
                                 <div>
@@ -45,13 +45,13 @@
                                 </div>
                             </div>
                         </td>
-                        <td><span class="badge gray">{{ $svc['version'] ?: '—' }}</span></td>
-                        <td>
+                        <td data-label="Verzió"><span class="badge gray">{{ $svc['version'] ?: '—' }}</span></td>
+                        <td data-label="Állapot">
                             <span class="badge {{ $svc['active'] ? 'green' : (($svc['state'] ?? '') === 'failed' ? 'red' : 'amber') }}">
                                 <span class="dot"></span>{{ $stateLabel($svc) }}
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Induláskor">
                             @if (($svc['enabled'] ?? '') === 'enabled')
                                 <span class="badge green">Engedélyezve</span>
                             @elseif (($svc['enabled'] ?? '') === 'disabled')
@@ -60,7 +60,7 @@
                                 <span class="badge gray">{{ $svc['enabled'] ?: '—' }}</span>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="">
                             <div class="svc-row-actions">
                                 @if (! $svc['active'] && ($svc['state'] ?? '') !== 'not-found')
                                     <form method="POST" action="{{ route('services.action', [$svc['name'], 'start']) }}" class="inline-form">

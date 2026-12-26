@@ -34,13 +34,13 @@
             <tbody>
                 @forelse ($rules as $r)
                     <tr>
-                        <td class="mono muted">{{ $r['number'] }}</td>
-                        <td><span class="badge gray mono">{{ $r['to'] }}</span></td>
-                        <td>
+                        <td class="mono muted cell-num" data-label="#">{{ $r['number'] }}</td>
+                        <td data-label="Port / cél"><span class="badge gray mono">{{ $r['to'] }}</span></td>
+                        <td data-label="Művelet">
                             <span class="badge {{ str_contains($r['action'], 'ALLOW') ? 'green' : (str_contains($r['action'], 'LIMIT') ? 'blue' : 'red') }}">{{ $r['action'] }}</span>
                         </td>
-                        <td class="mono">{{ $r['from'] }}</td>
-                        <td>
+                        <td class="mono" data-label="Forrás">{{ $r['from'] }}</td>
+                        <td data-label="">
                             <div class="row-actions">
                                 @if (! empty($r['protected']))
                                     <span class="badge green" title="Az SSH hozzáférést védő szabály nem törölhető"><svg class="ic"><use href="#i-lock"></use></svg>Védett</span>
@@ -66,7 +66,7 @@
     </div>
 </div>
 
-<div class="card" style="max-width:900px">
+<div class="card cap-md">
     <div class="card-head">
         <div>
             <div class="card-title">Új szabály</div>
@@ -111,7 +111,7 @@
             <div class="form-actions">
                 <button type="submit" class="btn primary">Szabály hozzáadása</button>
             </div>
-            <p class="note" style="margin:12px 0 0">
+            <p class="note mt-2 mb-0">
                 <strong>limit:</strong> ha egy IP túl sok kapcsolatot nyit, ideiglenesen letiltja (pl. SSH vagy webes bejelentkezés). <strong>deny:</strong> tiltás; az SSH portjára ({{ $sshPort }}) nem engedélyezett.
                 A forrás megadásával a szabály csak arról az IP-címről vagy hálózatról érvényes.
             </p>

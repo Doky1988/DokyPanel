@@ -7,7 +7,7 @@
     <a href="{{ route('mail.index') }}">Levelezés</a><span>›</span><a href="{{ route('mail.show', $domain) }}">{{ $domain->domain }}</a><span>›</span><span>{{ $mailbox->email }}</span>
 </div>
 
-<div class="card" style="max-width:860px">
+<div class="card cap-lg">
     <div class="card-head">
         <div>
             <div class="card-title">{{ $mailbox->email }}</div>
@@ -40,12 +40,12 @@
                 </div>
                 <div class="field">
                     <span class="label">Állapot</span>
-                    <label class="check" style="padding-top:8px"><input type="checkbox" name="active" value="1" @checked(old('active', $mailbox->active))> Postafiók aktív (be tud jelentkezni, fogad levelet)</label>
+                    <label class="check"><input type="checkbox" name="active" value="1" @checked(old('active', $mailbox->active))> Postafiók aktív (be tud jelentkezni, fogad levelet)</label>
                 </div>
             </div>
 
             <div class="divider"></div>
-            <div class="card-title" style="margin-bottom:8px">Automatikus válasz</div>
+            <div class="card-title mb-2">Automatikus válasz</div>
             <div class="field">
                 <label class="check"><input type="checkbox" name="autoresponder_enabled" value="1" @checked(old('autoresponder_enabled', $mailbox->autoresponder_enabled))> Automatikus válasz bekapcsolva (szabadság, távollét)</label>
                 <span class="hint">A választ Sieve szűrő küldi, legfeljebb naponta egyszer ugyanannak a feladónak. A spamekre nem válaszol.</span>
@@ -71,7 +71,7 @@
     </div>
 </div>
 
-<div class="card danger-zone" style="max-width:860px">
+<div class="card danger-zone cap-lg">
     <div class="card-head">
         <div>
             <div class="card-title">Postafiók törlése</div>

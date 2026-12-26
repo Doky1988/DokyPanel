@@ -7,7 +7,7 @@
     <a href="{{ route('databases.index') }}">Adatbázisok</a><span>›</span><span>Új adatbázis</span>
 </div>
 
-<div class="card" style="max-width:760px">
+<div class="card cap-sm">
     <div class="card-head">
         <div>
             <div class="card-title">Adatbázis adatai</div>

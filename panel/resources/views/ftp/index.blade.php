@@ -3,7 +3,7 @@
 @section('subtitle', $users->count().' FTP fiók · ProFTPD · FTPS kötelező')
 
 @section('content')
-<div class="grid-main" style="align-items:start">
+<div class="grid-main top">
     <div class="card table-card">
         <div class="toolbar">
             <div>
@@ -19,7 +19,7 @@
                 <tbody>
                     @forelse ($users as $user)
                         <tr>
-                            <td>
+                            <td class="cell-main">
                                 <div class="domain-cell">
                                     <span class="site-avatar sa-blue"><svg class="ic"><use href="#i-folder"></use></svg></span>
                                     <div>
@@ -28,12 +28,14 @@
                                     </div>
                                 </div>
                             </td>
-                            <td>
-                                <div class="domain-name">{{ $user->site?->domain ?? '—' }}</div>
-                                <div class="domain-path">{{ $user->site?->home() }}</div>
+                            <td data-label="Weboldal">
+                                <div class="cell-value">
+                                    <div class="domain-name">{{ $user->site?->domain ?? '—' }}</div>
+                                    <div class="domain-path">{!! str_replace('/', '/<wbr>', e($user->site?->home() ?? '')) !!}</div>
+                                </div>
                             </td>
-                            <td><span class="badge {{ $user->active ? 'green' : 'amber' }}"><span class="dot"></span>{{ $user->active ? 'Aktív' : 'Letiltva' }}</span></td>
-                            <td>
+                            <td data-label="Státusz"><span class="badge {{ $user->active ? 'green' : 'amber' }}"><span class="dot"></span>{{ $user->active ? 'Aktív' : 'Letiltva' }}</span></td>
+                            <td data-label="">
                                 <div class="row-actions">
                                     <form method="POST" action="{{ route('ftp.update', $user) }}" class="inline-form">
                                         @csrf
@@ -50,7 +52,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="4"><div class="note" style="padding:10px 0">Még nincs FTP fiók. Hozz létre egyet a jobb oldali űrlapon egy weboldalhoz.</div></td></tr>
+                        <tr><td colspan="4"><div class="note">Még nincs FTP fiók. Hozz létre egyet a jobb oldali űrlapon egy weboldalhoz.</div></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -111,7 +113,7 @@
         </div>
         <span class="icon-chip green"><svg class="ic"><use href="#i-lock"></use></svg></span>
     </div>
-    <div class="card-body" style="padding-top:8px">
+    <div class="card-body tight">
         <div class="kv"><span class="k">Szerver</span><span class="v mono">{{ config('dokypanel.server_hostname') }}</span></div>
         <div class="kv"><span class="k">Port</span><span class="v mono">21 (FTPS, AUTH TLS)</span></div>
         <div class="kv"><span class="k">Passzív portok</span><span class="v mono">40110–40210</span></div>

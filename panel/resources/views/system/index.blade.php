@@ -12,7 +12,7 @@
     $f2b = $check['fail2ban'] ?? ['jails' => [], 'banned' => 0];
     $bk = $check['backups'] ?? ['count' => 0, 'last' => null];
     $lastBackup = $bk['last'] ? \Illuminate\Support\Carbon::parse($bk['last']) : null;
-    $backupAge = $lastBackup ? $lastBackup->diffInHours(now()) : null;
+    $backupAge = $lastBackup ? (int) round($lastBackup->diffInHours(now())) : null;
     $reboot = ! empty($check['reboot_required']);
     $nextCert = collect($certs)->sortBy('days_left')->first();
     $rootLogin = $ssh['permitrootlogin'] ?? null;
@@ -33,23 +33,23 @@
         <div class="kpi-foot">{{ $activeCount === count($services) ? 'minden szolgáltatás fut' : count($services) - $activeCount.' szolgáltatás nem fut' }}</div>
     </div>
     <div class="kpi">
-        <div class="kpi-top"><span class="kpi-label">Csomagfrissítések</span><span class="icon-chip {{ ($updates['security'] ?? 0) > 0 ? 'amber' : 'blue' }}"><svg class="ic"><use href="#i-refresh"></use></svg></span></div>
+        <div class="kpi-top"><span class="kpi-label">Frissítések</span><span class="icon-chip {{ ($updates['security'] ?? 0) > 0 ? 'amber' : 'blue' }}"><svg class="ic"><use href="#i-refresh"></use></svg></span></div>
         <div class="kpi-value">{{ $updates['total'] ?? 0 }}</div>
         <div class="kpi-foot">{{ $updates['security'] ?? 0 }} biztonsági frissítés</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Újraindítás</span><span class="icon-chip {{ $reboot ? 'rose' : 'green' }}"><svg class="ic"><use href="#i-zap"></use></svg></span></div>
-        <div class="kpi-value" style="font-size:22px">{{ $reboot ? 'Szükséges' : 'Nem szükséges' }}</div>
+        <div class="kpi-value is-text">{{ $reboot ? 'Szükséges' : 'Nem szükséges' }}</div>
         <div class="kpi-foot">{{ $reboot ? 'kernel vagy rendszerfrissítés után' : 'a rendszer naprakész' }}</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Utolsó mentés</span><span class="icon-chip {{ $backupAge === null || $backupAge > 36 ? 'amber' : 'green' }}"><svg class="ic"><use href="#i-archive"></use></svg></span></div>
-        <div class="kpi-value" style="font-size:22px">{{ $lastBackup ? $lastBackup->timezone('Europe/Budapest')->format('m. d. H:i') : 'Nincs' }}</div>
-        <div class="kpi-foot">{{ $backupAge === null ? 'még nem készült mentés' : $backupAge.' órával ezelőtt' }}</div>
+        <div class="kpi-value is-text">{{ $lastBackup ? $lastBackup->timezone('Europe/Budapest')->format('Y. m. d. H:i') : 'Nincs' }}</div>
+        <div class="kpi-foot">{{ $backupAge === null ? 'még nem készült mentés' : Format::ago($lastBackup) }}</div>
     </div>
 </div>
 
-<div class="grid-main" style="align-items:start">
+<div class="grid-main top">
     <div class="stack">
         <div class="card">
             <div class="card-head">
@@ -59,7 +59,7 @@
                 </div>
                 <span class="icon-chip teal"><svg class="ic"><use href="#i-shield-check"></use></svg></span>
             </div>
-            <div class="card-body" style="padding-top:8px">
+            <div class="card-body tight">
                 <div class="check-row">
                     <svg class="ic {{ $fw['enabled'] ? 'check-ok' : 'check-fail' }}"><use href="#i-{{ $fw['enabled'] ? 'check' : 'alert' }}"></use></svg>
                     <div class="grow">
@@ -72,9 +72,11 @@
                     <div class="grow">
                         <div class="check-title">fail2ban · {{ count($f2b['jails']) }} jail · {{ $f2b['banned'] }} tiltott IP</div>
                         <div class="check-desc">
-                            @foreach (($f2b['jails'] ?? []) as $j)
-                                <span class="badge gray">{{ $j['name'] }}: {{ $j['banned'] }} most / {{ $j['total_banned'] }} összesen</span>
-                            @endforeach
+                            <span class="badge-list">
+                                @foreach (($f2b['jails'] ?? []) as $j)
+                                    <span class="badge gray">{{ $j['name'] }}: {{ $j['banned'] }} most / {{ $j['total_banned'] }} összesen</span>
+                                @endforeach
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -103,7 +105,7 @@
                     <svg class="ic {{ ($updates['security'] ?? 0) > 0 ? 'check-warn' : 'check-ok' }}"><use href="#i-{{ ($updates['security'] ?? 0) > 0 ? 'alert' : 'check' }}"></use></svg>
                     <div class="grow">
                         <div class="check-title">{{ $updates['total'] ?? 0 }} elérhető csomagfrissítés ({{ $updates['security'] ?? 0 }} biztonsági)</div>
-                        <div class="check-desc">A biztonsági frissítéseket az unattended-upgrades naponta automatikusan telepíti. A többi frissítéshez rootkánt: <span class="mono">apt update &amp;&amp; apt upgrade</span></div>
+                        <div class="check-desc">A biztonsági frissítéseket az unattended-upgrades naponta automatikusan telepíti. A többi frissítéshez rootként: <span class="mono">apt update &amp;&amp; apt upgrade</span></div>
                     </div>
                 </div>
                 <div class="check-row">
@@ -124,18 +126,18 @@
                 </div>
                 <span class="icon-chip blue"><svg class="ic"><use href="#i-refresh"></use></svg></span>
             </div>
-            <div class="card-body" style="padding-top:8px">
+            <div class="card-body tight">
                 @if (! empty($updates['list']))
                     <div class="check-list">
                         @foreach (array_slice($updates['list'], 0, 12) as $u)
-                            <div class="mono" style="font-size:12px">{{ $u }}</div>
+                            <div class="mono text-sm">{{ $u }}</div>
                         @endforeach
                     </div>
                     @if (($updates['total'] ?? 0) > 12)
-                        <p class="note" style="margin:10px 0 0">… és további {{ ($updates['total'] ?? 0) - 12 }} csomag.</p>
+                        <p class="note mt-2 mb-0">… és további {{ ($updates['total'] ?? 0) - 12 }} csomag.</p>
                     @endif
                 @else
-                    <p class="note" style="margin-top:0">Minden csomag naprakész.</p>
+                    <p class="note mt-0">Minden csomag naprakész.</p>
                 @endif
             </div>
         </div>
@@ -150,7 +152,7 @@
                 </div>
                 <span class="icon-chip teal"><svg class="ic"><use href="#i-server"></use></svg></span>
             </div>
-            <div class="card-body" style="padding-top:8px">
+            <div class="card-body tight">
                 <div class="kv"><span class="k">Kernel</span><span class="v mono">{{ $status['host']['kernel'] ?? '—' }}</span></div>
                 <div class="kv"><span class="k">IPv4 cím</span><span class="v mono">{{ $status['host']['public_ipv4'] ?? '—' }}</span></div>
                 <div class="kv"><span class="k">CPU / terhelés</span><span class="v">{{ $status['host']['cpus'] ?? '—' }} vCPU · {{ number_format((float) ($status['host']['load'][0] ?? 0), 2, ',', ' ') }}</span></div>
@@ -169,7 +171,7 @@
                 </div>
                 <a class="link" href="{{ route('services.index') }}">Kezelés</a>
             </div>
-            <div class="card-body" style="padding-top:6px">
+            <div class="card-body tight">
                 @foreach ($services as $s)
                     <div class="svc">
                         <span class="svc-ic"><svg class="ic"><use href="#i-server"></use></svg></span>
@@ -191,14 +193,14 @@
                 </div>
                 <span class="icon-chip green"><svg class="ic"><use href="#i-lock"></use></svg></span>
             </div>
-            <div class="card-body" style="padding-top:8px">
+            <div class="card-body tight">
                 @if ($nextCert)
                     <div class="kv"><span class="k">Következő lejárat</span><span class="v">{{ $nextCert['name'] }} · {{ $nextCert['days_left'] }} nap</span></div>
                 @else
                     <div class="kv"><span class="k">Tanúsítványok</span><span class="v">nincs</span></div>
                 @endif
                 <div class="kv"><span class="k">Levélqueue</span><span class="v">{{ $queue ?? '—' }} várakozó levél</span></div>
-                <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
+                <div class="btn-row">
                     <a class="btn sm" href="{{ route('certs.index') }}">Tanúsítványok</a>
                     <a class="btn sm" href="{{ route('mail.index') }}">Levelezés</a>
                     <a class="btn sm" href="{{ route('logs.system') }}">Rendszernaplók</a>

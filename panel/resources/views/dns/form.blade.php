@@ -7,7 +7,7 @@
     <a href="{{ route('dns.index') }}">DNS zónák</a><span>›</span><span>Új zóna</span>
 </div>
 
-<div class="card" style="max-width:760px">
+<div class="card cap-sm">
     <div class="card-head">
         <div>
             <div class="card-title">Új zóna</div>

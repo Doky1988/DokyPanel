@@ -76,7 +76,7 @@
                     Legkorábbi lejárat: {{ $worst['days_left'] }} nap
                 @endif
             @else
-                Let&rsquo;s Encrypt tanúsítványok
+                Let’s Encrypt tanúsítványok
             @endif
         </div>
     </div>
@@ -130,12 +130,12 @@
                         <div class="chart-head">
                             <span class="chart-title">Hálózati forgalom (24 óra)</span>
                             <div class="legend">
-                                <span><i style="background:#0d9488"></i>Bejövő</span>
-                                <span><i style="background:#99f6e4"></i>Kimenő</span>
+                                <span><i class="rx"></i>Bejövő</span>
+                                <span><i class="tx"></i>Kimenő</span>
                             </div>
                         </div>
                         @if ($chart['samples'] >= 2)
-                            <svg viewBox="0 0 560 160" style="width:100%;height:auto;display:block" role="img" aria-label="Hálózati forgalom grafikon">
+                            <svg class="chart-svg" viewBox="0 0 560 160" role="img" aria-label="Hálózati forgalom grafikon">
                                 <defs>
                                     <linearGradient id="gA" x1="0" y1="0" x2="0" y2="1">
                                         <stop offset="0" stop-color="#14b8a6" stop-opacity=".28"></stop>
@@ -158,7 +158,7 @@
                                 @endforeach
                             </div>
                         @else
-                            <div class="note" style="padding:18px 0">
+                            <div class="note chart-empty">
                                 A forgalmi adatgyűjtés elindult (5 percenkénti minta). Néhány minta után itt jelenik meg a 24 órás grafikon.
                             </div>
                         @endif
@@ -176,9 +176,9 @@
                 <div class="card-title">Szolgáltatások</div>
                 <div class="card-sub">{{ $activeServices }} / {{ $totalServices }} aktív</div>
             </div>
-            <a class="link" href="{{ route('services.index') }}">Kezelés <svg class="ic" style="width:13px;height:13px"><use href="#i-arrow"></use></svg></a>
+            <a class="link" href="{{ route('services.index') }}">Kezelés <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a>
         </div>
-        <div class="card-body" style="padding-top:8px">
+        <div class="card-body tight">
             @forelse (($status['services'] ?? []) as $svc)
                 <div class="svc">
                     <span class="svc-ic"><svg class="ic"><use href="#{{ $svcIcons[$svc['name']] ?? 'i-server' }}"></use></svg></span>
@@ -206,7 +206,7 @@
             </div>
             <a class="link" href="{{ route('audit.index') }}">Összes napló</a>
         </div>
-        <div class="card-body" style="padding-top:6px">
+        <div class="card-body tight">
             @forelse ($activities as $log)
                 <div class="activity">
                     <span class="act-ic icon-chip {{ Format::actionTone($log->action) }}"><svg class="ic"><use href="#{{ Format::actionIcon($log->action) }}"></use></svg></span>
@@ -225,11 +225,11 @@
         <div class="card-head">
             <div>
                 <div class="card-title">Tanúsítványok</div>
-                <div class="card-sub">Let&rsquo;s Encrypt · automatikus megújítás</div>
+                <div class="card-sub">Let’s Encrypt · automatikus megújítás</div>
             </div>
-            <a class="link" href="{{ route('certs.index') }}">Kezelés <svg class="ic" style="width:13px;height:13px"><use href="#i-arrow"></use></svg></a>
+            <a class="link" href="{{ route('certs.index') }}">Kezelés <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a>
         </div>
-        <div class="card-body" style="padding-top:8px">
+        <div class="card-body tight">
             @forelse ($certs as $cert)
                 <div class="cert">
                     <div class="cert-top">

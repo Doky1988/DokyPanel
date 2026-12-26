@@ -48,12 +48,12 @@
             <tbody>
                 @forelse ($zone->records as $record)
                     <tr>
-                        <td><span class="badge gray mono">{{ $record->name }}</span></td>
-                        <td><span class="badge {{ in_array($record->type, ['A', 'AAAA']) ? 'green' : (in_array($record->type, ['CNAME', 'MX', 'NS']) ? 'blue' : 'violet') }}">{{ $record->type }}</span></td>
-                        <td class="mono">{{ $record->ttl }}</td>
-                        <td class="mono">{{ $record->priority ?? '—' }}</td>
-                        <td class="mono break">{{ $record->content }}</td>
-                        <td>
+                        <td data-label="Név"><span class="badge gray mono">{{ $record->name }}</span></td>
+                        <td data-label="Típus"><span class="badge {{ in_array($record->type, ['A', 'AAAA']) ? 'green' : (in_array($record->type, ['CNAME', 'MX', 'NS']) ? 'blue' : 'violet') }}">{{ $record->type }}</span></td>
+                        <td class="mono" data-label="TTL">{{ $record->ttl }}</td>
+                        <td class="mono" data-label="Prioritás">{{ $record->priority ?? '—' }}</td>
+                        <td class="mono break-any" data-label="Érték">{{ $record->content }}</td>
+                        <td data-label="">
                             <div class="row-actions">
                                 <form method="POST" action="{{ route('dns.records.destroy', [$zone, $record]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $record->type }} {{ $record->name }} rekordot?">
                                     @csrf
@@ -117,9 +117,9 @@
                 </div>
             </div>
             @if ($errors->any())
-                <div class="alert error" style="margin-top:12px"><svg class="ic"><use href="#i-alert"></use></svg><div>{{ $errors->first() }}</div></div>
+                <div class="alert error mt-2"><svg class="ic"><use href="#i-alert"></use></svg><div>{{ $errors->first() }}</div></div>
             @endif
-            <p class="note" style="margin:12px 0 0">
+            <p class="note mt-2 mb-0">
                 <strong>A / AAAA:</strong> IPv4 vagy IPv6 cím · <strong>CNAME / NS:</strong> hosztnév (a pontot a rendszer pótolja) · <strong>MX:</strong> prioritás + cél hosztnév ·
                 <strong>TXT / SPF / DKIM / DMARC:</strong> szöveg (a rendszer idézőjelekbe teszi és 255 karakterenként darabolja) · <strong>CAA:</strong> pl. <span class="mono">0 issue letsencrypt.org</span>.
                 A név lehet <span class="mono">@</span> (a zóna csúcsa), <span class="mono">*</span> (wildcard) vagy relatív név, pl. <span class="mono">_dmarc</span>.

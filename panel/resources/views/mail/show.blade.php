@@ -30,7 +30,7 @@
                 <span class="muted">Hova kell felvenni?</span>
                 @if ($zone)
                     <span>Ez a domain a panel <strong>BIND zónájában</strong> van ({{ $zone->domain }}). A hiányzó rekordokat a „BIND zóna frissítése” gombbal egy kattintással beírhatod.</span>
-                    <form method="POST" action="{{ route('mail.dns.sync', $domain) }}" data-submit-once style="margin-top:6px">
+                    <form method="POST" action="{{ route('mail.dns.sync', $domain) }}" class="mt-1" data-submit-once>
                         @csrf
                         <button type="submit" class="btn sm"><svg class="ic"><use href="#i-refresh"></use></svg>BIND zóna frissítése</button>
                     </form>
@@ -42,17 +42,17 @@
         </div>
 
         <div class="divider"></div>
-        <div class="card-title" style="margin-bottom:10px">Szükséges DNS rekordok</div>
+        <div class="card-title mb-2">Szükséges DNS rekordok</div>
         <div class="table-scroll">
-            <table style="min-width:760px">
+            <table class="table-wide dns-records">
                 <thead><tr><th>Típus</th><th>Név</th><th>Érték</th><th></th></tr></thead>
                 <tbody>
                     @foreach ($records as $i => $rec)
                         <tr>
-                            <td><span class="badge {{ $rec['type'] === 'MX' ? 'blue' : 'violet' }}">{{ $rec['type'] }}</span></td>
-                            <td class="mono break">{{ $rec['name'] }}</td>
-                            <td class="mono break" id="dnsrec-{{ $i }}">{{ $rec['type'] === 'MX' ? ($rec['priority'] ?? 10).' '.$rec['value'] : $rec['value'] }}</td>
-                            <td>
+                            <td data-label="Típus"><span class="badge {{ $rec['type'] === 'MX' ? 'blue' : 'violet' }}">{{ $rec['type'] }}</span></td>
+                            <td class="mono break" data-label="Név">{!! str_replace('.', '.<wbr>', e($rec['name'])) !!}</td>
+                            <td class="mono break-any" data-label="Érték" id="dnsrec-{{ $i }}">{{ $rec['type'] === 'MX' ? ($rec['priority'] ?? 10).' '.$rec['value'] : $rec['value'] }}</td>
+                            <td data-label="">
                                 <button type="button" class="icon-action" data-copy="dnsrec-{{ $i }}" title="Érték másolása" aria-label="Érték másolása"><svg class="ic"><use href="#i-copy"></use></svg></button>
                             </td>
                         </tr>
@@ -60,7 +60,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="note" style="margin:10px 0 0">A DKIM rekord értéke a domain létrehozásakor generált nyilvános kulcs. Ha a DNS-szolgáltató a hosszú TXT rekordot több részletre bontja, az rendben van – a teljes értéket egyben kell megadni.</p>
+        <p class="note mt-2 mb-0">A DKIM rekord értéke a domain létrehozásakor generált nyilvános kulcs. Ha a DNS-szolgáltató a hosszú TXT rekordot több részletre bontja, az rendben van – a teljes értéket egyben kell megadni.</p>
     </div>
 </div>
 
@@ -81,7 +81,7 @@
             <tbody>
                 @forelse ($domain->mailboxes as $mb)
                     <tr>
-                        <td>
+                        <td class="cell-main">
                             <div class="domain-cell">
                                 <span class="site-avatar sa-blue">{{ mb_strtoupper(mb_substr($mb->local_part, 0, 1)) }}</span>
                                 <div>
@@ -90,15 +90,17 @@
                                 </div>
                             </div>
                         </td>
-                        <td>{{ $mb->name ?: '—' }}</td>
-                        <td><span class="badge gray">{{ number_format($mb->quota_mb, 0, ',', ' ') }} MB</span></td>
-                        <td>
-                            <span class="badge {{ $mb->active ? 'green' : 'amber' }}"><span class="dot"></span>{{ $mb->active ? 'Aktív' : 'Letiltva' }}</span>
-                            @if ($mb->autoresponder_enabled)
-                                <span class="badge violet">Automatikus válasz</span>
-                            @endif
+                        <td data-label="Név">{{ $mb->name ?: '—' }}</td>
+                        <td data-label="Kvóta"><span class="badge gray">{{ number_format($mb->quota_mb, 0, ',', ' ') }} MB</span></td>
+                        <td data-label="Státusz">
+                            <span class="cell-value">
+                                <span class="badge {{ $mb->active ? 'green' : 'amber' }}"><span class="dot"></span>{{ $mb->active ? 'Aktív' : 'Letiltva' }}</span>
+                                @if ($mb->autoresponder_enabled)
+                                    <span class="badge violet">Automatikus válasz</span>
+                                @endif
+                            </span>
                         </td>
-                        <td>
+                        <td data-label="">
                             <div class="row-actions">
                                 <a class="icon-action" href="{{ route('mail.mailboxes.edit', [$domain, $mb]) }}" title="Szerkesztés" aria-label="Szerkesztés"><svg class="ic"><use href="#i-gear"></use></svg></a>
                                 <form method="POST" action="{{ route('mail.mailboxes.destroy', [$domain, $mb]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $mb->email }} postafiókot és az összes levelét? Ez nem visszavonható.">
@@ -117,7 +119,7 @@
     </div>
 </div>
 
-<div class="grid-half" style="align-items:start">
+<div class="grid-half top">
     <div class="card">
         <div class="card-head">
             <div>
@@ -168,15 +170,15 @@
             <span class="icon-chip violet"><svg class="ic"><use href="#i-folder"></use></svg></span>
         </div>
         <div class="card-body">
-            <div class="table-scroll" style="margin-bottom:14px">
-                <table style="min-width:420px">
+            <div class="table-scroll mb-3">
+                <table>
                     <thead><tr><th>Forrás</th><th>Cél</th><th></th></tr></thead>
                     <tbody>
                         @forelse ($domain->aliases as $alias)
                             <tr>
-                                <td class="mono break">{{ $alias->source }}</td>
-                                <td class="mono break">{{ $alias->destination }}</td>
-                                <td>
+                                <td class="mono break" data-label="Forrás">{!! str_replace('@', '@<wbr>', e($alias->source)) !!}</td>
+                                <td class="mono break" data-label="Cél">{!! str_replace('@', '@<wbr>', e($alias->destination)) !!}</td>
+                                <td data-label="">
                                     <div class="row-actions">
                                         <form method="POST" action="{{ route('mail.aliases.destroy', [$domain, $alias]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $alias->source }} aliast?">
                                             @csrf

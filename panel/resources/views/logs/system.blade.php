@@ -14,18 +14,18 @@
 
 <div class="card table-card">
     <div class="toolbar">
-        <form method="GET" action="{{ route('logs.system') }}" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
-            <div class="field" style="margin-bottom:0">
+        <form method="GET" action="{{ route('logs.system') }}" class="filter-form">
+            <div class="field flush">
                 <label for="forras">Napló</label>
-                <select id="forras" name="forras" class="input" style="min-width:240px">
+                <select id="forras" name="forras" class="input select-log">
                     @foreach ($sources as $key => $label)
                         <option value="{{ $key }}" @selected($source === $key)>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
-            <div class="field" style="margin-bottom:0">
+            <div class="field flush">
                 <label for="sor">Utolsó sorok</label>
-                <select id="sor" name="sor" class="input" style="width:110px">
+                <select id="sor" name="sor" class="input select-lines">
                     @foreach ([50, 100, 200, 300, 500] as $n)
                         <option value="{{ $n }}" @selected($lines === $n)>{{ $n }}</option>
                     @endforeach

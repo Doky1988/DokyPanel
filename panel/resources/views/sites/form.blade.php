@@ -8,7 +8,7 @@
 </div>
 
 @if ($mode === 'edit')
-    <div class="grid-main" style="align-items:start">
+    <div class="grid-main top">
 @endif
 
 <div class="stack">
@@ -52,7 +52,7 @@
                 </div>
                 @if ($mode === 'create')
                     <div class="field">
-                        <label class="check"><input type="checkbox" name="ssl" value="1" @checked(old('ssl'))> Let&rsquo;s Encrypt tanúsítvány igénylése most</label>
+                        <label class="check"><input type="checkbox" name="ssl" value="1" @checked(old('ssl'))> Let’s Encrypt tanúsítvány igénylése most</label>
                         <span class="hint">Csak akkor indul, ha a domain (és az aliasok) A rekordja már erre a szerverre mutat. Ha a DNS még nem áll készen, az oldal HTTP-n jön létre, és később a szerkesztőben igényelhető az SSL.</span>
                     </div>
                 @else
@@ -98,7 +98,7 @@
                 </div>
                 <span class="icon-chip blue"><svg class="ic"><use href="#i-server"></use></svg></span>
             </div>
-            <div class="card-body" style="padding-top:8px">
+            <div class="card-body tight">
                 <div class="kv"><span class="k">Rendszerfelhasználó</span><span class="v mono">{{ $site->user }}</span></div>
                 <div class="kv"><span class="k">Könyvtár</span><span class="v mono break">{{ $site->home() }}</span></div>
                 <div class="kv"><span class="k">DocumentRoot</span><span class="v mono break">{{ $site->docroot() }}</span></div>
@@ -110,20 +110,20 @@
         <div class="card">
             <div class="card-head">
                 <div>
-                    <div class="card-title">HTTPS / Let&rsquo;s Encrypt</div>
+                    <div class="card-title">HTTPS / Let’s Encrypt</div>
                     <div class="card-sub">{{ $site->ssl ? 'A tanúsítvány aktív, automatikusan megújul' : 'A weboldal jelenleg csak HTTP-n érhető el' }}</div>
                 </div>
                 <span class="badge {{ $site->ssl ? 'green' : 'gray' }}"><span class="dot"></span>{{ $site->ssl ? 'HTTPS aktív' : 'Nincs SSL' }}</span>
             </div>
             <div class="card-body">
-                <p class="note" style="margin-top:0">
+                <p class="note mt-0">
                     A tanúsítvány igényléséhez a(z) <strong>{{ $site->domain }}</strong>@if (! empty($site->aliases)) és az aliasok ({{ implode(', ', $site->aliases) }})@endif A rekordjának erre a szerverre @if ($serverIp) ({{ $serverIp }})@endif kell mutatnia.
                     A kiállítás után a HTTP forgalom automatikusan HTTPS-re irányítódik.
                 </p>
                 <form method="POST" action="{{ route('sites.ssl', $site) }}" data-submit-once>
                     @csrf
                     <button type="submit" class="btn {{ $site->ssl ? '' : 'primary' }}">
-                        <svg class="ic"><use href="#i-shield-check"></use></svg>{{ $site->ssl ? 'Tanúsítvány újragenerálása / ellenőrzése' : 'Let\'s Encrypt SSL igénylése' }}
+                        <svg class="ic"><use href="#i-shield-check"></use></svg>{{ $site->ssl ? 'Tanúsítvány újragenerálása / ellenőrzése' : 'Let’s Encrypt SSL igénylése' }}
                     </button>
                 </form>
             </div>

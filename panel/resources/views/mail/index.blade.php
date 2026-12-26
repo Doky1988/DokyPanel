@@ -43,26 +43,26 @@
             <tbody>
                 @forelse ($domains as $d)
                     <tr>
-                        <td>
+                        <td class="cell-main">
                             <div class="domain-cell">
                                 <span class="site-avatar sa-blue"><svg class="ic"><use href="#i-mail"></use></svg></span>
                                 <div>
-                                    <div class="domain-name"><a href="{{ route('mail.show', $d) }}" style="text-decoration:none">{{ $d->domain }}</a></div>
+                                    <div class="domain-name"><a href="{{ route('mail.show', $d) }}">{{ $d->domain }}</a></div>
                                     <div class="domain-path">MX: {{ $d->mailHost() }}</div>
                                 </div>
                             </div>
                         </td>
-                        <td><span class="badge gray">{{ $d->mailboxes_count }} postafiók</span></td>
-                        <td><span class="badge gray">{{ $d->aliases_count }} alias</span></td>
-                        <td>
+                        <td data-label="Postafiókok"><span class="badge gray">{{ $d->mailboxes_count }} postafiók</span></td>
+                        <td data-label="Aliasok"><span class="badge gray">{{ $d->aliases_count }} alias</span></td>
+                        <td data-label="DKIM">
                             @if ($d->dkim_public)
                                 <span class="badge green"><svg class="ic"><use href="#i-lock"></use></svg>DKIM kész</span>
                             @else
                                 <span class="badge gray">nincs</span>
                             @endif
                         </td>
-                        <td>{{ $d->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}</td>
-                        <td>
+                        <td data-label="Létrehozva">{{ $d->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}</td>
+                        <td data-label="">
                             <div class="row-actions">
                                 <a class="icon-action" href="{{ route('mail.show', $d) }}" title="Megnyitás" aria-label="Megnyitás"><svg class="ic"><use href="#i-external"></use></svg></a>
                                 <form method="POST" action="{{ route('mail.destroy', $d) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $d->domain }} levelezési domaint? A DKIM kulcs és a domainhez tartozó levéltár is törlődik.">
@@ -74,7 +74,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="note" style="padding:10px 0">Még nincs levelezési domain. Hozz létre egyet: a panel legenerálja a DKIM kulcsot, és megmutatja, milyen DNS rekordokra van szükség az MX, SPF, DKIM és DMARC működéséhez.</div></td></tr>
+                    <tr><td colspan="6"><div class="note">Még nincs levelezési domain. Hozz létre egyet: a panel legenerálja a DKIM kulcsot, és megmutatja, milyen DNS rekordokra van szükség az MX, SPF, DKIM és DMARC működéséhez.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -89,7 +89,7 @@
         </div>
         <span class="icon-chip green"><svg class="ic"><use href="#i-server"></use></svg></span>
     </div>
-    <div class="card-body" style="padding-top:8px">
+    <div class="card-body tight">
         <div class="kv"><span class="k">SMTP (bejövő)</span><span class="v mono">{{ $domains->first()?->mailHost() ?? 'mail.'.config('dokypanel.server_hostname') }} · 25</span></div>
         <div class="kv"><span class="k">SMTP submission (hitelesített)</span><span class="v mono">587 (STARTTLS) · 465 (TLS)</span></div>
         <div class="kv"><span class="k">IMAP / POP3</span><span class="v mono">993 / 995 (TLS) · 143 / 110 (STARTTLS)</span></div>

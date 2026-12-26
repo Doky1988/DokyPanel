@@ -34,7 +34,7 @@
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">HTTPS-sel védett oldalak</span><span class="icon-chip amber"><svg class="ic"><use href="#i-shield-check"></use></svg></span></div>
         <div class="kpi-value">{{ $sites->where('ssl', true)->count() }}</div>
-        <div class="kpi-foot">Let&rsquo;s Encrypt tanúsítvánnyal</div>
+        <div class="kpi-foot">Let’s Encrypt tanúsítvánnyal</div>
     </div>
 </div>
 
@@ -56,7 +56,7 @@
                 @forelse ($sites as $site)
                     @php $cert = $certMap->get($site->domain); @endphp
                     <tr>
-                        <td>
+                        <td class="cell-main">
                             <div class="domain-cell">
                                 <span class="site-avatar {{ $palette[$site->id % 4] }}">{{ mb_strtoupper(mb_substr($site->domain, 0, 1)) }}</span>
                                 <div>
@@ -65,20 +65,20 @@
                                 </div>
                             </div>
                         </td>
-                        <td><span class="badge {{ $site->php_version === '8.5' ? 'violet' : 'gray' }}">PHP {{ $site->php_version }}</span></td>
-                        <td>
+                        <td data-label="PHP"><span class="badge {{ $site->php_version === '8.5' ? 'violet' : 'gray' }}">PHP {{ $site->php_version }}</span></td>
+                        <td data-label="Tanúsítvány">
                             @if ($site->ssl && $cert)
-                                <span class="badge {{ $cert['days_left'] < 15 ? 'amber' : 'green' }}"><svg class="ic"><use href="#i-lock"></use></svg>Let&rsquo;s Encrypt · {{ $cert['days_left'] }} nap</span>
+                                <span class="badge {{ $cert['days_left'] < 15 ? 'amber' : 'green' }}"><svg class="ic"><use href="#i-lock"></use></svg>Let’s Encrypt · {{ $cert['days_left'] }} nap</span>
                             @elseif ($site->ssl)
-                                <span class="badge green"><svg class="ic"><use href="#i-lock"></use></svg>Let&rsquo;s Encrypt</span>
+                                <span class="badge green"><svg class="ic"><use href="#i-lock"></use></svg>Let’s Encrypt</span>
                             @else
                                 <span class="badge gray">Nincs (HTTP)</span>
                             @endif
                         </td>
-                        <td>
+                        <td data-label="Státusz">
                             <span class="badge {{ $site->enabled ? 'green' : 'amber' }}"><span class="dot"></span>{{ $site->enabled ? 'Aktív' : 'Letiltva' }}</span>
                         </td>
-                        <td>
+                        <td data-label="">
                             <div class="row-actions">
                                 @if ($site->enabled)
                                     <a class="icon-action" href="http{{ $site->ssl ? 's' : '' }}://{{ $site->domain }}/" target="_blank" rel="noopener" title="Weboldal megnyitása" aria-label="Weboldal megnyitása"><svg class="ic"><use href="#i-external"></use></svg></a>
@@ -101,7 +101,7 @@
                 @empty
                     <tr>
                         <td colspan="5">
-                            <div class="note" style="padding:10px 0">Még nincs weboldal. Hozd létre az elsőt az „Új weboldal” gombbal: a DNS A rekordnak a szerverre kell mutatnia, hogy a Let&rsquo;s Encrypt tanúsítvány elkészülhessen.</div>
+                            <div class="note">Még nincs weboldal. Hozd létre az elsőt az „Új weboldal” gombbal: a DNS A rekordnak a szerverre kell mutatnia, hogy a Let’s Encrypt tanúsítvány elkészülhessen.</div>
                         </td>
                     </tr>
                 @endforelse
@@ -110,7 +110,7 @@
     </div>
     <div class="table-foot">
         <span>{{ $sites->count() }} weboldal</span>
-        <span>PHP-FPM · saját user · Let&rsquo;s Encrypt</span>
+        <span>PHP-FPM · saját user · Let’s Encrypt</span>
     </div>
 </div>
 @endsection

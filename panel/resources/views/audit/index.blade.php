@@ -15,7 +15,7 @@
         </div>
         <div class="grow"></div>
         <form method="GET" action="{{ route('audit.index') }}" class="search-form">
-            <label class="search" style="min-width:190px">
+            <label class="search">
                 <svg class="ic"><use href="#i-search"></use></svg>
                 <input type="text" name="q" value="{{ $search }}" placeholder="Keresés a naplóban..." aria-label="Keresés">
             </label>
@@ -33,16 +33,16 @@
             <tbody>
                 @forelse ($logs as $log)
                     <tr>
-                        <td class="mono" style="white-space:nowrap">{{ $log->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i:s') }}</td>
-                        <td>
+                        <td class="mono cell-time" data-label="Időpont">{{ $log->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i:s') }}</td>
+                        <td data-label="Művelet">
                             <span class="badge {{ $log->action === 'login.failed' || $log->action === 'login.2fa_failed' ? 'red' : (str_starts_with($log->action, 'settings.') ? 'violet' : (str_starts_with($log->action, 'service.') ? 'blue' : 'green')) }}">
                                 {{ Format::actionLabel($log->action) }}
                             </span>
                         </td>
-                        <td class="mono">{{ $log->subject ?: '—' }}</td>
-                        <td>{{ $log->details ?: '—' }}</td>
-                        <td>{{ $log->user?->email ?? '—' }}</td>
-                        <td class="mono">{{ $log->ip ?: '—' }}</td>
+                        <td class="mono" data-label="Alany">{{ $log->subject ?: '—' }}</td>
+                        <td data-label="Részletek">{{ $log->details ?: '—' }}</td>
+                        <td data-label="Felhasználó">{{ $log->user?->email ?? '—' }}</td>
+                        <td class="mono" data-label="IP">{{ $log->ip ?: '—' }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="6" class="muted">Nincs a keresésnek megfelelő naplóbejegyzés.</td></tr>

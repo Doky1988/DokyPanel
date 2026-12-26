@@ -2,9 +2,10 @@
 <html lang="hu">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex,nofollow">
+    <meta name="theme-color" content="#0b1220">
     <title>@yield('title') · DokyPanel</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ asset('css/dokypanel.css') }}?v={{ filemtime(public_path('css/dokypanel.css')) }}">
@@ -15,16 +16,26 @@
     $user = auth()->user();
     $initial = mb_strtoupper(mb_substr($user->name ?? 'A', 0, 1));
     $badge = fn (int $n) => $n > 0 ? $n : null;
+    $agentOk = $topbar['agent_ok'] ?? false;
+    $allActive = $agentOk && ($topbar['total'] ?? 0) > 0 && ($topbar['active'] ?? 0) === ($topbar['total'] ?? 0);
+    $statusTitle = $agentOk
+        ? ($allActive ? 'Minden szolgáltatás fut' : ($topbar['active'] ?? 0).' / '.($topbar['total'] ?? 0).' szolgáltatás fut')
+        : 'Agent offline';
 @endphp
 <div class="app">
-    <aside class="sidebar">
-        <a class="brand" href="{{ route('dashboard') }}">
-            <div class="brand-mark">D</div>
-            <div class="brand-text">
-                <div class="brand-name">DokyPanel</div>
-                <div class="brand-sub">Server Control</div>
-            </div>
-        </a>
+    <aside class="sidebar" id="sidebar" aria-label="Oldalsó menü">
+        <div class="sidebar-head">
+            <a class="brand" href="{{ route('dashboard') }}">
+                <div class="brand-mark">D</div>
+                <div class="brand-text">
+                    <div class="brand-name">DokyPanel</div>
+                    <div class="brand-sub">Server Control</div>
+                </div>
+            </a>
+            <button type="button" class="icon-btn nav-close" id="nav-close" aria-label="Menü bezárása" title="Menü bezárása">
+                <svg class="ic"><use href="#i-x"></use></svg>
+            </button>
+        </div>
         <nav aria-label="Fő navigáció">
             <a class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" title="Áttekintés">
                 <svg class="ic"><use href="#i-dashboard"></use></svg><span class="nav-text">Áttekintés</span>
@@ -76,31 +87,35 @@
             </a>
         </nav>
         <div class="sidebar-footer">
-            <span class="status-dot {{ ($topbar['agent_ok'] ?? false) ? '' : 'down' }}"></span>
+            <span class="status-dot {{ $agentOk ? '' : 'down' }}"></span>
             <div class="sf-text">
                 <div class="sf-title">{{ $topbar['hostname'] ?? 'szerver' }}</div>
-                <div class="sf-sub">{{ ($topbar['agent_ok'] ?? false) ? 'Online' : 'Agent offline' }} · v{{ config('dokypanel.version') }}</div>
+                <div class="sf-sub">{{ $agentOk ? 'Online' : 'Agent offline' }} · v{{ config('dokypanel.version') }}</div>
             </div>
         </div>
     </aside>
+    <div class="nav-backdrop" id="nav-backdrop" aria-hidden="true"></div>
 
     <div class="main">
         <header class="topbar">
-            <div>
+            <button type="button" class="icon-btn nav-toggle" id="nav-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Menü megnyitása" title="Menü">
+                <svg class="ic"><use href="#i-menu"></use></svg>
+            </button>
+            <div class="topbar-title">
                 <h1>@yield('title')</h1>
                 <div class="sub">@yield('subtitle')</div>
             </div>
             <div class="topbar-right">
-                @if ($topbar['agent_ok'] ?? false)
-                    @if (($topbar['total'] ?? 0) > 0 && ($topbar['active'] ?? 0) === ($topbar['total'] ?? 0))
-                        <div class="pill success"><span class="status-dot"></span><span class="pill-text">Minden szolgáltatás fut</span></div>
+                @if ($agentOk)
+                    @if ($allActive)
+                        <div class="pill success" title="{{ $statusTitle }}"><span class="status-dot"></span><span class="pill-text">{{ $statusTitle }}</span></div>
                     @else
-                        <div class="pill warn"><span class="status-dot down"></span><span class="pill-text">{{ $topbar['active'] ?? 0 }} / {{ $topbar['total'] ?? 0 }} szolgáltatás fut</span></div>
+                        <div class="pill warn" title="{{ $statusTitle }}"><span class="status-dot down"></span><span class="pill-text">{{ $statusTitle }}</span></div>
                     @endif
                 @else
-                    <div class="pill danger"><span class="status-dot down"></span><span class="pill-text">Agent offline</span></div>
+                    <div class="pill danger" title="{{ $statusTitle }}"><span class="status-dot down"></span><span class="pill-text">Agent offline</span></div>
                 @endif
-                <a class="icon-btn" href="{{ route('audit.index') }}" title="Műveletek naplója" aria-label="Műveletek naplója">
+                <a class="icon-btn topbar-bell" href="{{ route('audit.index') }}" title="Műveletek naplója" aria-label="Műveletek naplója">
                     <svg class="ic"><use href="#i-bell"></use></svg>
                 </a>
                 <div class="user-chip">

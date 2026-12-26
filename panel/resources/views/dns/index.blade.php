@@ -16,12 +16,12 @@
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Névkiszolgálók</span><span class="icon-chip violet"><svg class="ic"><use href="#i-server"></use></svg></span></div>
-        <div class="kpi-value">ns1 · ns2</div>
+        <div class="kpi-value is-text">ns1 · ns2</div>
         <div class="kpi-foot">minden zónában alapértelmezett NS pár</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Ellenőrzés</span><span class="icon-chip green"><svg class="ic"><use href="#i-shield-check"></use></svg></span></div>
-        <div class="kpi-value">Zónateszt</div>
+        <div class="kpi-value is-text">Zónateszt</div>
         <div class="kpi-foot">minden módosítás előtt named-checkzone</div>
     </div>
 </div>
@@ -43,19 +43,19 @@
             <tbody>
                 @forelse ($zones as $zone)
                     <tr>
-                        <td>
+                        <td class="cell-main">
                             <div class="domain-cell">
                                 <span class="site-avatar sa-teal"><svg class="ic"><use href="#i-dns"></use></svg></span>
                                 <div>
-                                    <div class="domain-name"><a href="{{ route('dns.show', $zone) }}" style="text-decoration:none">{{ $zone->domain }}</a></div>
+                                    <div class="domain-name"><a href="{{ route('dns.show', $zone) }}">{{ $zone->domain }}</a></div>
                                     <div class="domain-path">/etc/bind/zones/db.{{ $zone->domain }}</div>
                                 </div>
                             </div>
                         </td>
-                        <td><span class="badge gray">{{ $zone->records_count }} rekord</span></td>
-                        <td class="mono">ns1.{{ $zone->domain }} · ns2.{{ $zone->domain }}</td>
-                        <td>{{ $zone->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}</td>
-                        <td>
+                        <td data-label="Rekordok"><span class="badge gray">{{ $zone->records_count }} rekord</span></td>
+                        <td class="mono break" data-label="Névkiszolgálók">ns1.{{ $zone->domain }} · ns2.{{ $zone->domain }}</td>
+                        <td data-label="Létrehozva">{{ $zone->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}</td>
+                        <td data-label="">
                             <div class="row-actions">
                                 <a class="icon-action" href="{{ route('dns.show', $zone) }}" title="Zóna megnyitása" aria-label="Zóna megnyitása"><svg class="ic"><use href="#i-external"></use></svg></a>
                                 <form method="POST" action="{{ route('dns.destroy', $zone) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $zone->domain }} zónát a BIND-ből? A domain DNS-e ezután nem válaszol erről a szerverről.">
@@ -67,7 +67,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="note" style="padding:10px 0">Még nincs DNS zóna. Hozz létre egyet: a zóna azonnal működni kezd a szerver BIND-jében, és a domain regisztrátoránál a megadott névkiszolgálókra kell állítani a delegálást.</div></td></tr>
+                    <tr><td colspan="5"><div class="note">Még nincs DNS zóna. Hozz létre egyet: a zóna azonnal működni kezd a szerver BIND-jében, és a domain regisztrátoránál a megadott névkiszolgálókra kell állítani a delegálást.</div></td></tr>
                 @endforelse
             </tbody>
         </table>

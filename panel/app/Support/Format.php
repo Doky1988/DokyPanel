@@ -2,8 +2,45 @@
 
 namespace App\Support;
 
+use Carbon\CarbonInterface;
+
 class Format
 {
+    /**
+     * Human readable relative time in Hungarian ("2 órával ezelőtt").
+     * Uses whole, rounded units (the Carbon 3 diff methods return floats).
+     */
+    public static function ago(?CarbonInterface $time, ?CarbonInterface $now = null): string
+    {
+        if ($time === null) {
+            return '—';
+        }
+
+        $diff = max(0, ($now ?? now())->getTimestamp() - $time->getTimestamp());
+
+        if ($diff < 60) {
+            return 'most';
+        }
+        $minutes = intdiv($diff, 60);
+        if ($minutes < 60) {
+            return $minutes.' perccel ezelőtt';
+        }
+        $hours = intdiv($diff, 3600);
+        if ($hours < 24) {
+            return $hours.' órával ezelőtt';
+        }
+        $days = intdiv($diff, 86400);
+        if ($days < 30) {
+            return $days.' nappal ezelőtt';
+        }
+        $months = intdiv($days, 30);
+        if ($months < 12) {
+            return $months.' hónappal ezelőtt';
+        }
+
+        return intdiv($days, 365).' évvel ezelőtt';
+    }
+
     public static function bytes(int|float|null $bytes, int $precision = 1): string
     {
         $bytes = (float) ($bytes ?? 0);

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Biztonsági mentés')
-@section('subtitle', count($backups).' mentés · megőrzés: utolsó '.$keep.' · napi automatikus mentés 02:00-kor')
+@section('subtitle', count($backups).' mentés · megőrzés: utolsó '.$keep.' · napi mentés 02:00-kor')
 
 @php
     use App\Support\Format;
@@ -20,21 +20,21 @@
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Mentések</span><span class="icon-chip teal"><svg class="ic"><use href="#i-archive"></use></svg></span></div>
         <div class="kpi-value">{{ count($backups) }}</div>
-        <div class="kpi-foot">a legutolsó {{ $keep }} megőrzése</div>
+        <div class="kpi-foot">az utolsó {{ $keep }} mentés megőrzése</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Utolsó mentés</span><span class="icon-chip blue"><svg class="ic"><use href="#i-clock"></use></svg></span></div>
-        <div class="kpi-value" style="font-size:20px">{{ $last ? \Illuminate\Support\Carbon::createFromFormat('Ymd-His', $last['id'])->format('m. d. H:i') : '—' }}</div>
+        <div class="kpi-value is-text">{{ $last ? \Illuminate\Support\Carbon::createFromFormat('Ymd-His', $last['id'])->format('Y. m. d. H:i') : '—' }}</div>
         <div class="kpi-foot">{{ $last ? Format::bytes((int) $last['size_bytes']) : 'még nincs mentés' }}</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Összméret</span><span class="icon-chip violet"><svg class="ic"><use href="#i-drive"></use></svg></span></div>
         <div class="kpi-value">{{ Format::bytes($totalSize) }}</div>
-        <div class="kpi-foot">/var/backups/dokypanel</div>
+        <div class="kpi-foot">/var/backups/<wbr>dokypanel</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Automatikus mentés</span><span class="icon-chip green"><svg class="ic"><use href="#i-refresh"></use></svg></span></div>
-        <div class="kpi-value" style="font-size:20px">Napi 02:00</div>
+        <div class="kpi-value is-text">Napi 02:00</div>
         <div class="kpi-foot">systemd timer · helyi mentés</div>
     </div>
 </div>
@@ -60,7 +60,7 @@
                 @forelse ($backups as $b)
                     @php $dt = \Illuminate\Support\Carbon::createFromFormat('Ymd-His', $b['id']); @endphp
                     <tr>
-                        <td>
+                        <td class="cell-main">
                             <div class="domain-cell">
                                 <span class="site-avatar sa-teal"><svg class="ic"><use href="#i-archive"></use></svg></span>
                                 <div>
@@ -69,14 +69,16 @@
                                 </div>
                             </div>
                         </td>
-                        <td>
+                        <td data-label="Részek">
+                            <span class="badge-list">
                             @foreach (($b['parts'] ?? []) as $p)
                                 <span class="badge gray">{{ $partLabels[$p] ?? $p }}</span>
                             @endforeach
+                            </span>
                         </td>
-                        <td><span class="badge blue">{{ Format::bytes((int) $b['size_bytes']) }}</span></td>
-                        <td>
-                            <div class="row-actions" style="align-items:flex-start">
+                        <td data-label="Méret"><span class="badge blue">{{ Format::bytes((int) $b['size_bytes']) }}</span></td>
+                        <td class="cell-restore" data-label="">
+                            <div class="row-actions top">
                                 <form method="POST" action="{{ route('backup.destroy', $b['id']) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $b['id'] }} mentést?">
                                     @csrf
                                     @method('DELETE')
@@ -87,7 +89,7 @@
                                 <summary>Visszaállítás ebből a mentésből</summary>
                                 <form method="POST" action="{{ route('backup.restore', $b['id']) }}" class="restore-box" data-submit-once data-confirm="Biztosan visszaállítod a kiválasztott részeket a(z) {{ $b['id'] }} mentésből? A visszaállítás felülírja az aktuális adatokat (előtte automatikus biztonsági mentés készül).">
                                     @csrf
-                                    <span class="hint" style="font-weight:700;color:var(--text)">Mit állítsunk vissza?</span>
+                                    <span class="hint strong">Mit állítsunk vissza?</span>
                                     <div class="check-list">
                                         @foreach (($b['parts'] ?? []) as $p)
                                             <label class="check"><input type="checkbox" name="parts[]" value="{{ $p }}"> {{ $partLabels[$p] ?? $p }}</label>
@@ -100,7 +102,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="4"><div class="note" style="padding:10px 0">Még nincs biztonsági mentés. Az első mentés a „Mentés indítása most” gombbal készíthető el, utána a napi automatikus mentés 02:00-kor fut.</div></td></tr>
+                    <tr><td colspan="4"><div class="note">Még nincs biztonsági mentés. Az első mentés a „Mentés indítása most” gombbal készíthető el, utána a napi automatikus mentés 02:00-kor fut.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -111,5 +113,5 @@
     </div>
 </div>
 
-<p class="note">A mentés tartalma: <strong>adatbázisok</strong> (minden MariaDB adatbázis, rutinokkal és triggerekkel), <strong>weboldalak</strong> (/var/www/vhosts), <strong>levelezés</strong> (/var/vmail) és <strong>konfigurációk</strong> (/etc Apache, BIND, PHP, Postfix, Dovecot, Rspamd, Roundcube, ProFTPD, Let&rsquo;s Encrypt, DokyPanel, fail2ban beállításai). A mentések a szerver lemezén, csak root számára olvashatóan tárolódnak. Külső (offsite) másolat később rclone/restic alapon adható hozzá.</p>
+<p class="note">A mentés tartalma: <strong>adatbázisok</strong> (minden MariaDB adatbázis, rutinokkal és triggerekkel), <strong>weboldalak</strong> (/var/www/vhosts), <strong>levelezés</strong> (/var/vmail) és <strong>konfigurációk</strong> (/etc Apache, BIND, PHP, Postfix, Dovecot, Rspamd, Roundcube, ProFTPD, Let’s Encrypt, DokyPanel, fail2ban beállításai). A mentések a szerver lemezén, csak root számára olvashatóan tárolódnak. Külső (offsite) másolat később rclone/restic alapon adható hozzá.</p>
 @endsection
