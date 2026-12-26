@@ -1,0 +1,26 @@
+# DokyPanel installer configuration example
+# Copy to /etc/dokypanel/install.conf and edit. Every value is optional:
+# the installer asks nothing and fills in sensible defaults when omitted.
+
+# Hostname the panel will be reachable at (must resolve to this server for Let's Encrypt).
+PANEL_HOST=panel.example.com
+
+# The server's own FQDN (Postfix myhostname, HELO/EHLO, PTR should match it).
+SERVER_HOSTNAME=example.com
+
+# Initial administrator account of the panel.
+ADMIN_EMAIL=admin@example.com
+ADMIN_NAME=Admin
+
+# Server timezone.
+TIMEZONE=Europe/Budapest
+
+# PHP versions to install (space separated, from the sury.org repository).
+PHP_VERSIONS="8.4 8.5"
+DEFAULT_PHP=8.4
+
+# E-mail address for Let's Encrypt expiry notices. Empty = no e-mail.
+LETSENCRYPT_EMAIL=""
+
+# Swap file size in MB (0 disables creating one).
+SWAP_SIZE_MB=2048

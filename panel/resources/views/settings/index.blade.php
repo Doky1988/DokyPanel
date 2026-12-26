@@ -1,0 +1,196 @@
+@extends('layouts.app')
+@section('title', 'Beállítások')
+@section('subtitle', 'Fiók, biztonság és rendszerinformáció')
+
+@section('content')
+@if ($newRecoveryCodes)
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <div class="card-title">Helyreállítási kódok</div>
+                <div class="card-sub">Minden kód csak egyszer használható. Most jegyezd fel őket – később már nem jelennek meg újra.</div>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="recovery">
+                @foreach ($newRecoveryCodes as $code)
+                    <code>{{ $code }}</code>
+                @endforeach
+            </div>
+            <p class="note">Ha elveszíted a hitelesítő eszközt, ezekkel a kódokkal tudsz bejelentkezni. Minden kód csak egyszer használható.</p>
+        </div>
+    </div>
+@endif
+
+<div class="settings-grid">
+    <div class="stack">
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title">Fiók adatai</div>
+                    <div class="card-sub">Az egyetlen adminisztrátori fiók</div>
+                </div>
+                <span class="icon-chip teal"><svg class="ic"><use href="#i-user"></use></svg></span>
+            </div>
+            <div class="card-body" style="padding-top:8px">
+                <div class="kv"><span class="k">Név</span><span class="v">{{ $user->name }}</span></div>
+                <div class="kv"><span class="k">E-mail cím</span><span class="v">{{ $user->email }}</span></div>
+                <div class="kv"><span class="k">Utolsó belépés</span><span class="v">{{ $user->last_login_at ? $user->last_login_at->timezone('Europe/Budapest')->format('Y. m. d. H:i:s') : '—' }}</span></div>
+                <div class="kv"><span class="k">Utolsó belépés IP-je</span><span class="v mono">{{ $user->last_login_ip ?: '—' }}</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title">Jelszó megváltoztatása</div>
+                    <div class="card-sub">Legalább 12 karakter, kis- és nagybetű, szám</div>
+                </div>
+                <span class="icon-chip blue"><svg class="ic"><use href="#i-key"></use></svg></span>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('settings.password') }}" data-submit-once autocomplete="off">
+                    @csrf
+                    <div class="field">
+                        <label for="current_password">Jelenlegi jelszó</label>
+                        <input id="current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                        @error('current_password') <span class="error-text">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="password">Új jelszó</label>
+                            <input id="password" name="password" type="password" class="input" autocomplete="new-password" required minlength="12">
+                            @error('password') <span class="error-text">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="password_confirmation">Új jelszó újra</label>
+                            <input id="password_confirmation" name="password_confirmation" type="password" class="input" autocomplete="new-password" required minlength="12">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn primary">Jelszó megváltoztatása</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title">Kétfaktoros hitelesítés (2FA)</div>
+                    <div class="card-sub">Hitelesítő alkalmazás (TOTP), pl. Google Authenticator, Aegis, Bitwarden</div>
+                </div>
+                <span class="badge {{ $user->hasTwoFactor() ? 'green' : 'gray' }}"><span class="dot"></span>{{ $user->hasTwoFactor() ? 'Bekapcsolva' : 'Kikapcsolva' }}</span>
+            </div>
+            <div class="card-body">
+                @if ($setup)
+                    <div class="form-grid" style="align-items:start;gap:24px">
+                        <div>
+                            <p class="note" style="margin-top:0">1. Olvasd be a QR-kódot a hitelesítő alkalmazásba, vagy add meg kézzel a titkot.</p>
+                            <div class="qr-box">{!! $setup['qr'] !!}</div>
+                            <div class="secret" style="margin-top:12px">
+                                <span id="totp-secret">{{ $setup['secret'] }}</span>
+                                <button type="button" class="icon-action" data-copy="totp-secret" title="Titok másolása" aria-label="Titok másolása"><svg class="ic"><use href="#i-copy"></use></svg></button>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="note" style="margin-top:0">2. Írd be az alkalmazásban megjelenő 6 jegyű kódot a bekapcsoláshoz.</p>
+                            <form method="POST" action="{{ route('settings.totp.enable') }}" data-submit-once>
+                                @csrf
+                                <div class="field">
+                                    <label for="code">Hitelesítő kód</label>
+                                    <input id="code" name="code" type="text" class="input code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="000000">
+                                    @error('code') <span class="error-text">{{ $message }}</span> @enderror
+                                </div>
+                                <div class="actions">
+                                    <button type="submit" class="btn primary">2FA bekapcsolása</button>
+                                </div>
+                            </form>
+                            <form method="POST" action="{{ route('settings.totp.cancel') }}" style="margin-top:10px">
+                                @csrf
+                                <button type="submit" class="btn sm">Mégse</button>
+                            </form>
+                        </div>
+                    </div>
+                @elseif ($user->hasTwoFactor())
+                    <p class="note" style="margin-top:0">A kétfaktoros hitelesítés aktív. Bejelentkezéskor a jelszó után egy 6 jegyű kódot is kérünk. Szükség esetén új helyreállítási kódokat generálhatsz, vagy kikapcsolhatod a 2FA-t.</p>
+                    <div class="divider"></div>
+                    <form method="POST" action="{{ route('settings.totp.recovery') }}" data-submit-once style="margin-bottom:14px">
+                        @csrf
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="rc_current_password">Jelenlegi jelszó</label>
+                                <input id="rc_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                            </div>
+                            <div class="field" style="justify-content:flex-end">
+                                <button type="submit" class="btn">Új helyreállítási kódok</button>
+                            </div>
+                        </div>
+                    </form>
+                    <form method="POST" action="{{ route('settings.totp.disable') }}" data-submit-once data-confirm="Biztosan kikapcsolod a kétfaktoros hitelesítést?">
+                        @csrf
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="d_current_password">Jelenlegi jelszó</label>
+                                <input id="d_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                            </div>
+                            <div class="field" style="justify-content:flex-end">
+                                <button type="submit" class="btn danger">2FA kikapcsolása</button>
+                            </div>
+                        </div>
+                    </form>
+                @else
+                    <p class="note" style="margin-top:0">Erősen ajánlott bekapcsolni: a jelszó mellett egy hitelesítő alkalmazás által generált kódot is kérünk bejelentkezéskor.</p>
+                    <form method="POST" action="{{ route('settings.totp.init') }}" data-submit-once>
+                        @csrf
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="t_current_password">Jelenlegi jelszó</label>
+                                <input id="t_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                                @error('current_password') <span class="error-text">{{ $message }}</span> @enderror
+                            </div>
+                            <div class="field" style="justify-content:flex-end">
+                                <button type="submit" class="btn primary">2FA bekapcsolása</button>
+                            </div>
+                        </div>
+                    </form>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title">Rendszer</div>
+                    <div class="card-sub">DokyPanel környezet</div>
+                </div>
+                <span class="icon-chip green"><svg class="ic"><use href="#i-server"></use></svg></span>
+            </div>
+            <div class="card-body" style="padding-top:8px">
+                <div class="kv"><span class="k">DokyPanel verzió</span><span class="v">{{ config('dokypanel.version') }}</span></div>
+                <div class="kv"><span class="k">Panel címe</span><span class="v mono">{{ config('dokypanel.panel_host') }}</span></div>
+                <div class="kv"><span class="k">PHP verzió</span><span class="v">{{ PHP_VERSION }}</span></div>
+                <div class="kv"><span class="k">Laravel</span><span class="v">{{ app()->version() }}</span></div>
+                <div class="kv"><span class="k">Agent állapota</span><span class="v">{{ ($topbar['agent_ok'] ?? false) ? 'Elérhető' : 'Nem érhető el' }}</span></div>
+                <div class="kv"><span class="k">Környezet</span><span class="v">{{ app()->environment() }}</span></div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title">Munkamenet</div>
+                    <div class="card-sub">Biztonságos kilépés</div>
+                </div>
+                <span class="icon-chip rose"><svg class="ic"><use href="#i-logout"></use></svg></span>
+            </div>
+            <div class="card-body">
+                <p class="note" style="margin-top:0">Ha nem a saját gépeden dolgozol, jelentkezz ki a munkamenet végén.</p>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="btn">Kijelentkezés</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection

@@ -1,0 +1,184 @@
+// DokyPanel Agent
+//
+// A privileged helper of the DokyPanel control panel. It exposes a small,
+// strictly whitelisted JSON API on a local Unix socket. Only the panel
+// system user (group "dokypanel") can reach the socket and every request
+// must carry the shared token.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const Version = "0.1.0"
+
+type Config struct {
+	SocketPath string
+	TokenPath  string
+	SocketMode os.FileMode
+	SocketGID  int
+}
+
+type Agent struct {
+	cfg    Config
+	token  string
+	svcs   []ServiceDef
+	cache  *VersionCache
+	logger *log.Logger
+}
+
+func main() {
+	var cfg Config
+	flag.StringVar(&cfg.SocketPath, "socket", "/run/dokypanel/agent.sock", "path of the Unix socket to listen on")
+	flag.StringVar(&cfg.TokenPath, "token-file", "/etc/dokypanel/agent.token", "file containing the shared API token")
+	flag.Parse()
+
+	logger := log.New(os.Stdout, "dokypanel-agent ", log.LstdFlags|log.LUTC)
+
+	token, err := loadToken(cfg.TokenPath)
+	if err != nil {
+		logger.Fatalf("cannot load token: %v", err)
+	}
+
+	a := &Agent{
+		cfg:    cfg,
+		token:  token,
+		svcs:   managedServices(),
+		cache:  newVersionCache(),
+		logger: logger,
+	}
+	if gid, err := lookupGroupGID("dokypanel"); err == nil {
+		a.cfg.SocketGID = gid
+	}
+	a.cfg.SocketMode = 0660
+
+	if err := a.serve(); err != nil {
+		logger.Fatalf("server error: %v", err)
+	}
+}
+
+func loadToken(path string) (string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	t := strings.TrimSpace(string(b))
+	if len(t) < 32 {
+		return "", errors.New("token in " + path + " is too short")
+	}
+	return t, nil
+}
+
+func (a *Agent) serve() error {
+	if err := os.MkdirAll(dirOf(a.cfg.SocketPath), 0750); err != nil {
+		return err
+	}
+	_ = os.Remove(a.cfg.SocketPath)
+	ln, err := net.Listen("unix", a.cfg.SocketPath)
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(a.cfg.SocketPath, a.cfg.SocketMode); err == nil && a.cfg.SocketGID > 0 {
+		_ = os.Chown(a.cfg.SocketPath, 0, a.cfg.SocketGID)
+	}
+
+	mux := http.NewServeMux()
+	a.routes(mux)
+
+	srv := &http.Server{
+		Handler:           a.authMiddleware(mux),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      180 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+		<-sig
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}()
+
+	a.logger.Printf("listening on %s (version %s)", a.cfg.SocketPath, Version)
+	err = srv.Serve(ln)
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
+func (a *Agent) authMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Constant time comparison to avoid token timing leaks.
+		got := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		if len(got) != len(a.token) || !constantTimeEqual(got, a.token) {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func constantTimeEqual(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	var v byte
+	for i := 0; i < len(a); i++ {
+		v |= a[i] ^ b[i]
+	}
+	return v == 0
+}
+
+func dirOf(p string) string {
+	i := strings.LastIndex(p, "/")
+	if i <= 0 {
+		return "/"
+	}
+	return p[:i]
+}
+
+// runCmd executes a command with a timeout and returns combined output.
+func runCmd(timeout time.Duration, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = append(os.Environ(), "LC_ALL=C", "DEBIAN_FRONTEND=noninteractive")
+	out, err := cmd.CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+// runCmdLimited is like runCmd but caps the returned output size.
+func runCmdLimited(timeout time.Duration, maxBytes int, name string, args ...string) (string, error) {
+	out, err := runCmd(timeout, name, args...)
+	if len(out) > maxBytes {
+		out = out[:maxBytes]
+	}
+	return out, err
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	enc := jsonEncoder(w)
+	if err := enc.Encode(v); err != nil {
+		fmt.Fprintf(w, `{"error":"encode failed"}`)
+	}
+}

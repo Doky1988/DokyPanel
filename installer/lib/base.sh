@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Stage: base – base OS preparation and hardening.
+
+stage_base() {
+    apt_prepare
+
+    log "Alapcsomagok telepítése"
+    apt_install -q ca-certificates curl gnupg git unzip zip jq rsync dnsutils acl cron locales tzdata \
+        bzip2 xz-utils tar gzip nano vim-tiny htop tmux tree procps ufw fail2ban unattended-upgrades apt-listchanges \
+        openssl sudo
+
+    log "Időzóna beállítása: $TIMEZONE"
+    ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
+    echo "$TIMEZONE" >/etc/timezone
+
+    if [[ "${SWAP_SIZE_MB}" -gt 0 && ! -f /swapfile ]] && ! swapon --show | grep -q .; then
+        log "Swap fájl létrehozása (${SWAP_SIZE_MB} MB)"
+        fallocate -l "${SWAP_SIZE_MB}M" /swapfile || dd if=/dev/zero of=/swapfile bs=1M count="$SWAP_SIZE_MB" status=none
+        chmod 600 /swapfile
+        mkswap /swapfile >>"$LOG_FILE" 2>&1
+        swapon /swapfile
+        grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+    fi
+
+    log "Kernel paraméterek (sysctl)"
+    write_conf /etc/sysctl.d/90-dokypanel.conf <<'EOF'
+# DokyPanel alap biztonsági beállítások
+net.ipv4.tcp_syncookies = 1
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.conf.default.accept_source_route = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+kernel.kptr_restrict = 1
+kernel.dmesg_restrict = 1
+kernel.yama.ptrace_scope = 1
+fs.protected_hardlinks = 1
+fs.protected_symlinks = 1
+EOF
+    sysctl --system >>"$LOG_FILE" 2>&1 || warn "sysctl --system részben sikertelen"
+
+    log "Automatikus biztonsági frissítések"
+    write_conf /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+EOF
+    run_quiet systemctl enable --now unattended-upgrades
+
+    log "fail2ban engedélyezése"
+    write_conf /etc/fail2ban/jail.d/dokypanel.conf <<'EOF'
+[DEFAULT]
+banaction = iptables-multiport
+banaction_allports = iptables-allports
+backend = systemd
+
+[sshd]
+enabled = true
+maxretry = 5
+findtime = 10m
+bantime = 1h
+EOF
+    run_quiet systemctl enable --now fail2ban
+    run_quiet systemctl restart fail2ban
+
+    log "Tűzfal (ufw) alapbeállítása"
+    ufw default deny incoming >>"$LOG_FILE" 2>&1
+    ufw default allow outgoing >>"$LOG_FILE" 2>&1
+    ufw allow 22/tcp >>"$LOG_FILE" 2>&1
+    ufw allow 80/tcp >>"$LOG_FILE" 2>&1
+    ufw allow 443/tcp >>"$LOG_FILE" 2>&1
+    ufw --force enable >>"$LOG_FILE" 2>&1
+
+    log "DokyPanel rendszerfelhasználó és könyvtárak"
+    ensure_dokypanel_user
+    install -d -m 0750 -o root -g dokypanel "$CONF_DIR" "$STATE_DIR" "$LOG_DIR" /run/dokypanel /opt/dokypanel
+    mkdir -p "$LOG_DIR/installer"
+
+    write_conf /etc/tmpfiles.d/dokypanel.conf <<'EOF'
+d /run/dokypanel 0750 root dokypanel -
+EOF
+    systemd-tmpfiles --create /etc/tmpfiles.d/dokypanel.conf >>"$LOG_FILE" 2>&1 || true
+}
