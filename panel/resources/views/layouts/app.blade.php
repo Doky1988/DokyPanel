@@ -77,6 +77,9 @@
             <a class="nav-item {{ request()->routeIs('system.index') ? 'active' : '' }}" href="{{ route('system.index') }}" title="Rendszerállapot">
                 <svg class="ic"><use href="#i-activity"></use></svg><span class="nav-text">Rendszerállapot</span>
             </a>
+            <a class="nav-item {{ request()->routeIs('maintenance.*') ? 'active' : '' }}" href="{{ route('maintenance.index') }}" title="Karbantartás">
+                <svg class="ic"><use href="#i-wrench"></use></svg><span class="nav-text">Karbantartás</span>
+            </a>
             <a class="nav-item {{ request()->routeIs('services.index') ? 'active' : '' }}" href="{{ route('services.index') }}" title="Szolgáltatások">
                 <svg class="ic"><use href="#i-server"></use></svg><span class="nav-text">Szolgáltatások</span>
             </a>

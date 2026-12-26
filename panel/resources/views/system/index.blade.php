@@ -198,6 +198,59 @@
                 <span class="icon-chip blue"><svg class="ic"><use href="#i-refresh"></use></svg></span>
             </div>
             <div class="card-body tight">
+                @php
+                    $maintCfg = is_array($maint['config'] ?? null) ? $maint['config'] : null;
+                    $maintLast = is_array($maint['last'] ?? null) ? $maint['last'] : null;
+                    $maintLastAt = $maintLast ? ($maintLast['finished'] ?? ($maintLast['started'] ?? null)) : null;
+                    $maintWarn = $maintLast && ! empty($maintLast['ok']) && count((array) ($maintLast['problems'] ?? [])) > 0;
+                    $maintFailed = $maintLast && empty($maintLast['ok']);
+                    $maintStale = $maintCfg && ! empty($maintCfg['enabled']) && (! $maintLastAt || strtotime((string) $maintLastAt) < now()->timestamp - 26 * 3600);
+                    $maintProblems = $maintLast ? (array) ($maintLast['problems'] ?? []) : [];
+                    $maintProblemText = $maintFailed ? (string) ($maintLast['error'] ?? 'ismeretlen hiba') : implode('; ', array_map('strval', $maintProblems));
+                @endphp
+                @if ($maintFailed)
+                    <div class="alert error mb-3" role="alert">
+                        <svg class="ic"><use href="#i-alert"></use></svg>
+                        <div><strong>Az utolsó automatikus karbantartás hibával futott:</strong> {{ $maintProblemText }}
+                            <a class="link" href="{{ route('maintenance.index') }}">Karbantartás</a></div>
+                    </div>
+                @elseif ($maintWarn)
+                    <div class="alert mb-3" role="alert">
+                        <svg class="ic"><use href="#i-alert"></use></svg>
+                        <div><strong>Az utolsó automatikus karbantartás figyelmeztetéssel zárult:</strong> {{ $maintProblemText }}
+                            <a class="link" href="{{ route('maintenance.index') }}">Karbantartás</a></div>
+                    </div>
+                @elseif ($maintStale)
+                    <div class="alert mb-3" role="status">
+                        <svg class="ic"><use href="#i-alert"></use></svg>
+                        <div><strong>Az automatikus karbantartás be van kapcsolva, de 26 órán belül nem futott le.</strong>
+                            Ellenőrizd az ütemezőt a <a class="link" href="{{ route('maintenance.index') }}">Karbantartás</a> oldalon.</div>
+                    </div>
+                @endif
+                @if ($maintCfg)
+                    <div class="kv">
+                        <span class="k">Automatikus karbantartás</span>
+                        <span class="v">
+                            @if (empty($maintCfg['enabled']))
+                                <span class="badge gray">Kikapcsolva</span>
+                            @elseif ($maintLast)
+                                {{ $maintLastAt ? \Illuminate\Support\Carbon::parse($maintLastAt)->timezone('Europe/Budapest')->format('Y. m. d. H:i') : '—' }} ·
+                                @if ($maintFailed)
+                                    <span class="badge red">Hiba</span>
+                                @elseif ($maintWarn)
+                                    <span class="badge amber">Figyelmeztetés</span>
+                                @else
+                                    <span class="badge green"><span class="dot"></span>Rendben</span>
+                                @endif
+                            @else
+                                <span class="badge amber">Még nem futott</span>
+                            @endif
+                            @if ($nextMaintRun)
+                                <span class="muted"> · következő: {{ $nextMaintRun->format('m. d. H:i') }}</span>
+                            @endif
+                        </span>
+                    </div>
+                @endif
                 @if (! empty($updates['list']))
                     <div class="check-list">
                         @foreach (array_slice($updates['list'], 0, 12) as $u)
@@ -208,7 +261,15 @@
                         <p class="note mt-2 mb-0">… és további {{ ($updates['total'] ?? 0) - 12 }} csomag.</p>
                     @endif
                 @else
-                    <p class="note mt-0">Minden csomag naprakész.</p>
+                    <p class="note mt-2">Minden csomag naprakész.</p>
+                @endif
+
+                @if (! empty($updates['held_back']))
+                    <p class="note mt-2 mb-0"><strong>Visszatartott csomagok (kézi figyelmet igényelnek):</strong>
+                        @foreach ((array) $updates['held_back'] as $pkg)
+                            <span class="badge amber mono">{{ $pkg }}</span>
+                        @endforeach
+                    </p>
                 @endif
 
                 @if (($updates['total'] ?? 0) > 0)
@@ -220,6 +281,7 @@
                     </div>
                 @endif
                 <p class="note mt-2 mb-0">Az automatikus frissítés a Debian és a Sury PHP biztonsági javításait telepíti naponta; a PHP-FPM és más szolgáltatások közben újratöltődnek, a szerver nem indul újra. A kézi frissítés előtt biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat és a weboldalak elérhetőségét.</p>
+                <p class="note mt-2 mb-0"><a class="link" href="{{ route('maintenance.index') }}">Karbantartás beállításai és előzmények <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a></p>
 
                 <div class="divider"></div>
                 <div class="card-title mb-2">phpMyAdmin</div>

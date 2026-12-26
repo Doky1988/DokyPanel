@@ -13,6 +13,7 @@ use App\Http\Controllers\FtpController;
 use App\Http\Controllers\MailAliasController;
 use App\Http\Controllers\MailDomainController;
 use App\Http\Controllers\MailMailboxController;
+use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\PhpMyAdminController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SettingsController;
@@ -121,5 +122,11 @@ Route::middleware(['auth', '2fa'])->group(function () {
     Route::get('/rendszerallapot/frissites/allapot', [SystemController::class, 'updatesStatus'])->name('system.updates.status');
     Route::post('/rendszerallapot/phpmyadmin/frissites', [SystemController::class, 'phpMyAdminUpdate'])->name('system.phpmyadmin.update');
     Route::post('/rendszerallapot/ujrainditas', [SystemController::class, 'reboot'])->name('system.reboot');
+
+    // Automatic maintenance (M6)
+    Route::get('/karbantartas', [MaintenanceController::class, 'index'])->name('maintenance.index');
+    Route::post('/karbantartas/beallitasok', [MaintenanceController::class, 'save'])->name('maintenance.save');
+    Route::post('/karbantartas/futtatas', [MaintenanceController::class, 'runNow'])->name('maintenance.run');
+    Route::post('/karbantartas/teszt-email', [MaintenanceController::class, 'testEmail'])->name('maintenance.test_email');
     Route::get('/naplok/rendszer', [SystemLogController::class, 'index'])->name('logs.system');
 });

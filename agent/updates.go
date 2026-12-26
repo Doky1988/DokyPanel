@@ -144,8 +144,8 @@ func fetchPmaLatest(force bool) (phpMyAdminRelease, error) {
 	return info, nil
 }
 
-// pmaInfo describes the installed and the latest available phpMyAdmin version.
-func (a *Agent) pmaInfo() map[string]any {
+// phpMyAdminStatus describes the installed and the latest available phpMyAdmin version.
+func phpMyAdminStatus() map[string]any {
 	installed := phpMyAdminInstalledVersion()
 	out := map[string]any{
 		"installed": installed, "latest": "", "date": "",
@@ -168,6 +168,10 @@ func (a *Agent) pmaInfo() map[string]any {
 		}
 	}
 	return out
+}
+
+func (a *Agent) pmaInfo() map[string]any {
+	return phpMyAdminStatus()
 }
 
 func (a *Agent) handlePmaInfo(w http.ResponseWriter, r *http.Request) {
@@ -338,6 +342,11 @@ func (a *Agent) handlePmaUpdate(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body)
 	}
 	st, ok := a.jobRunner().start("phpmyadmin", func() (map[string]any, error) {
+		lock, lerr := acquireMaintenanceLock()
+		if lerr != nil {
+			return map[string]any{"error": lerr.Error()}, lerr
+		}
+		defer releaseMaintenanceLock(lock)
 		return runPmaUpdate(body.Force, body.Version)
 	})
 	if !ok {
@@ -647,7 +656,14 @@ func (a *Agent) handleUpdatesApply(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	st, ok := a.jobRunner().start("updates", runPackageUpdates)
+	st, ok := a.jobRunner().start("updates", func() (map[string]any, error) {
+		lock, lerr := acquireMaintenanceLock()
+		if lerr != nil {
+			return map[string]any{"output_tail": lerr.Error()}, lerr
+		}
+		defer releaseMaintenanceLock(lock)
+		return runPackageUpdates()
+	})
 	if !ok {
 		writeJSONError(w, http.StatusConflict, "már fut egy karbantartási feladat")
 		return

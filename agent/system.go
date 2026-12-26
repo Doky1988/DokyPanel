@@ -12,6 +12,59 @@ type UpdateInfo struct {
 	Total    int      `json:"total"`
 	Security int      `json:"security"`
 	List     []string `json:"list"`
+	HeldBack []string `json:"held_back"`
+}
+
+// parseSimulateOutput extracts pending upgrades and kept-back packages from `apt-get -s upgrade`.
+func parseSimulateOutput(out string) UpdateInfo {
+	updates := UpdateInfo{List: []string{}, HeldBack: []string{}}
+	inHeld := false
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "The following packages have been kept back:") {
+			inHeld = true
+			rest := strings.TrimSpace(strings.TrimPrefix(line, "The following packages have been kept back:"))
+			if rest != "" {
+				updates.HeldBack = append(updates.HeldBack, strings.Fields(rest)...)
+			}
+			continue
+		}
+		if inHeld {
+			if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+				updates.HeldBack = append(updates.HeldBack, strings.Fields(line)...)
+				continue
+			}
+			inHeld = false
+		}
+		if !strings.HasPrefix(line, "Inst ") {
+			continue
+		}
+		updates.Total++
+		low := strings.ToLower(line)
+		if strings.Contains(low, "security") {
+			updates.Security++
+		}
+		if len(updates.List) < 30 {
+			f := strings.Fields(line)
+			entry := f[1]
+			if i := strings.Index(line, "("); i >= 0 {
+				rest := line[i+1:]
+				if j := strings.Index(rest, " "); j > 0 {
+					entry += " → " + rest[:j]
+				}
+			}
+			updates.List = append(updates.List, entry)
+		}
+	}
+	return updates
+}
+
+// simulateUpgrades runs `apt-get -s upgrade` (no locks, no changes) and parses the result.
+func simulateUpgrades() (UpdateInfo, error) {
+	out, err := runCmd(90*time.Second, "apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade")
+	if err != nil && out == "" {
+		return UpdateInfo{List: []string{}, HeldBack: []string{}}, err
+	}
+	return parseSimulateOutput(out), nil
 }
 
 type Fail2banJail struct {
@@ -48,30 +101,7 @@ func (a *Agent) handleSystemCheck(w http.ResponseWriter, r *http.Request) {
 	res["ssh"] = ssh
 
 	// Pending package updates (simulation, no lock needed)
-	updates := UpdateInfo{List: []string{}}
-	if out, err := runCmd(90*time.Second, "apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade"); err == nil {
-		for _, line := range strings.Split(out, "\n") {
-			if !strings.HasPrefix(line, "Inst ") {
-				continue
-			}
-			updates.Total++
-			low := strings.ToLower(line)
-			if strings.Contains(low, "security") {
-				updates.Security++
-			}
-			if len(updates.List) < 30 {
-				f := strings.Fields(line)
-				entry := f[1]
-				if i := strings.Index(line, "("); i >= 0 {
-					rest := line[i+1:]
-					if j := strings.Index(rest, " "); j > 0 {
-						entry += " → " + rest[:j]
-					}
-				}
-				updates.List = append(updates.List, entry)
-			}
-		}
-	}
+	updates, _ := simulateUpgrades()
 	res["updates"] = updates
 
 	// Firewall summary

@@ -43,9 +43,11 @@ type Agent struct {
 func main() {
 	var cfg Config
 	var backupOnly bool
+	var maintenanceOnly bool
 	flag.StringVar(&cfg.SocketPath, "socket", "/run/dokypanel/agent.sock", "path of the Unix socket to listen on")
 	flag.StringVar(&cfg.TokenPath, "token-file", "/etc/dokypanel/agent.token", "file containing the shared API token")
 	flag.BoolVar(&backupOnly, "backup", false, "run a full backup and exit (used by the systemd backup timer)")
+	flag.BoolVar(&maintenanceOnly, "maintenance", false, "run automatic maintenance (backup, updates, phpMyAdmin, health check, e-mail) and exit (used by the maintenance timer)")
 	flag.Parse()
 
 	logger := log.New(os.Stdout, "dokypanel-agent ", log.LstdFlags|log.LUTC)
@@ -56,6 +58,10 @@ func main() {
 			logger.Fatalf("backup failed: %v", err)
 		}
 		logger.Printf("backup finished: %s (%d bytes)", m.ID, m.SizeBytes)
+		return
+	}
+	if maintenanceOnly {
+		runMaintenanceCLI(logger)
 		return
 	}
 

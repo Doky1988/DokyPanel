@@ -251,6 +251,28 @@ class AgentClient
         return $this->request('POST', '/v1/system/phpmyadmin/update', [], 30);
     }
 
+    // ---------- M6: automatic maintenance ----------
+
+    public function systemMaintenance(): array
+    {
+        return $this->request('GET', '/v1/system/maintenance', [], 30);
+    }
+
+    public function systemMaintenanceConfig(array $config): array
+    {
+        return $this->request('POST', '/v1/system/maintenance/config', $config, 30);
+    }
+
+    public function systemMaintenanceStart(): array
+    {
+        return $this->request('POST', '/v1/system/maintenance/run', [], 30);
+    }
+
+    public function systemMaintenanceTestEmail(): array
+    {
+        return $this->request('POST', '/v1/system/maintenance/test-email', [], 40);
+    }
+
     public function logs(string $name, int $lines = 200): array
     {
         return $this->request('GET', '/v1/logs?name='.rawurlencode($name).'&lines='.$lines, [], 30);

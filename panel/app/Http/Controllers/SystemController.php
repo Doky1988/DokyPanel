@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Services\AgentClient;
 use App\Services\AgentException;
 use App\Services\AuditLogger;
+use App\Services\JobLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
+use App\Support\Format;
 
 class SystemController extends Controller
 {
@@ -30,8 +32,12 @@ class SystemController extends Controller
                     // A régi lezárt feladat eredményét már nem jelenítjük meg újra és újra.
                     $job = null;
                 } else {
-                    $this->logJobFinished($job);
+                    JobLogger::finished($job);
                 }
+            }
+            if (is_array($job) && ($job['kind'] ?? '') === 'maintenance') {
+                // A karbantartási futás eredményét a Karbantartás oldal és az előzmények mutatják.
+                $job = null;
             }
             $data['check'] = $agent->systemCheck();
             $data['status'] = $agent->status();
@@ -39,6 +45,20 @@ class SystemController extends Controller
             $data['queue'] = (int) ($agent->mailStatus()['queue'] ?? 0);
         } catch (AgentException $e) {
             $error = $e->getMessage();
+        }
+
+        $maint = null;
+        if ($error === null) {
+            try {
+                $maint = $agent->systemMaintenance();
+            } catch (AgentException $e) {
+                $maint = null;
+            }
+        }
+        $maintCfg = is_array($maint['config'] ?? null) ? $maint['config'] : null;
+        $nextMaintRun = null;
+        if ($maintCfg && ! empty($maintCfg['enabled'])) {
+            $nextMaintRun = Format::nextDaily((string) ($maintCfg['time'] ?? ''));
         }
 
         if ($error === null) {
@@ -62,6 +82,8 @@ class SystemController extends Controller
             'job' => is_array($job) ? $job : null,
             'pma' => is_array($pma) ? $pma : null,
             'pmaError' => $pmaError,
+            'maint' => $maint,
+            'nextMaintRun' => $nextMaintRun,
         ]);
     }
 
@@ -117,7 +139,7 @@ class SystemController extends Controller
                 $elapsed = max(0, now()->timestamp - (int) strtotime((string) $job['started']));
             }
             if (empty($job['running']) && ! empty($job['finished'])) {
-                $this->logJobFinished($job);
+                JobLogger::finished($job);
             }
         }
 
@@ -163,57 +185,6 @@ class SystemController extends Controller
         AuditLogger::log('system.reboot', 'Elindítva', 'A szerver újraindul a panelről indítva.');
 
         return redirect()->route('system.index')->with('success', 'A szerver újraindul… Az oldal néhány percig nem lesz elérhető.');
-    }
-
-    /**
-     * Writes the audit log entry of a finished maintenance job exactly once.
-     */
-    private function logJobFinished(array $job): void
-    {
-        $id = (string) ($job['id'] ?? '');
-        if ($id === '') {
-            return;
-        }
-        if (! Cache::add('update_job_logged_'.$id, true, 86400)) {
-            return;
-        }
-
-        $kind = (string) ($job['kind'] ?? '');
-        $ok = ! empty($job['ok']);
-        $details = is_array($job['details'] ?? null) ? $job['details'] : [];
-
-        if ($kind === 'phpmyadmin') {
-            if ($ok) {
-                AuditLogger::log('system.phpmyadmin.update', 'Kész', sprintf(
-                    'phpMyAdmin %s → %s (mentés: %s)',
-                    (string) ($details['previous'] ?? '?'),
-                    (string) ($details['installed'] ?? '?'),
-                    basename((string) ($details['backup'] ?? '-'))
-                ));
-            } else {
-                AuditLogger::log('system.phpmyadmin.update', 'Hiba', mb_substr((string) ($job['error'] ?? 'ismeretlen hiba'), 0, 500));
-            }
-
-            return;
-        }
-
-        $backup = Cache::get('update_job_backup_'.$id);
-        $prefix = is_string($backup) && $backup !== '' ? 'Biztonsági mentés: '.$backup.' · ' : '';
-
-        if ($ok) {
-            $health = is_array($details['health'] ?? null) ? $details['health'] : [];
-            $healthy = ! empty($health['ok']);
-            $problems = implode('; ', array_map('strval', (array) ($health['problems'] ?? [])));
-            $line = $prefix.sprintf(
-                '%d csomag frissítve, %d új csomag; ellenőrzés: %s',
-                (int) ($details['upgraded_count'] ?? 0),
-                (int) ($details['added_count'] ?? 0),
-                $healthy ? 'rendben' : 'probléma: '.$problems
-            );
-            AuditLogger::log('system.updates.apply', 'Kész', mb_substr($line, 0, 1000));
-        } else {
-            AuditLogger::log('system.updates.apply', 'Hiba', mb_substr($prefix.(string) ($job['error'] ?? 'ismeretlen hiba'), 0, 1000));
-        }
     }
 
     /**

@@ -53,6 +53,10 @@ func (a *Agent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/system/reboot", a.handleReboot)
 	mux.HandleFunc("/v1/system/phpmyadmin", a.handlePmaInfo)
 	mux.HandleFunc("/v1/system/phpmyadmin/update", a.handlePmaUpdate)
+	mux.HandleFunc("/v1/system/maintenance", a.handleMaintenanceInfo)
+	mux.HandleFunc("/v1/system/maintenance/config", a.handleMaintenanceConfig)
+	mux.HandleFunc("/v1/system/maintenance/run", a.handleMaintenanceRun)
+	mux.HandleFunc("/v1/system/maintenance/test-email", a.handleMaintenanceTestEmail)
 	mux.HandleFunc("/v1/logs", a.handleLogs)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

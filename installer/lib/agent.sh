@@ -56,9 +56,38 @@ LimitNOFILE=65536
 [Install]
 WantedBy=multi-user.target
 EOF
+    # Automatikus karbantartás (mentés, frissítések, phpMyAdmin, ellenőrzés, e-mail).
+    # Az időpontot a panel írja felül a timer drop-injében; a rendszer SOHA nem indul újra magától.
+    write_conf /etc/systemd/system/dokypanel-maintenance.service <<EOF
+[Unit]
+Description=DokyPanel automatic maintenance (backup, updates, health check, e-mail)
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=${AGENT_DIR}/dokypanel-agent --maintenance
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+EOF
+    write_conf /etc/systemd/system/dokypanel-maintenance.timer <<EOF
+[Unit]
+Description=DokyPanel automatic maintenance timer
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=dokypanel-maintenance.service
+
+[Install]
+WantedBy=timers.target
+EOF
     systemctl daemon-reload >>"$LOG_FILE" 2>&1
     run_quiet systemctl enable dokypanel-agent
     run_quiet systemctl restart dokypanel-agent
+    run_quiet systemctl enable --now dokypanel-maintenance.timer
 
     local i
     for i in $(seq 1 20); do

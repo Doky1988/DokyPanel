@@ -250,7 +250,7 @@ class FakeAgent extends AgentClient
             'time' => '2026-12-27T10:00:00+01:00',
             'reboot_required' => $this->rebootRequired,
             'ssh' => ['permitrootlogin' => 'yes', 'passwordauthentication' => 'yes', 'pubkeyauthentication' => 'yes'],
-            'updates' => ['total' => 2, 'security' => 1, 'list' => ['php8.4-fpm → 8.4.30', 'linux-image → 6.12.123']],
+            'updates' => ['total' => 2, 'security' => 1, 'list' => ['php8.4-fpm → 8.4.30', 'linux-image → 6.12.123'], 'held_back' => $this->heldBack],
             'firewall' => ['enabled' => true, 'rules' => count($this->fwRules)],
             'fail2ban' => ['jails' => [['name' => 'sshd', 'banned' => 1, 'total_banned' => 5]], 'banned' => 1],
             'backups' => ['count' => count($this->backups), 'last' => $this->backups[0]['created_at'] ?? null],
@@ -294,6 +294,73 @@ class FakeAgent extends AgentClient
         }
 
         return $this->pmaInfo;
+    }
+
+    public array $maintenance = [
+        'config' => ['enabled' => true, 'time' => '03:30', 'phpmyadmin_auto' => true, 'notify_email' => '', 'notify_mode' => 'changes'],
+        'last' => null,
+        'history' => [],
+        'timer' => 'active',
+    ];
+
+    public bool $failMaintenance = false;
+
+    public bool $failMaintenanceInfo = false;
+
+    public bool $maintenanceTimerFail = false;
+
+    public bool $failMaintenanceStart = false;
+
+    public array $heldBack = [];
+
+    public array $testEmailResult = ['ok' => true, 'to' => 'admin@example.com'];
+
+    public ?array $savedMaintenanceConfig = null;
+
+    public function systemMaintenance(): array
+    {
+        $this->calls[] = ['systemMaintenance'];
+        if ($this->failMaintenanceInfo) {
+            throw new AgentException('a karbantartási állapot nem olvasható');
+        }
+
+        return $this->maintenance;
+    }
+
+    public function systemMaintenanceConfig(array $config): array
+    {
+        $this->calls[] = ['systemMaintenanceConfig', $config];
+        if ($this->failMaintenance) {
+            throw new AgentException('a beállítások mentése sikertelen');
+        }
+        $this->savedMaintenanceConfig = $config;
+        $this->maintenance['config'] = $config;
+        if ($this->maintenanceTimerFail) {
+            return ['ok' => true, 'config' => $config, 'timer_ok' => false, 'timer_error' => 'systemctl hiba'];
+        }
+
+        return ['ok' => true, 'config' => $config, 'timer_ok' => true];
+    }
+
+    public function systemMaintenanceStart(): array
+    {
+        $this->calls[] = ['systemMaintenanceStart'];
+        if ($this->failMaintenanceStart) {
+            throw new AgentException('már fut egy karbantartási feladat');
+        }
+        $this->job = [
+            'id' => '20261227-103000-maintenance', 'kind' => 'maintenance', 'running' => true,
+            'started' => '2026-12-27T10:30:00+01:00', 'ok' => false,
+        ];
+
+        return ['ok' => true, 'job' => $this->job];
+    }
+
+    public function systemMaintenanceTestEmail(): array
+    {
+        $this->calls[] = ['systemMaintenanceTestEmail'];
+
+        return $this->testEmailResult;
     }
 
     public function phpMyAdminUpdateStart(): array

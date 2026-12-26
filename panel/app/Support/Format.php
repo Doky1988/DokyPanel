@@ -7,6 +7,23 @@ use Carbon\CarbonInterface;
 class Format
 {
     /**
+     * The next occurrence of a daily HH:MM time in the given timezone (null if invalid).
+     */
+    public static function nextDaily(string $time, string $tz = 'Europe/Budapest'): ?\Illuminate\Support\Carbon
+    {
+        if (! preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $time, $m)) {
+            return null;
+        }
+        $now = \Illuminate\Support\Carbon::now($tz);
+        $next = $now->copy()->setTime((int) $m[1], (int) $m[2], 0);
+        if ($next->lessThanOrEqualTo($now)) {
+            $next->addDay();
+        }
+
+        return $next;
+    }
+
+    /**
      * Human readable relative time in Hungarian ("2 órával ezelőtt").
      * Uses whole, rounded units (the Carbon 3 diff methods return floats).
      */
@@ -103,6 +120,8 @@ class Format
             'system.updates.apply' => 'Csomagfrissítések telepítése',
             'system.phpmyadmin.update' => 'phpMyAdmin frissítése',
             'system.reboot' => 'Szerver újraindítása',
+            'system.maintenance.config' => 'Karbantartási beállítások mentése',
+            'system.maintenance.run' => 'Karbantartás futtatása',
             default => $action,
         };
     }
