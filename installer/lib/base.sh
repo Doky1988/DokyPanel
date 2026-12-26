@@ -85,4 +85,34 @@ EOF
 d /run/dokypanel 0750 root dokypanel -
 EOF
     systemd-tmpfiles --create /etc/tmpfiles.d/dokypanel.conf >>"$LOG_FILE" 2>&1 || true
+
+    log "Biztonsági mentés: könyvtár és napi timer (02:00)"
+    install -d -m 0700 -o root -g root /var/backups/dokypanel
+    write_conf /etc/systemd/system/dokypanel-backup.service 0644 root:root <<'EOF'
+[Unit]
+Description=DokyPanel daily backup
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dokypanel/agent/dokypanel-agent --backup
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+EOF
+    write_conf /etc/systemd/system/dokypanel-backup.timer 0644 root:root <<'EOF'
+[Unit]
+Description=DokyPanel daily backup timer
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+RandomizedDelaySec=600
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl daemon-reload >>"$LOG_FILE" 2>&1 || true
+    run_quiet systemctl enable --now dokypanel-backup.timer
 }

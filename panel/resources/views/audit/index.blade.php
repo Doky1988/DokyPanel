@@ -5,6 +5,8 @@
 @php use App\Support\Format; @endphp
 
 @section('content')
+@include('partials.log-tabs')
+
 <div class="card table-card">
     <div class="toolbar">
         <div>

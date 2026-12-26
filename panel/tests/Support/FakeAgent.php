@@ -145,6 +145,95 @@ class FakeAgent extends AgentClient
         return ['ok' => true, 'queue' => 0];
     }
 
+    // ---------- M3 ----------
+
+    public array $backups = [];
+
+    public array $fwRules = [
+        ['number' => 1, 'to' => '22/tcp', 'action' => 'ALLOW IN', 'from' => 'Anywhere', 'protected' => true],
+        ['number' => 2, 'to' => '443/tcp', 'action' => 'ALLOW IN', 'from' => 'Anywhere', 'protected' => false],
+    ];
+
+    public function backupList(): array
+    {
+        return ['ok' => true, 'backups' => $this->backups, 'keep' => 7];
+    }
+
+    public function backupRun(): array
+    {
+        $b = [
+            'id' => '20261227-020000', 'created_at' => '2026-12-27T02:00:00+01:00',
+            'size_bytes' => 123456, 'parts' => ['databases', 'www', 'mail', 'etc'],
+        ];
+        array_unshift($this->backups, $b);
+        $this->calls[] = ['backupRun'];
+
+        return ['ok' => true, 'backup' => $b];
+    }
+
+    public function backupDelete(string $id): array
+    {
+        $this->backups = array_values(array_filter($this->backups, fn ($b) => $b['id'] !== $id));
+        $this->calls[] = ['backupDelete', $id];
+
+        return ['ok' => true];
+    }
+
+    public function backupRestore(string $id, array $parts): array
+    {
+        $this->calls[] = ['backupRestore', $id, $parts];
+
+        return ['ok' => true, 'notes' => ['Adatbázisok visszaállítva.', 'A szolgáltatások újratöltve.'], 'safety_backup' => '20261227-030000'];
+    }
+
+    public function firewallList(): array
+    {
+        return ['ok' => true, 'enabled' => true, 'rules' => $this->fwRules, 'ssh_port' => 22];
+    }
+
+    public function firewallAdd(string $action, string $port, string $proto, string $from = ''): array
+    {
+        if ($action === 'deny' && in_array($port, ['22', '22:23'], true)) {
+            throw new AgentException('az SSH portjának (22) tiltása nem engedélyezett');
+        }
+        $this->calls[] = ['firewallAdd', $action, $port, $proto, $from];
+
+        return ['ok' => true];
+    }
+
+    public function firewallDelete(int $number): array
+    {
+        foreach ($this->fwRules as $r) {
+            if ($r['number'] === $number && ! empty($r['protected'])) {
+                throw new AgentException('az SSH-t mindenhonnan engedélyező szabály nem törölhető a panelről');
+            }
+        }
+        $this->fwRules = array_values(array_filter($this->fwRules, fn ($r) => $r['number'] !== $number));
+        $this->calls[] = ['firewallDelete', $number];
+
+        return ['ok' => true];
+    }
+
+    public function systemCheck(): array
+    {
+        return [
+            'time' => '2026-12-27T10:00:00+01:00',
+            'reboot_required' => false,
+            'ssh' => ['permitrootlogin' => 'yes', 'passwordauthentication' => 'yes', 'pubkeyauthentication' => 'yes'],
+            'updates' => ['total' => 2, 'security' => 1, 'list' => ['php8.4-fpm → 8.4.30', 'linux-image → 6.12.123']],
+            'firewall' => ['enabled' => true, 'rules' => count($this->fwRules)],
+            'fail2ban' => ['jails' => [['name' => 'sshd', 'banned' => 1, 'total_banned' => 5]], 'banned' => 1],
+            'backups' => ['count' => count($this->backups), 'last' => $this->backups[0]['created_at'] ?? null],
+        ];
+    }
+
+    public function logs(string $name, int $lines = 200): array
+    {
+        $this->calls[] = ['logs', $name, $lines];
+
+        return ['ok' => true, 'name' => $name, 'content' => "naplo tartalom: {$name} ({$lines} sor)", 'time' => '2026-12-27T10:00:00+01:00'];
+    }
+
     public function dumpDatabase(string $name): string
     {
         $this->calls[] = ['dumpDatabase', $name];

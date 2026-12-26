@@ -41,11 +41,22 @@ type Agent struct {
 
 func main() {
 	var cfg Config
+	var backupOnly bool
 	flag.StringVar(&cfg.SocketPath, "socket", "/run/dokypanel/agent.sock", "path of the Unix socket to listen on")
 	flag.StringVar(&cfg.TokenPath, "token-file", "/etc/dokypanel/agent.token", "file containing the shared API token")
+	flag.BoolVar(&backupOnly, "backup", false, "run a full backup and exit (used by the systemd backup timer)")
 	flag.Parse()
 
 	logger := log.New(os.Stdout, "dokypanel-agent ", log.LstdFlags|log.LUTC)
+
+	if backupOnly {
+		m, err := runBackup()
+		if err != nil {
+			logger.Fatalf("backup failed: %v", err)
+		}
+		logger.Printf("backup finished: %s (%d bytes)", m.ID, m.SizeBytes)
+		return
+	}
 
 	token, err := loadToken(cfg.TokenPath)
 	if err != nil {

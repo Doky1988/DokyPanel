@@ -180,6 +180,55 @@ class AgentClient
         return $this->request('GET', '/v1/mail/status', [], 15);
     }
 
+    // ---------- M3: operations ----------
+
+    public function backupRun(): array
+    {
+        return $this->request('POST', '/v1/backup/run', [], 3600);
+    }
+
+    public function backupList(): array
+    {
+        return $this->request('GET', '/v1/backup/list', [], 20);
+    }
+
+    public function backupDelete(string $id): array
+    {
+        return $this->request('POST', '/v1/backup/delete', ['id' => $id], 60);
+    }
+
+    public function backupRestore(string $id, array $parts): array
+    {
+        return $this->request('POST', '/v1/backup/restore', ['id' => $id, 'parts' => array_values($parts)], 3600);
+    }
+
+    public function firewallList(): array
+    {
+        return $this->request('GET', '/v1/firewall', [], 20);
+    }
+
+    public function firewallAdd(string $action, string $port, string $proto, string $from = ''): array
+    {
+        return $this->request('POST', '/v1/firewall/add', [
+            'action' => $action, 'port' => $port, 'proto' => $proto, 'from' => $from,
+        ], 40);
+    }
+
+    public function firewallDelete(int $number): array
+    {
+        return $this->request('POST', '/v1/firewall/delete', ['number' => $number], 40);
+    }
+
+    public function systemCheck(): array
+    {
+        return $this->request('GET', '/v1/system/check', [], 120);
+    }
+
+    public function logs(string $name, int $lines = 200): array
+    {
+        return $this->request('GET', '/v1/logs?name='.rawurlencode($name).'&lines='.$lines, [], 30);
+    }
+
     public function dumpDatabase(string $name): string
     {
         $response = $this->send('POST', '/v1/db/dump', ['name' => $name], 180);

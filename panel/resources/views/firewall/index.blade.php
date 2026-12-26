@@ -1,0 +1,121 @@
+@extends('layouts.app')
+@section('title', 'Tűzfal')
+@section('subtitle', 'UFW · '.($enabled ? 'aktív' : 'inaktív').' · '.count($rules).' szabály · SSH port: '.$sshPort)
+
+@section('content')
+@if ($agentError)
+    <div class="alert error" role="alert">
+        <svg class="ic"><use href="#i-alert"></use></svg>
+        <div><strong>A DokyPanel agent nem érhető el.</strong> {{ $agentError }}</div>
+    </div>
+@endif
+
+<div class="alert info">
+    <svg class="ic"><use href="#i-lock"></use></svg>
+    <div>
+        A tűzfal a panelről nem kapcsolható ki, és az SSH portját (<strong>{{ $sshPort }}/tcp</strong>) mindenhonnan engedélyező szabály nem törölhető, illetve az SSH portjára nem vehető fel tiltó szabály – így nem lehet kizárni magunkat a szerverről.
+    </div>
+</div>
+
+<div class="card table-card">
+    <div class="toolbar">
+        <div>
+            <div class="card-title">Tűzfalszabályok</div>
+            <div class="card-sub">Bejövő forgalom szabályai (UFW, alapértelmezés: bejövő tiltva, kimenő engedélyezve)</div>
+        </div>
+        <div class="grow"></div>
+        <span class="badge {{ $enabled ? 'green' : 'red' }}"><span class="dot"></span>{{ $enabled ? 'Tűzfal aktív' : 'Tűzfal inaktív' }}</span>
+    </div>
+    <div class="table-scroll">
+        <table>
+            <thead>
+                <tr><th>#</th><th>Port / cél</th><th>Művelet</th><th>Forrás</th><th></th></tr>
+            </thead>
+            <tbody>
+                @forelse ($rules as $r)
+                    <tr>
+                        <td class="mono muted">{{ $r['number'] }}</td>
+                        <td><span class="badge gray mono">{{ $r['to'] }}</span></td>
+                        <td>
+                            <span class="badge {{ str_contains($r['action'], 'ALLOW') ? 'green' : (str_contains($r['action'], 'LIMIT') ? 'blue' : 'red') }}">{{ $r['action'] }}</span>
+                        </td>
+                        <td class="mono">{{ $r['from'] }}</td>
+                        <td>
+                            <div class="row-actions">
+                                @if (! empty($r['protected']))
+                                    <span class="badge green" title="Az SSH hozzáférést védő szabály nem törölhető"><svg class="ic"><use href="#i-lock"></use></svg>Védett</span>
+                                @else
+                                    <form method="POST" action="{{ route('firewall.destroy', $r['number']) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $r['to'] }} ({{ $r['action'] }}, {{ $r['from'] }}) szabályt?">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="icon-action" type="submit" title="Szabály törlése" aria-label="Szabály törlése"><svg class="ic"><use href="#i-stop"></use></svg></button>
+                                    </form>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5"><div class="note">Nincs megjeleníthető szabály (vagy az agent nem érhető el).</div></td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="table-foot">
+        <span>{{ count($rules) }} szabály</span>
+        <span>A szabályok azonnal, újratöltés nélkül érvénybe lépnek</span>
+    </div>
+</div>
+
+<div class="card" style="max-width:900px">
+    <div class="card-head">
+        <div>
+            <div class="card-title">Új szabály</div>
+            <div class="card-sub">Port vagy porttartomány engedélyezése, korlátozása vagy tiltása</div>
+        </div>
+        <span class="icon-chip teal"><svg class="ic"><use href="#i-firewall"></use></svg></span>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ route('firewall.store') }}" data-submit-once autocomplete="off">
+            @csrf
+            <div class="form-grid">
+                <div class="field">
+                    <label for="action">Művelet</label>
+                    <select id="action" name="action" class="input">
+                        <option value="allow" @selected(old('action', 'allow') === 'allow')>Engedélyezés (allow)</option>
+                        <option value="limit" @selected(old('action') === 'limit')>Engedélyezés korlátozással (limit – brute-force védelem)</option>
+                        <option value="deny" @selected(old('action') === 'deny')>Tiltás (deny)</option>
+                    </select>
+                    @error('action') <span class="error-text">{{ $message }}</span> @enderror
+                </div>
+                <div class="field">
+                    <label for="port">Port vagy porttartomány</label>
+                    <input id="port" name="port" type="text" class="input mono" value="{{ old('port') }}" placeholder="pl. 8443 vagy 40110:40210" required maxlength="20" spellcheck="false">
+                    @error('port') <span class="error-text">{{ $message }}</span> @enderror
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="field">
+                    <label for="proto">Protokoll</label>
+                    <select id="proto" name="proto" class="input">
+                        <option value="tcp" @selected(old('proto', 'tcp') === 'tcp')>TCP</option>
+                        <option value="udp" @selected(old('proto') === 'udp')>UDP</option>
+                    </select>
+                    @error('proto') <span class="error-text">{{ $message }}</span> @enderror
+                </div>
+                <div class="field">
+                    <label for="from">Forrás (opcionális)</label>
+                    <input id="from" name="from" type="text" class="input mono" value="{{ old('from') }}" placeholder="pl. 203.0.113.7 vagy 203.0.113.0/24 (üresen: mindenhonnan)" maxlength="100" spellcheck="false">
+                    @error('from') <span class="error-text">{{ $message }}</span> @enderror
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn primary">Szabály hozzáadása</button>
+            </div>
+            <p class="note" style="margin:12px 0 0">
+                <strong>limit:</strong> ha egy IP túl sok kapcsolatot nyit, ideiglenesen letiltja (pl. SSH vagy webes bejelentkezés). <strong>deny:</strong> tiltás; az SSH portjára ({{ $sshPort }}) nem engedélyezett.
+                A forrás megadásával a szabály csak arról az IP-címről vagy hálózatról érvényes.
+            </p>
+        </form>
+    </div>
+</div>
+@endsection

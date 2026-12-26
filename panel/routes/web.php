@@ -1,21 +1,24 @@
 <?php
 
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\CertController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DatabaseController;
 use App\Http\Controllers\DnsController;
+use App\Http\Controllers\FirewallController;
 use App\Http\Controllers\FtpController;
 use App\Http\Controllers\MailAliasController;
 use App\Http\Controllers\MailDomainController;
 use App\Http\Controllers\MailMailboxController;
 use App\Http\Controllers\PhpMyAdminController;
-use App\Http\Controllers\PlaceholderController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\SystemController;
+use App\Http\Controllers\SystemLogController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -101,6 +104,18 @@ Route::middleware(['auth', '2fa'])->group(function () {
     Route::post('/beallitasok/2fa/disable', [SettingsController::class, 'totpDisable'])->name('settings.totp.disable');
     Route::post('/beallitasok/2fa/recovery', [SettingsController::class, 'recoveryCodes'])->name('settings.totp.recovery');
 
-    // Upcoming modules (M2/M3)
-    Route::get('/modul/{slug}', [PlaceholderController::class, 'show'])->name('module');
+    // Backups (M3)
+    Route::get('/biztonsagi-mentes', [BackupController::class, 'index'])->name('backup.index');
+    Route::post('/biztonsagi-mentes/mentes', [BackupController::class, 'run'])->name('backup.run');
+    Route::post('/biztonsagi-mentes/{id}/visszaallas', [BackupController::class, 'restore'])->where('id', '[0-9]{8}-[0-9]{6}')->name('backup.restore');
+    Route::delete('/biztonsagi-mentes/{id}', [BackupController::class, 'destroy'])->where('id', '[0-9]{8}-[0-9]{6}')->name('backup.destroy');
+
+    // Firewall (M3)
+    Route::get('/tuzfal', [FirewallController::class, 'index'])->name('firewall.index');
+    Route::post('/tuzfal', [FirewallController::class, 'store'])->name('firewall.store');
+    Route::delete('/tuzfal/{number}', [FirewallController::class, 'destroy'])->whereNumber('number')->name('firewall.destroy');
+
+    // System health & system logs (M3)
+    Route::get('/rendszerallapot', [SystemController::class, 'index'])->name('system.index');
+    Route::get('/naplok/rendszer', [SystemLogController::class, 'index'])->name('logs.system');
 });

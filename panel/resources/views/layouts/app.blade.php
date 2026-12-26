@@ -14,7 +14,6 @@
 @php
     $user = auth()->user();
     $initial = mb_strtoupper(mb_substr($user->name ?? 'A', 0, 1));
-    $isModule = fn (string $slug) => request()->routeIs('module') && request()->route('slug') === $slug;
     $badge = fn (int $n) => $n > 0 ? $n : null;
 @endphp
 <div class="app">
@@ -56,13 +55,16 @@
                 <svg class="ic"><use href="#i-shield-check"></use></svg><span class="nav-text">Tanúsítványok</span>
                 @if ($badge($nav['certs'] ?? 0))<span class="nav-badge">{{ $nav['certs'] }}</span>@endif
             </a>
-            <a class="nav-item {{ $isModule('backup') ? 'active' : '' }}" href="{{ route('module', 'backup') }}" title="Biztonsági mentés">
+            <a class="nav-item {{ request()->routeIs('backup.*') ? 'active' : '' }}" href="{{ route('backup.index') }}" title="Biztonsági mentés">
                 <svg class="ic"><use href="#i-archive"></use></svg><span class="nav-text">Biztonsági mentés</span>
             </a>
-            <a class="nav-item {{ $isModule('tuzfal') ? 'active' : '' }}" href="{{ route('module', 'tuzfal') }}" title="Tűzfal">
+            <a class="nav-item {{ request()->routeIs('firewall.*') ? 'active' : '' }}" href="{{ route('firewall.index') }}" title="Tűzfal">
                 <svg class="ic"><use href="#i-firewall"></use></svg><span class="nav-text">Tűzfal</span>
             </a>
             <div class="nav-label">Rendszer</div>
+            <a class="nav-item {{ request()->routeIs('system.index') ? 'active' : '' }}" href="{{ route('system.index') }}" title="Rendszerállapot">
+                <svg class="ic"><use href="#i-activity"></use></svg><span class="nav-text">Rendszerállapot</span>
+            </a>
             <a class="nav-item {{ request()->routeIs('services.index') ? 'active' : '' }}" href="{{ route('services.index') }}" title="Szolgáltatások">
                 <svg class="ic"><use href="#i-server"></use></svg><span class="nav-text">Szolgáltatások</span>
             </a>

@@ -259,3 +259,24 @@ textarea.input{resize:vertical;min-height:90px}
 @media (max-width:760px){.record-form{grid-template-columns:minmax(0,1fr);}}
 .danger-zone{border-color:#fecaca}
 .danger-zone .card-title{color:#b91c1c}
+/* M3 additions */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:2px}
+.tab{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:10px;font-size:12.5px;font-weight:600;color:var(--muted);text-decoration:none;border:1px solid transparent}
+.tab:hover{color:var(--text);background:#fff;border-color:var(--border)}
+.tab.active{background:#0f172a;color:#fff}
+.log-pre{margin:0;padding:16px 18px;background:#0b1220;color:#e2e8f0;border-radius:0 0 16px 16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.55;overflow:auto;max-height:620px;white-space:pre-wrap;word-break:break-word}
+details.restore{margin-top:6px}
+details.restore summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--teal-d);list-style:none}
+details.restore summary::-webkit-details-marker{display:none}
+details.restore summary:before{content:'▸ ';}
+details.restore[open] summary:before{content:'▾ ';}
+details.restore .restore-box{margin-top:10px;padding:12px;border:1px solid var(--border);border-radius:12px;background:#fbfcfe;display:flex;flex-direction:column;gap:8px;min-width:240px}
+details.restore label.check{font-size:12px}
+.check-list{display:flex;flex-direction:column;gap:8px}
+.check-row{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid #f1f5f9;font-size:12.5px}
+.check-row:last-child{border-bottom:none}
+.check-row .ic{width:17px;height:17px;flex:0 0 17px;margin-top:1px}
+.check-ok{color:#059669}.check-warn{color:#b45309}.check-fail{color:#b91c1c}
+.check-row .grow{flex:1;min-width:0}
+.check-row .check-title{font-weight:700;font-size:12.5px}
+.check-row .check-desc{color:var(--muted);font-size:11.5px;margin-top:2px;line-height:1.5;word-break:break-word}
