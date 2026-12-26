@@ -139,6 +139,22 @@ git pull                                      # vagy az új csomag kicsomagolás
 - A panel vagy a webmail önaláírt tanúsítvánnyal fut? A panel Tanúsítványok oldalán látszik; a rendes
   tanúsítvány a DNS beállítása után a `web` (illetve `mail`) szakasz újrafuttatásával kérhető.
 
+## Ellenőrzött telepítés (clean-room teszt)
+
+A telepítő teljes folyamata végig van tesztelve egy tiszta Debian 13 konténerben (`debootstrap` +
+`systemd-nspawn`, csak a git-tárból származó fájlokkal – `.env`, `vendor/` és adat nélkül –
+`--skip-acme` kapcsolóval):
+
+- mind a 13 szolgáltatás aktív, a panel, a weboldal és a webmail elérhető (önaláírt tanúsítvánnyal),
+- weboldal (PHP 8.4 + FPM), adatbázis, DNS zóna és rekord (BIND), levelezési domain + postafiók +
+  alias (SMTP 587 → IMAP 993, DKIM aláírással) és FTP (FTPS) létrehozása és működése a panelről,
+- phpMyAdmin egyszeri bejelentkezés, biztonsági mentés, tűzfal-, rendszerállapot- és naplóoldalak,
+- a `panel` szakasz újrafuttatása után is 1 admin és változatlan adatok (idempotencia),
+- a konténer újraindítása után minden szolgáltatás és adat visszaállt.
+
+A valódi Let's Encrypt igénylés nyilvános IP-t és a szerverre mutató DNS-t igényel; ez éles VPS-en
+(másik gépen) az első telepítésnél ellenőrizhető.
+
 ## Ismert korlátok
 
 - Támogatott rendszer: **Debian 13 (trixie)** (x86_64 vagy arm64). Más disztribúció nem támogatott.
