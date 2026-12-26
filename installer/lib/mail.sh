@@ -493,6 +493,7 @@ EOF
 EOF
     }
     write_mail_tls_vhost
+    a2ensite dokypanel-mail >>"$LOG_FILE" 2>&1 || true
     apache2ctl configtest >>"$LOG_FILE" 2>&1 || die "apache2ctl configtest hiba (mail vhost)"
     run_quiet systemctl reload "php${DEFAULT_PHP}-fpm"
     run_quiet systemctl reload apache2
