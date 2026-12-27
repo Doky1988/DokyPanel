@@ -92,7 +92,9 @@ class DashboardController extends Controller
             'arm64', 'aarch64' => '64-bit ARM',
             default => $v('arch'),
         };
-        $os = trim($v('os').($arch !== '' ? ' · '.$arch : ''));
+        // A kártyán a kódnevet (pl. „(trixie)”) nem jelenítjük meg: Debian GNU/Linux 13 · 64-bit
+        $osName = trim((string) preg_replace('/\s*\([^)]*\)/', '', $v('os')));
+        $os = trim($osName.($arch !== '' ? ' · '.$arch : ''));
         $php = [];
         foreach ((array) ($info['php'] ?? []) as $ver) {
             $ver = trim((string) $ver);

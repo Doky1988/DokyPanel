@@ -184,13 +184,6 @@
             @else
                 <div class="note">Az alkalmazásverziók jelenleg nem érhetők el.</div>
             @endif
-            <div class="app-foot">
-                <span class="app-svc">
-                    <span class="status-dot {{ $activeServices === $totalServices ? '' : 'down' }}"></span>
-                    Rendszer-szolgáltatások: {{ $activeServices }}/{{ $totalServices }} aktív
-                </span>
-                <a class="link" href="{{ route('services.index') }}">Kezelés</a>
-            </div>
         </div>
     </details>
 </div>

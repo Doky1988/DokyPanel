@@ -35,10 +35,8 @@ class DashboardAppsTest extends TestCase
             ->assertSee('Alkalmazások')
             ->assertSee('A szerveren lévő szoftverek aktuális verziói')
             ->assertSee('<details class="card app-details" open>', false)
-            ->assertSee('Rendszer-szolgáltatások: 1/1 aktív')
-            ->assertSee(route('services.index'), false)
             ->assertSee('Operációs rendszer')
-            ->assertSee('Debian GNU/Linux 13 (trixie) · 64-bit')
+            ->assertSee('Debian GNU/Linux 13 · 64-bit')
             ->assertSee('Mag (Kernel)')
             ->assertSee('6.12.122')
             ->assertSee('Apache 2.4.72')
@@ -68,7 +66,7 @@ class DashboardAppsTest extends TestCase
 
         // a sorok a KeyHelp-példa szerinti sorrendben jelennek meg
         $response->assertSeeInOrder([
-            'Debian GNU/Linux 13 (trixie) · 64-bit',
+            'Debian GNU/Linux 13 · 64-bit',
             'DokyPanel '.config('dokypanel.version'),
             '6.12.122',
             'Apache 2.4.72',
@@ -99,8 +97,10 @@ class DashboardAppsTest extends TestCase
         $this->assertStringNotContainsString('Webmail megnyitása', $card);
         $this->assertStringNotContainsString('phpMyAdmin megnyitása', $card);
         $this->assertStringNotContainsString('Megnyitás', $card);
-        $this->assertStringContainsString('Rendszer-szolgáltatások: 1/1 aktív', $card);
-        $this->assertStringContainsString(route('services.index'), $card);
+        $this->assertStringNotContainsString('(trixie)', $card);
+        $this->assertStringNotContainsString('Rendszer-szolgáltatások', $card);
+        $this->assertStringNotContainsString('Kezelés', $card);
+        $this->assertStringNotContainsString(route('services.index'), $card);
     }
 
     public function test_dashboard_handles_unavailable_app_info_gracefully(): void
@@ -109,7 +109,7 @@ class DashboardAppsTest extends TestCase
 
         $this->actingAs($this->user)->get('/')->assertOk()
             ->assertSee('Az alkalmazásverziók jelenleg nem érhetők el.')
-            ->assertSee('Rendszer-szolgáltatások: 1/1 aktív');
+            ->assertDontSee('Rendszer-szolgáltatások');
     }
 
     public function test_services_page_remains_unchanged(): void
