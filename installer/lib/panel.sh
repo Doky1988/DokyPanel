@@ -298,6 +298,23 @@ EOF
     proftpd -t >>"$LOG_FILE" 2>&1 || die "proftpd konfiguráció teszt sikertelen"
     run_quiet systemctl restart proftpd
 
+    if command -v fail2ban-client >/dev/null 2>&1; then
+        log "fail2ban jail a ProFTPD-hez"
+        write_conf /etc/fail2ban/jail.d/dokypanel-proftpd.conf 0644 root:root <<'EOF'
+[proftpd]
+enabled = true
+filter = proftpd
+logpath = /var/log/proftpd/proftpd.log
+backend = auto
+maxretry = 5
+findtime = 10m
+bantime = 1h
+EOF
+        if ! systemctl restart fail2ban >>"$LOG_FILE" 2>&1; then
+            warn "A fail2ban újratöltése sikertelen"
+        fi
+    fi
+
     log "phpMyAdmin 5.2.3 telepítése"
     local pma_ver="5.2.3"
     if [[ ! -f /usr/share/phpmyadmin/index.php ]]; then

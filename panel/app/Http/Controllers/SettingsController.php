@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class SettingsController extends Controller
@@ -64,6 +65,7 @@ class SettingsController extends Controller
 
         $user = $request->user();
         $user->password = $data['password'];
+        $user->setRememberToken(Str::random(60));
         $user->save();
         $request->session()->regenerate();
         AuditLogger::log('settings.password_changed', $user->email);

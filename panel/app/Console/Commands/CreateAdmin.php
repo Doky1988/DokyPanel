@@ -43,6 +43,7 @@ class CreateAdmin extends Command
         if ($user) {
             $user->name = (string) $this->option('name');
             $user->password = $password;
+            $user->setRememberToken(Str::random(60));
             $user->save();
             $this->info('Admin jelszó frissítve.');
         } else {

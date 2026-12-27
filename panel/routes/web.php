@@ -21,6 +21,7 @@ use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SystemController;
 use App\Http\Controllers\SystemLogController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Session\Middleware\AuthenticateSession;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -34,7 +35,7 @@ Route::post('/two-factor', [TwoFactorController::class, 'verify'])
 
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
-Route::middleware(['auth', '2fa'])->group(function () {
+Route::middleware(['auth', '2fa', AuthenticateSession::class])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     // Websites

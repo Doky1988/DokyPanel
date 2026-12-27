@@ -1,0 +1,78 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class SecurityHardeningTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_password_change_rotates_remember_token_and_keeps_current_session(): void
+    {
+        $user = User::factory()->create([
+            'password' => 'correct-horse-battery',
+            'remember_token' => 'old-remember-token',
+        ]);
+
+        $this->actingAs($user)->get('/beallitasok')->assertOk();
+
+        $this->post('/beallitasok/jelszo', [
+            'current_password' => 'correct-horse-battery',
+            'password' => 'New-correct-horse-123',
+            'password_confirmation' => 'New-correct-horse-123',
+        ])->assertRedirect('/beallitasok')->assertSessionHas('success');
+
+        $fresh = $user->fresh();
+        $this->assertTrue(Hash::check('New-correct-horse-123', $fresh->password));
+        $this->assertNotSame('old-remember-token', $fresh->remember_token);
+        $this->assertNotEmpty($fresh->remember_token);
+
+        // A jelenlegi eszköz a jelszócsere után bejelentkezve marad.
+        $this->get('/beallitasok')->assertOk();
+    }
+
+    public function test_stale_password_hash_session_is_logged_out(): void
+    {
+        $user = User::factory()->create(['password' => 'correct-horse-battery']);
+
+        $this->actingAs($user)
+            ->withSession(['password_hash_web' => 'stale-hash'])
+            ->get('/')
+            ->assertRedirect('/login');
+
+        $this->assertGuest();
+    }
+
+    public function test_admin_cli_reset_rotates_remember_token(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'admin@example.com',
+            'password' => 'correct-horse-battery',
+            'remember_token' => 'old-remember-token',
+        ]);
+
+        $this->artisan('dokypanel:admin', [
+            '--email' => 'admin@example.com',
+            '--reset' => true,
+            '--password' => 'brand-new-password-123',
+        ])->assertSuccessful();
+
+        $fresh = $user->fresh();
+        $this->assertTrue(Hash::check('brand-new-password-123', $fresh->password));
+        $this->assertNotSame('old-remember-token', $fresh->remember_token);
+        $this->assertNotEmpty($fresh->remember_token);
+    }
+
+    public function test_proftpd_fail2ban_jail_is_installed(): void
+    {
+        $panel = file_get_contents(base_path('../installer/lib/panel.sh'));
+
+        $this->assertStringContainsString('/etc/fail2ban/jail.d/dokypanel-proftpd.conf', $panel);
+        $this->assertStringContainsString('logpath = /var/log/proftpd/proftpd.log', $panel);
+        $this->assertStringContainsString('maxretry = 5', $panel);
+    }
+}
