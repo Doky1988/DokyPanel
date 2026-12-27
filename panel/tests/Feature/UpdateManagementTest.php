@@ -129,7 +129,7 @@ class UpdateManagementTest extends TestCase
 
         $res = $this->actingAs($this->user)->post('/rendszerallapot/frissites-kereses');
         $res->assertRedirect('/rendszerallapot')
-            ->assertSessionHas('success', 'Új DokyPanel kiadás érhető el: v0.16.0.');
+            ->assertSessionHas('success', 'A frissítéskeresés kész.');
         $this->assertContains('refreshPanelInfo', array_column($this->agent->calls, 0));
         $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_check', 'subject' => 'Új verzió']);
 
@@ -153,12 +153,13 @@ class UpdateManagementTest extends TestCase
             ->assertJsonPath('level', 'success')
             ->assertJsonPath('update_available', true)
             ->assertJsonPath('latest', '0.16.0')
-            ->assertJsonPath('message', 'Új DokyPanel kiadás érhető el: v0.16.0.');
+            ->assertJsonPath('message', '');
         $card = (string) $res->json('card_html');
         $this->assertStringContainsString('data-panel-update-card', $card);
         $this->assertStringContainsString('data-async-panel-check', $card);
         $this->assertStringContainsString('Új verzió érhető el: v0.16.0', $card);
         $this->assertStringContainsString('Panel frissítése (v0.16.0)', $card);
+        $this->assertStringNotContainsString('Új DokyPanel kiadás érhető el', $card);
         $this->assertStringNotContainsString('DokyPanel panel', $card);
         $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_check', 'subject' => 'Új verzió']);
     }
@@ -169,7 +170,7 @@ class UpdateManagementTest extends TestCase
         $res->assertOk()
             ->assertJsonPath('ok', true)
             ->assertJsonPath('update_available', false)
-            ->assertJsonPath('message', 'A DokyPanel naprakész (v0.15.0).');
+            ->assertJsonPath('message', 'A keresés kész – nincs új kiadás.');
         $card = (string) $res->json('card_html');
         $this->assertStringContainsString('Naprakész', $card);
         $this->assertStringNotContainsString('Panel frissítése (', $card);

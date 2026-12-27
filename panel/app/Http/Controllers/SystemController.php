@@ -258,12 +258,17 @@ class SystemController extends Controller
 
         $latest = (string) ($info['latest'] ?? '');
         $installed = (string) ($info['installed'] ?? config('dokypanel.version'));
-        if (! empty($info['update_available'])) {
+        $updateAvailable = ! empty($info['update_available']);
+        if ($updateAvailable) {
             AuditLogger::log('system.update_check', 'Új verzió', 'v'.$latest);
-            $message = 'Új DokyPanel kiadás érhető el: v'.$latest.'.';
+            // A kártya állapotjelvénye és a frissítés gomb már jelzi az új verziót,
+            // ezért AJAX válaszban nem ismételjük meg még egyszer szövegesen.
+            $message = '';
+            $flash = 'A frissítéskeresés kész.';
         } else {
             AuditLogger::log('system.update_check', 'Naprakész', 'v'.$installed);
-            $message = 'A DokyPanel naprakész' . ($installed !== '' ? ' (v'.$installed.')' : '') . '.';
+            $message = 'A keresés kész – nincs új kiadás.';
+            $flash = $message;
         }
 
         if ($wantsJson) {
@@ -271,14 +276,14 @@ class SystemController extends Controller
                 'ok' => true,
                 'level' => 'success',
                 'message' => $message,
-                'update_available' => ! empty($info['update_available']),
+                'update_available' => $updateAvailable,
                 'latest' => $latest,
                 'installed' => $installed,
                 'card_html' => $cardHtml($info),
             ]);
         }
 
-        return back()->with('success', $message);
+        return back()->with('success', $flash);
     }
 
     public function panelUpdate(AgentClient $agent): RedirectResponse
