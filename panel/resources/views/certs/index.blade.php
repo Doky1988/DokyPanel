@@ -31,8 +31,8 @@
                             <div class="domain-cell">
                                 <span class="site-avatar sa-teal"><svg class="ic"><use href="#i-lock"></use></svg></span>
                                 <div>
-                                    <div class="domain-name">{{ $cert['name'] === 'dokypanel-ftp' ? 'ProFTPD (FTPS)' : $cert['name'] }}</div>
-                                    <div class="domain-path">{{ $cert['valid'] ? 'érvényes' : 'lejárt / nem érvényes' }}</div>
+                                    <div class="domain-name">{{ $cert['display_name'] ?? $cert['name'] }}</div>
+                                    <div class="domain-path">{{ ! empty($cert['display_context']) ? $cert['display_context'].' · ' : '' }}{{ $cert['valid'] ? 'érvényes' : 'lejárt / nem érvényes' }}</div>
                                 </div>
                             </div>
                         </td>

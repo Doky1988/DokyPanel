@@ -23,6 +23,35 @@ class CertController extends Controller
 
         usort($certs, fn ($a, $b) => $a['days_left'] <=> $b['days_left']);
 
+        $siteDomains = Site::query()->pluck('domain')
+            ->map(fn ($domain) => strtolower((string) $domain))
+            ->all();
+        $panelHost = strtolower((string) config('dokypanel.panel_host'));
+        $serverHostname = strtolower((string) config('dokypanel.server_hostname'));
+        $mailHost = 'mail.'.$serverHostname;
+
+        foreach ($certs as &$cert) {
+            $name = strtolower((string) ($cert['name'] ?? ''));
+            $cert['display_name'] = (string) ($cert['name'] ?? '');
+            $cert['display_context'] = null;
+            if ($name === 'dokypanel-ftp') {
+                $cert['display_name'] = 'ProFTPD (FTPS)';
+                $cert['display_context'] = (string) (($cert['domains'][0] ?? null) ?: ($cert['name'] ?? ''));
+            } elseif ($name !== '' && $name === $panelHost) {
+                $cert['display_name'] = 'DokyPanel';
+                $cert['display_context'] = (string) $cert['name'];
+            } elseif ($name !== '' && $name === $mailHost) {
+                $cert['display_name'] = 'Levelező szerver / webmail';
+                $cert['display_context'] = (string) $cert['name'];
+            } elseif ($name !== '' && in_array($name, $siteDomains, true)) {
+                $cert['display_context'] = 'Weboldal';
+            } elseif ($name !== '' && $name === $serverHostname) {
+                $cert['display_name'] = 'Szerver hosztnév';
+                $cert['display_context'] = (string) $cert['name'];
+            }
+        }
+        unset($cert);
+
         return view('certs.index', ['certs' => $certs, 'agentError' => $error]);
     }
 
