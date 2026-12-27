@@ -8,7 +8,9 @@ stage_mail() {
     ensure_dokypanel_user
     local mail_host="mail.${SERVER_HOSTNAME}"
     local cert_dir="/etc/letsencrypt/live/${mail_host}"
-    local rc_dir="/var/lib/roundcube"
+    local rc_dir="/opt/roundcube"
+    local rc_version="1.7.7"
+    local rc_sha256="cc9358a27cda7b3e62c4b6758897bc0f132fe58420d02b2e842be7e10a1dd3fb"
 
     log "Levelezés: vmail felhasználó és könyvtárak"
     if ! id vmail >/dev/null 2>&1; then
@@ -57,8 +59,28 @@ GRANT ALL PRIVILEGES ON \`dokypanel_webmail\`.* TO 'dokypanel_rc'@'localhost';
 FLUSH PRIVILEGES;
 SQL
 
+    # ---------- Roundcube (hivatalos upstream csomag, rögzített verzió + SHA256) ----------
+    if ! grep -q "define('RCUBE_VERSION', '${rc_version}')" "${rc_dir}/program/lib/Roundcube/bootstrap.php" 2>/dev/null; then
+        log "Roundcube ${rc_version} letöltése és telepítése"
+        local rc_tmp
+        rc_tmp="$(mktemp -d)"
+        curl -fsSL -o "${rc_tmp}/roundcube.tar.gz" \
+            "https://github.com/roundcube/roundcubemail/releases/download/${rc_version}/roundcubemail-${rc_version}-complete.tar.gz" \
+            >>"$LOG_FILE" 2>&1 || { rm -rf "$rc_tmp"; die "A Roundcube csomag letöltése sikertelen"; }
+        echo "${rc_sha256}  ${rc_tmp}/roundcube.tar.gz" | sha256sum -c - >>"$LOG_FILE" 2>&1 || { rm -rf "$rc_tmp"; die "A Roundcube csomag SHA256 ellenőrzése sikertelen"; }
+        rm -rf "${rc_dir}.new"
+        install -d -m 0755 "${rc_dir}.new"
+        tar -xzf "${rc_tmp}/roundcube.tar.gz" --strip-components=1 --no-same-owner -C "${rc_dir}.new" >>"$LOG_FILE" 2>&1 || { rm -rf "$rc_tmp" "${rc_dir}.new"; die "A Roundcube csomag kicsomagolása sikertelen"; }
+        rm -rf "$rc_tmp"
+        rm -rf "$rc_dir"
+        mv "${rc_dir}.new" "$rc_dir"
+        chown -R root:root "$rc_dir"
+        find "$rc_dir" -type d -exec chmod 0755 {} +
+        find "$rc_dir" -type f -exec chmod 0644 {} +
+    fi
+
     if [[ "$(mariadb -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='dokypanel_webmail' AND table_name='users'" 2>/dev/null || echo 0)" == "0" ]]; then
-        mariadb dokypanel_webmail < /usr/share/roundcube/SQL/mysql.initial.sql >>"$LOG_FILE" 2>&1 || die "A Roundcube adatbázis inicializálása sikertelen"
+        mariadb dokypanel_webmail < "${rc_dir}/SQL/mysql.initial.sql" >>"$LOG_FILE" 2>&1 || die "A Roundcube adatbázis inicializálása sikertelen"
     fi
 
     # ---------- Postfix maps ----------
@@ -389,7 +411,7 @@ php_admin_value[upload_max_filesize] = 25M
 php_admin_value[post_max_size] = 30M
 php_admin_value[max_execution_time] = 120
 php_admin_value[expose_php] = Off
-php_admin_value[open_basedir] = /usr/share/roundcube:/usr/share/nodejs:/usr/share/javascript:/usr/share/php:/var/lib/roundcube:/etc/roundcube:/var/lib/php/sessions:/tmp:/var/log/roundcube
+php_admin_value[open_basedir] = ${rc_dir}:/etc/roundcube:/var/lib/roundcube:/var/log/roundcube:/var/lib/php/sessions:/tmp:/usr/share/php
 php_admin_value[session.save_path] = /var/lib/php/sessions
 EOF
     "/usr/sbin/php-fpm${DEFAULT_PHP}" -t >>"$LOG_FILE" 2>&1 || die "php-fpm konfiguráció teszt sikertelen (webmail pool)"
@@ -411,6 +433,8 @@ EOF
 \$config['smtp_pass'] = '%p';
 \$config['support_url'] = '';
 \$config['product_name'] = 'DokyPanel Webmail';
+\$config['temp_dir'] = '/var/lib/roundcube/temp';
+\$config['log_dir'] = '/var/log/roundcube';
 \$config['des_key'] = '${rc_des}';
 \$config['plugins'] = ['archive', 'markasjunk', 'password'];
 \$config['skin'] = 'elastic';
@@ -438,6 +462,11 @@ EOF
 EOF
     # Roundcube expects the "password_hash" column; the password plugin hashes with password_algorithm.
     # (The SQL driver substitutes %P with the hashed value.)
+
+    # A konfigurációk a /etc/roundcube alatt maradnak (a telepítő oda generálja őket),
+    # az upstream Roundcube pedig a saját config/plugins mappájából szimbolikus linkkel éri el.
+    ln -sfn /etc/roundcube/config.inc.php "${rc_dir}/config/config.inc.php"
+    ln -sfn /etc/roundcube/plugins/password/config.inc.php "${rc_dir}/plugins/password/config.inc.php"
 
     write_mail_tls_vhost() {
         write_conf /etc/apache2/sites-available/dokypanel-mail.conf 0644 root:root <<EOF

@@ -53,9 +53,10 @@ EOF
     # A Sury PHP repó is tartozzon az automatikusan frissülő források közé, és a rendszer
     # SOHA ne induljon újra magától (reboot csak kézi művelet a panelről).
     write_conf /etc/apt/apt.conf.d/52dokypanel-unattended-upgrades <<'EOF'
-// DokyPanel – automatikus frissítések: Debian + Sury PHP. Automatikus újraindítás SOHA.
+// DokyPanel – automatikus frissítések: Debian + Sury PHP + Rspamd. Automatikus újraindítás SOHA.
 Unattended-Upgrade::Origins-Pattern {
     "origin=deb.sury.org,codename=${distro_codename}";
+    "origin=Rspamd,codename=${distro_codename}";
 };
 Unattended-Upgrade::Automatic-Reboot "false";
 Unattended-Upgrade::Automatic-Reboot-WithUsers "false";

@@ -14,6 +14,17 @@ stage_stack() {
         apt_prepare
     fi
 
+    # A Debian 13 stabil tárolója a kiadáskori Rspamd verziót tartja (biztonsági
+    # javításokkal), ezért a hivatalos Rspamd tárolót használjuk a friss kiadáshoz.
+    if [[ ! -f /etc/apt/sources.list.d/rspamd.list ]]; then
+        log "Rspamd hivatalos tároló hozzáadása"
+        curl -fsSL https://rspamd.com/apt-stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/rspamd.gpg
+        chmod 0644 /usr/share/keyrings/rspamd.gpg
+        echo "deb [signed-by=/usr/share/keyrings/rspamd.gpg] https://rspamd.com/apt-stable/ $(. /etc/os-release && echo "$VERSION_CODENAME") main" \
+            >/etc/apt/sources.list.d/rspamd.list
+        apt_prepare
+    fi
+
     log "PHP verziók telepítése: $PHP_VERSIONS (alapértelmezett: $DEFAULT_PHP)"
     local pkgs=() v ext
     local exts="cli fpm common mysql mbstring xml curl zip intl gd bcmath imap sqlite3 opcache redis readline"
@@ -36,7 +47,6 @@ stage_stack() {
         dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-mysql dovecot-sieve dovecot-managesieved \
         rspamd redis-server \
         clamav clamav-daemon clamav-freshclam \
-        roundcube roundcube-mysql roundcube-plugins \
         certbot
 
     # Graceful PHP-FPM reload: finish in-flight requests (e.g. the panel request that
