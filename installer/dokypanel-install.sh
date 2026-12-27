@@ -97,8 +97,7 @@ fi
 if [[ -t 0 && "$NON_INTERACTIVE" -eq 0 ]]; then
     if [[ -z "${PANEL_HOST:-}" ]]; then
         echo
-        printf '  %sNéhány adat kell a telepítéshez.%s\n' "${C_BOLD}" "${C_RESET}"
-        printf '  %sA válaszok erre a szerverre vonatkoznak.%s\n' "${C_DIM}" "${C_RESET}"
+        printf '  %sNéhány adat kell a telepítéshez – ezek erre a szerverre vonatkoznak.%s\n' "${C_BOLD}" "${C_RESET}"
         while true; do
             read -r -p "  A panel hosztneve (pl. panel.example.com): " _panel_host || { echo; die "A telepítés megszakítva."; }
             _panel_host="$(printf '%s' "$_panel_host" | tr -d '[:space:]')"
@@ -112,7 +111,7 @@ if [[ -t 0 && "$NON_INTERACTIVE" -eq 0 ]]; then
     if [[ -z "${SERVER_HOSTNAME:-}" ]]; then
         _detected="$(hostname -f 2>/dev/null || hostname)"
         while true; do
-            read -r -p "  A szerver hosztneve [${_detected}]: " _server_host || { echo; die "A telepítés megszakítva."; }
+            read -r -p "  A szerver teljes hosztneve (FQDN) [${_detected}]: " _server_host || { echo; die "A telepítés megszakítva."; }
             _server_host="$(printf '%s' "${_server_host:-$_detected}" | tr -d '[:space:]')"
             [[ -z "$_server_host" ]] && _server_host="$_detected"
             if [[ "$_server_host" == *.* && "$_server_host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
@@ -124,7 +123,7 @@ if [[ -t 0 && "$NON_INTERACTIVE" -eq 0 ]]; then
     fi
     if [[ -z "${ADMIN_EMAIL:-}" ]]; then
         while true; do
-            read -r -p "  Kezdeti admin e-mail cím [admin@${SERVER_HOSTNAME}]: " _admin_mail || { echo; die "A telepítés megszakítva."; }
+            read -r -p "  Admin e-mail cím (ezzel lépsz be a panelre) [admin@${SERVER_HOSTNAME}]: " _admin_mail || { echo; die "A telepítés megszakítva."; }
             _admin_mail="$(printf '%s' "${_admin_mail:-admin@${SERVER_HOSTNAME}}" | tr -d '[:space:]')"
             [[ -z "$_admin_mail" ]] && _admin_mail="admin@${SERVER_HOSTNAME}"
             if [[ "$_admin_mail" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then

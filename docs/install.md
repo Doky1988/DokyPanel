@@ -50,8 +50,8 @@ cd /root/dokypanel
 A telepítő csak akkor kérdez, ha a válasz nincs megadva:
 
 1. **A panel hosztneve** (pl. `panel.example.com`) – kötelező,
-2. **A szerver hosztneve** (alapértelmezés: a gép hosztneve),
-3. **Kezdeti admin e-mail cím** (alapértelmezés: `admin@<szerver hosztnév>`).
+2. **A szerver teljes hosztneve (FQDN)** (alapértelmezés: a gép hosztneve),
+3. **Admin e-mail cím** (ezzel léphetsz be a panelre; alapértelmezés: `admin@<szerver hosztnév>`).
 
 Utána végigfut az előellenőrzés (OS, internet, DNS és PTR figyelmeztetések), egy összegzés és
 megerősítő kérdés, majd a hat szakasz (`base` → `stack` → `agent` → `panel` → `web` → `mail`)
@@ -75,7 +75,7 @@ A `/etc/dokypanel/install.conf` egy bash-változókat tartalmazó fájl; a lenti
 |---|---|---|
 | `PANEL_HOST` | a panel hosztneve (kötelező) | – |
 | `SERVER_HOSTNAME` | a szerver FQDN-je (Postfix HELO, tanúsítványok, mail hoszt) | a gép hosztneve |
-| `ADMIN_EMAIL` | kezdeti admin e-mail cím (csak friss telepítésnél) | `admin@<SERVER_HOSTNAME>` |
+| `ADMIN_EMAIL` | admin e-mail cím (csak friss telepítésnél) | `admin@<SERVER_HOSTNAME>` |
 | `ADMIN_NAME` | admin megjelenített neve | `Admin` |
 | `TIMEZONE` | időzóna | `Europe/Budapest` |
 | `PHP_VERSIONS` | telepítendő PHP verziók | `"8.4 8.5"` |
@@ -103,7 +103,7 @@ illetve tanúsítvány igénylés) vagy a `web`/`mail` szakasz újrafuttatásáv
 | `base` | alaprendszer: csomagok, időzóna, swap, sysctl, unattended-upgrades, fail2ban, UFW (22/80/443), `dokypanel` user, könyvtárak, napi mentés timere (02:00) |
 | `stack` | sury PHP 8.4/8.5, Apache + modulok, BIND, MariaDB, ProFTPD, Postfix, Dovecot, Rspamd, ClamAV, Redis, Roundcube, certbot; UFW: FTP és DNS portok |
 | `agent` | `dokypanel-agent` (Go) fordítása és systemd szolgáltatásként indítása, agent token |
-| `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, kezdeti admin (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, PHP-FPM pool, cron |
+| `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, admin fiók (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, PHP-FPM pool, cron |
 | `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), phpMyAdmin alias |
 | `mail` | Postfix/Dovecot/Rspamd/Roundcube beállítás, mail tanúsítvány, webmail vhost, UFW levelező portok, fail2ban jail-ek |
 

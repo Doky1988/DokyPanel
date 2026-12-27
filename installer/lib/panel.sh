@@ -175,9 +175,9 @@ PANEL_URL=https://${PANEL_HOST}
 PANEL_EMAIL=${panel_email}
 PANEL_PASSWORD=${panel_pass}
 EOF
-        log "Kezdeti admin fiók létrehozva: ${panel_email}"
+        log "Admin fiók létrehozva: ${panel_email}"
     else
-        log "Már létezik felhasználó (${user_count}) – a kezdeti admin fiók nem jön létre újra, a meglévő beállítások (e-mail, jelszó, 2FA) érintetlenek maradnak."
+        log "Már létezik felhasználó (${user_count}) – az admin fiók nem jön létre újra, a meglévő beállítások (e-mail, jelszó, 2FA) érintetlenek maradnak."
     fi
 
     # ---------- M1: phpMyAdmin, ProFTPD (SQL + FTPS), service DB users ----------

@@ -100,6 +100,10 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('COLORTERM', $common);
         $this->assertStringContainsString('dokypanel_banner', $bootstrap);
         $this->assertStringContainsString('clone --quiet', $bootstrap);
-        $this->assertStringContainsString('--yes|-y', file_get_contents(base_path('../installer/dokypanel-install.sh')));
+        $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
+        $this->assertStringContainsString('--yes|-y', $installer);
+        $this->assertStringContainsString('Admin e-mail cím (ezzel lépsz be a panelre)', $installer);
+        $this->assertStringContainsString('A szerver teljes hosztneve (FQDN)', $installer);
+        $this->assertStringNotContainsString('Kezdeti admin e-mail', $installer);
     }
 }
