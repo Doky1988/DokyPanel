@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"os"
 	"os/user"
@@ -134,22 +135,116 @@ func ensureSiteDirs(username, home, domain string) error {
 	// Starter page, only when the webroot has no index file yet.
 	idx := filepath.Join(home, "public", "index.html")
 	if _, err := os.Stat(idx); os.IsNotExist(err) {
-		page := fmt.Sprintf(`<!doctype html>
-<html lang="hu">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s</title></head>
-<body style="margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7fb;color:#0f172a;display:grid;place-items:center;min-height:100vh">
-<div style="text-align:center;padding:24px">
-<h1 style="margin:0 0 8px;font-size:28px">%s</h1>
-<p style="margin:0;color:#64748b">A weboldal elkészült. Töltsd fel a tartalmat a <code>public/</code> könyvtárba (FTP-vel vagy SFTP-vel).</p>
-</div>
-</body>
-</html>
-`, domain, domain)
-		if err := os.WriteFile(idx, []byte(page), 0644); err == nil {
+		if err := os.WriteFile(idx, []byte(starterPageHTML(domain)), 0644); err == nil {
 			_ = os.Chown(idx, uid, gid)
 		}
 	}
 	return nil
+}
+
+const starterLogoSVG = `<svg class="%s" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="%s" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0f9488"/><stop offset=".48" stop-color="#14b8a6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#%s)"/><path fill="#fff" d="M13.8 15.6c.3-1.6 1.6-2.7 3.2-2.7l14.4-.4c13.2 0 21.4 7.3 21.4 18.4 0 11.5-8.2 19.1-21.4 19.1H17.2c-1.7 0-2.6-1.5-1.6-2.8l4.2-4.9h11.9c7.7-.2 12.1-4.2 12.2-11.2.1-6.7-4.1-11.1-11.9-11.1l-14.5 1.4c-1.8.2-3-1.1-2.7-2.8Z"/><path fill="#fff" d="M18.3 24.6c.2-1.4 1.3-2.4 2.8-2.5l4.4-.2c1.5 0 2.4 1.1 2.1 2.6l-3.7 17.5c-.3 1.5-1.7 2.5-3.2 2.5h-2.5c-1.5 0-2.5-1.3-2.1-2.7l2.2-17.2Z"/><circle cx="39.2" cy="20.9" r="3" fill="#0f9488"/></svg>`
+
+const starterPageTemplate = `<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f7fb">
+<title>__DOMAIN__ – DokyPanel</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#0f172a;background:#f5f7fb;display:grid;place-items:center;padding:clamp(1rem,4vw,2rem);position:relative;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(60rem 40rem at 50% -10%,rgba(20,184,166,.24),transparent 65%),radial-gradient(30rem 30rem at 100% 100%,rgba(34,211,238,.12),transparent 70%);pointer-events:none}
+body::after{content:"";position:fixed;inset:0;background-image:radial-gradient(rgba(13,148,136,.16) 1px,transparent 1px);background-size:1.25rem 1.25rem;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.55),transparent 60%);mask-image:linear-gradient(180deg,rgba(0,0,0,.55),transparent 60%);pointer-events:none}
+.card{position:relative;width:min(34rem,100%);background:rgba(255,255,255,.94);border:1px solid #e6eaf2;border-radius:1.5rem;box-shadow:0 1.5rem 4rem -2rem rgba(15,23,42,.28),0 .125rem .5rem rgba(15,23,42,.04);padding:clamp(1.5rem,5vw,2.75rem);text-align:center;backdrop-filter:blur(.5rem)}
+.brand{display:inline-flex;align-items:center;gap:.875rem;text-align:left;margin-bottom:1.5rem}
+.mark{width:3.5rem;height:3.5rem;border-radius:.9rem;box-shadow:0 .625rem 1.5rem -.5rem rgba(20,184,166,.55);flex:0 0 auto}
+.brand-name{font-size:clamp(1.5rem,3vw,1.75rem);font-weight:800;letter-spacing:-.02em;line-height:1.05;color:#0b1220}
+.brand-sub{font-size:.8125rem;color:#64748b;margin-top:.25rem;letter-spacing:.02em}
+.status{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .85rem;border-radius:999rem;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;font-size:.8125rem;font-weight:600}
+.dot{width:.5rem;height:.5rem;border-radius:50%;background:#22c55e;box-shadow:0 0 0 .2rem rgba(34,197,94,.16)}
+h1{font-size:clamp(2rem,7vw,3rem);line-height:1.05;letter-spacing:-.03em;font-weight:800;color:#0b1220;margin:1.25rem 0 .75rem;overflow-wrap:anywhere}
+.lead{margin:0 auto 1.75rem;max-width:26rem;color:#64748b;font-size:clamp(.875rem,2.4vw,.95rem);line-height:1.55}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:#eef2f7;color:#0f172a;padding:.12rem .35rem;border-radius:.375rem}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:.75rem;text-align:left}
+.step{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.875rem;padding:.85rem .95rem;border:1px solid #e6eaf2;border-radius:1rem;background:#fff;box-shadow:0 .25rem 1rem -.75rem rgba(15,23,42,.18)}
+.tile{width:2.75rem;height:2.75rem;border-radius:.8rem;background:#e6fbf8;color:#0d9488;display:grid;place-items:center;flex:0 0 auto}
+.tile svg{width:1.35rem;height:1.35rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.step-title{font-size:.9rem;font-weight:700;color:#0f172a;line-height:1.25}
+.step-desc{font-size:.78125rem;color:#64748b;line-height:1.45;margin-top:.15rem}
+.panel-link{display:inline-flex;align-items:center;gap:.35rem;margin-top:.45rem;color:#0d9488;font-weight:600;font-size:.78125rem;text-decoration:none;border-bottom:1px solid rgba(13,148,136,.35);padding-bottom:.05rem}
+.panel-link:hover{color:#0f766e;border-color:currentColor}
+footer{margin-top:1.75rem;padding-top:1.1rem;border-top:1px solid #e6eaf2;display:flex;align-items:center;justify-content:center;gap:.5rem;flex-wrap:wrap;color:#94a3b8;font-size:.71875rem;line-height:1.4}
+.mini{width:1.15rem;height:1.15rem;border-radius:.32rem;flex:0 0 auto}
+@media (prefers-color-scheme:dark){
+html{color-scheme:dark}
+body{background:#07111f;color:#e2e8f0}
+body::before{background:radial-gradient(60rem 40rem at 50% -10%,rgba(20,184,166,.18),transparent 65%),radial-gradient(30rem 30rem at 100% 100%,rgba(34,211,238,.08),transparent 70%)}
+body::after{background-image:radial-gradient(rgba(94,234,212,.12) 1px,transparent 1px)}
+.card{background:rgba(15,27,45,.94);border-color:#1e293b;box-shadow:0 1.5rem 4rem -2rem rgba(0,0,0,.7)}
+.brand-name,h1,.step-title{color:#f8fafc}
+.brand-sub,.lead,.step-desc{color:#94a3b8}
+.status{background:rgba(16,185,129,.14);border-color:rgba(52,211,153,.35);color:#6ee7b7}
+code{background:#1e293b;color:#e2e8f0}
+.step{background:#132238;border-color:#1e293b;box-shadow:none}
+.tile{background:rgba(20,184,166,.16);color:#5eead4}
+.panel-link{color:#5eead4;border-color:rgba(94,234,212,.35)}
+footer{border-color:#1e293b;color:#64748b}
+}
+@media (max-width:26rem){
+.step{padding:.75rem;gap:.625rem}
+.tile{width:2.35rem;height:2.35rem;border-radius:.7rem}
+.brand{gap:.625rem;margin-bottom:1.25rem}
+.mark{width:3rem;height:3rem}
+}
+</style>
+</head>
+<body>
+<main class="card">
+  <header class="brand">
+    __LOGO__
+    <div><div class="brand-name">DokyPanel</div><div class="brand-sub">Webtárhely</div></div>
+  </header>
+  <div class="status"><span class="dot"></span>A weboldal elkészült</div>
+  <h1>__DOMAIN__</h1>
+  <p class="lead">Ez a weboldal már a <strong>DokyPanel</strong> szerverén fut. Töltsd fel a tartalmat a <code>public/</code> könyvtárba.</p>
+  <ul class="steps">
+    <li class="step">
+      <span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></span>
+      <div><div class="step-title">Fájlok feltöltése</div><div class="step-desc">FTP/FTPS kapcsolattal a <code>public/</code> könyvtárba.</div></div>
+    </li>
+    <li class="step">
+      <span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2.5"/></svg></span>
+      <div><div class="step-title">HTTPS</div><div class="step-desc">Let’s Encrypt tanúsítvány a panelről.</div></div>
+    </li>
+    <li class="step">
+      <span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></span>
+      <div><div class="step-title">Kezelés</div><div class="step-desc">Minden beállítás a DokyPanelban.</div>__PANEL_CTA__</div>
+    </li>
+  </ul>
+  <footer>__MINI_LOGO__<span>DokyPanel · A weboldal elkészítve · __YEAR__</span></footer>
+</main>
+</body>
+</html>
+`
+
+// starterPageHTML returns the self-contained DokyPanel starter page of a new website.
+func starterPageHTML(domain string) string {
+	esc := html.EscapeString(domain)
+	logo := fmt.Sprintf(starterLogoSVG, "mark", "dpLogoGrad", "dpLogoGrad")
+	mini := fmt.Sprintf(starterLogoSVG, "mini", "dpMiniGrad", "dpMiniGrad")
+	cta := ""
+	if host := strings.TrimSpace(panelHost()); host != "" {
+		cta = fmt.Sprintf(` <a class="panel-link" href="https://%s">DokyPanel megnyitása <span aria-hidden="true">→</span></a>`, html.EscapeString(host))
+	}
+	return strings.NewReplacer(
+		"__DOMAIN__", esc,
+		"__LOGO__", logo,
+		"__MINI_LOGO__", mini,
+		"__PANEL_CTA__", cta,
+		"__YEAR__", strconv.Itoa(time.Now().Year()),
+	).Replace(starterPageTemplate)
 }
 
 func sitePoolTemplate(p SitePayload) string {

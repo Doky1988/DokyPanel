@@ -71,6 +71,24 @@ class PwaTest extends TestCase
         $this->assertGreaterThan(200, filesize(public_path('favicon.ico')), 'favicon.ico must not be empty');
     }
 
+    public function test_layouts_use_the_dokypanel_logo_mark(): void
+    {
+        $this->get('/login')->assertOk()
+            ->assertSee('id="dp-logo-auth"', false)
+            ->assertSee('viewBox="0 0 64 64"', false)
+            ->assertSee('#22d3ee', false)
+            ->assertDontSee('<div class="brand-mark">D</div>', false);
+
+        $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee('id="dp-logo-app"', false)
+            ->assertDontSee('<div class="brand-mark">D</div>', false);
+
+        $favicon = file_get_contents(public_path('favicon.svg'));
+        $this->assertStringContainsString('rx="15"', $favicon);
+        $this->assertStringContainsString('#0f9488', $favicon);
+        $this->assertStringContainsString('#22d3ee', $favicon);
+    }
+
     public function test_service_worker_caches_only_static_assets_and_has_an_offline_fallback(): void
     {
         $file = public_path('sw.js');

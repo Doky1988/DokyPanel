@@ -27,7 +27,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Oldalsó menü">
         <div class="sidebar-head">
             <a class="brand" href="{{ route('dashboard') }}">
-                <div class="brand-mark">D</div>
+                <div class="brand-mark">@include('partials.logo-mark', ['id' => 'dp-logo-app'])</div>
                 <div class="brand-text">
                     <div class="brand-name">DokyPanel</div>
                     <div class="brand-sub">Server Control</div>

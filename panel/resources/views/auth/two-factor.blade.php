@@ -4,7 +4,7 @@
 @section('content')
 <div class="auth-card">
     <div class="auth-brand">
-        <div class="brand-mark">D</div>
+        <div class="brand-mark">@include('partials.logo-mark', ['id' => 'dp-logo-2fa'])</div>
         <div>
             <div class="brand-name">DokyPanel</div>
             <div class="brand-sub">Server Control</div>
