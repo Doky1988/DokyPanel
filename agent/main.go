@@ -88,6 +88,10 @@ func main() {
 		return
 	}
 
+	if n := upgradeStarterPages(sitesBase); n > 0 {
+		logger.Printf("starter pages upgraded: %d", n)
+	}
+
 	token, err := loadToken(cfg.TokenPath)
 	if err != nil {
 		logger.Fatalf("cannot load token: %v", err)

@@ -39,6 +39,82 @@ func TestStarterPageHTMLIsBrandedAndSelfContained(t *testing.T) {
 	}
 }
 
+func TestStarterPageBrandIsCenteredAndStatusIsOnItsOwnRow(t *testing.T) {
+	oldEnv := panelEnvFile
+	t.Cleanup(func() { panelEnvFile = oldEnv })
+	panelEnvFile = filepath.Join(t.TempDir(), "panel.env")
+	_ = os.WriteFile(panelEnvFile, []byte("DOKYPANEL_PANEL_HOST=panel.example.com\n"), 0644)
+
+	page := starterPageHTML("pelda.hu")
+	if !strings.Contains(page, `.brand{display:flex;align-items:center;justify-content:center;gap:.875rem;text-align:left;margin-bottom:1rem}`) {
+		t.Errorf("starter brand must be a centered block-level flex row")
+	}
+	if strings.Contains(page, `.brand{display:inline-flex`) {
+		t.Errorf("starter brand must not be inline-flex (status pill would stay beside it)")
+	}
+	if !strings.Contains(page, `<header class="brand">`) || !strings.Contains(page, `<div class="status">`) {
+		t.Errorf("starter brand and status markup missing")
+	}
+}
+
+func TestUpgradeStarterPagesReplacesOnlyLegacyStarter(t *testing.T) {
+	oldEnv := panelEnvFile
+	t.Cleanup(func() { panelEnvFile = oldEnv })
+	panelEnvFile = filepath.Join(t.TempDir(), "panel.env")
+	_ = os.WriteFile(panelEnvFile, []byte("DOKYPANEL_PANEL_HOST=panel.example.com\n"), 0644)
+
+	base := t.TempDir()
+	writePage := func(domain, content string) string {
+		t.Helper()
+		dir := filepath.Join(base, domain, "public")
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(dir, "index.html")
+		if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	legacy := "<!doctype html><style>" + legacyStarterBrandCSS + "</style><div>A weboldal elkészült</div><footer>" + legacyStarterFooter + "2026</footer>"
+	legacyPath := writePage("pelda.hu", legacy)
+	customPath := writePage("sajat.hu", "<html><body>Saját tartalom</body></html>")
+
+	linkDir := filepath.Join(base, "link.hu", "public")
+	if err := os.MkdirAll(linkDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "target.html")
+	if err := os.WriteFile(target, []byte(legacy), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(linkDir, "index.html")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := upgradeStarterPages(base); got != 1 {
+		t.Fatalf("upgraded = %d, want 1", got)
+	}
+	got, err := os.ReadFile(legacyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != starterPageHTML("pelda.hu") {
+		t.Errorf("legacy starter page was not upgraded to the new template")
+	}
+	custom, _ := os.ReadFile(customPath)
+	if string(custom) != "<html><body>Saját tartalom</body></html>" {
+		t.Errorf("custom index.html must not be overwritten")
+	}
+	targetData, _ := os.ReadFile(target)
+	if string(targetData) != legacy {
+		t.Errorf("symlink target must not be overwritten")
+	}
+	if fi, err := os.Lstat(filepath.Join(linkDir, "index.html")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("symlink index.html must be left untouched")
+	}
+}
+
 func TestStarterPageHTMLEscapesDomainAndOmitsPanelLinkWhenUnknown(t *testing.T) {
 	oldEnv := panelEnvFile
 	t.Cleanup(func() { panelEnvFile = oldEnv })

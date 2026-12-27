@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -158,7 +159,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;font-family:Inter,ui-sans-serif
 body::before{content:"";position:fixed;inset:0;background:radial-gradient(60rem 40rem at 50% -10%,rgba(20,184,166,.24),transparent 65%),radial-gradient(30rem 30rem at 100% 100%,rgba(34,211,238,.12),transparent 70%);pointer-events:none}
 body::after{content:"";position:fixed;inset:0;background-image:radial-gradient(rgba(13,148,136,.16) 1px,transparent 1px);background-size:1.25rem 1.25rem;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.55),transparent 60%);mask-image:linear-gradient(180deg,rgba(0,0,0,.55),transparent 60%);pointer-events:none}
 .card{position:relative;width:min(34rem,100%);background:rgba(255,255,255,.94);border:1px solid #e6eaf2;border-radius:1.5rem;box-shadow:0 1.5rem 4rem -2rem rgba(15,23,42,.28),0 .125rem .5rem rgba(15,23,42,.04);padding:clamp(1.5rem,5vw,2.75rem);text-align:center;backdrop-filter:blur(.5rem)}
-.brand{display:inline-flex;align-items:center;gap:.875rem;text-align:left;margin-bottom:1.5rem}
+.brand{display:flex;align-items:center;justify-content:center;gap:.875rem;text-align:left;margin-bottom:1rem}
 .mark{width:3.5rem;height:3.5rem;border-radius:.9rem;box-shadow:0 .625rem 1.5rem -.5rem rgba(20,184,166,.55);flex:0 0 auto}
 .brand-name{font-size:clamp(1.5rem,3vw,1.75rem);font-weight:800;letter-spacing:-.02em;line-height:1.05;color:#0b1220}
 .brand-sub{font-size:.8125rem;color:#64748b;margin-top:.25rem;letter-spacing:.02em}
@@ -195,7 +196,7 @@ footer{border-color:#1e293b;color:#64748b}
 @media (max-width:26rem){
 .step{padding:.75rem;gap:.625rem}
 .tile{width:2.35rem;height:2.35rem;border-radius:.7rem}
-.brand{gap:.625rem;margin-bottom:1.25rem}
+.brand{gap:.625rem;margin-bottom:.875rem}
 .mark{width:3rem;height:3rem}
 }
 </style>
@@ -245,6 +246,86 @@ func starterPageHTML(domain string) string {
 		"__PANEL_CTA__", cta,
 		"__YEAR__", strconv.Itoa(time.Now().Year()),
 	).Replace(starterPageTemplate)
+}
+
+// A régi kezdőoldal pontos azonosítói: csak az ilyen, még érintetlen
+// kezdőoldalakat cseréljük le az agent frissítésekor.
+const (
+	legacyStarterBrandCSS = `.brand{display:inline-flex;align-items:center;gap:.875rem;text-align:left;margin-bottom:1.5rem}`
+	legacyStarterFooter   = `DokyPanel · A weboldal elkészítve · `
+)
+
+func isLegacyStarterPage(data []byte) bool {
+	s := string(data)
+	return strings.Contains(s, legacyStarterBrandCSS) &&
+		strings.Contains(s, legacyStarterFooter) &&
+		strings.Contains(s, "A weboldal elkészült")
+}
+
+func replaceFileKeepingOwner(path string, data []byte, perm os.FileMode, uid, gid int) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".starter-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(perm); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chown(uid, gid); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
+}
+
+// upgradeStarterPages frissíti a korábbi DokyPanel kezdőoldalakat az új
+// sablonra. A saját tartalmú vagy módosított index.html fájlokhoz nem nyúl,
+// és szimbolikus linkeket sem követ.
+func upgradeStarterPages(base string) int {
+	entries, err := os.ReadDir(base)
+	if err != nil {
+		return 0
+	}
+	upgraded := 0
+	for _, e := range entries {
+		if !e.IsDir() || !validDomain(e.Name()) {
+			continue
+		}
+		home := filepath.Join(base, e.Name())
+		publicDir := filepath.Join(home, "public")
+		pfi, err := os.Lstat(publicDir)
+		if err != nil || !pfi.IsDir() {
+			continue
+		}
+		idx := filepath.Join(publicDir, "index.html")
+		fi, err := os.Lstat(idx)
+		if err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		st, ok := fi.Sys().(*syscall.Stat_t)
+		if !ok {
+			continue
+		}
+		data, err := os.ReadFile(idx)
+		if err != nil || !isLegacyStarterPage(data) {
+			continue
+		}
+		if err := replaceFileKeepingOwner(idx, []byte(starterPageHTML(e.Name())), fi.Mode().Perm(), int(st.Uid), int(st.Gid)); err != nil {
+			continue
+		}
+		upgraded++
+	}
+	return upgraded
 }
 
 func systemMemoryMB() int {
