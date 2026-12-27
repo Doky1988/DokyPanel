@@ -52,6 +52,8 @@ SQL
     log "Composer függőségek telepítése (production)"
     (
         cd "$PANEL_DIR"
+        # systemd-run / cron környezetben lehet, hogy nincs HOME beállítva.
+        export HOME="${HOME:-/root}"
         COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress
     ) >>"$LOG_FILE" 2>&1 || die "composer install sikertelen"
 

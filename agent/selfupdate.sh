@@ -3,6 +3,9 @@
 # Az agent systemd-run segítségével külön unitban indítja, hogy az agent újraindulása
 # ne szakítsa meg a folyamatot.
 set -Eeuo pipefail
+# systemd-run üres környezettel indít: a composer/php/git működéséhez kell a HOME.
+export HOME="${HOME:-/root}"
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 ID="${1:?update id}"
 TARGET="${2:?target version}"
@@ -70,9 +73,19 @@ rollback() {
     log "Visszaállítás: $reason"
     if [[ "$ROLLBACK_READY" == "1" && -n "$BACKUP_TAR" && -f "$BACKUP_TAR" ]]; then
         rm -rf "$PANEL_DIR" "$AGENT_DIR"
-        if tar -xzf "$BACKUP_TAR" -C /opt/dokypanel; then
+        if tar --acls --xattrs -xzf "$BACKUP_TAR" -C /opt/dokypanel; then
             if [[ -n "$DB_BACKUP" && -f "$DB_BACKUP" && -n "${DB_NAME:-}" ]]; then
                 gunzip -c "$DB_BACKUP" | mariadb "$DB_NAME" || log "ADATBÁZIS visszaállítási hiba"
+            fi
+            # A www-data (Apache) hozzáférését mindenképp állítsuk vissza, akkor is,
+            # ha a tar nem őrizte meg az ACL-eket.
+            chown -R root:dokypanel "$PANEL_DIR" "$AGENT_DIR" 2>/dev/null || true
+            chmod 0750 /opt/dokypanel "$PANEL_DIR" 2>/dev/null || true
+            chown -R dokypanel:dokypanel "$PANEL_DIR/storage" "$PANEL_DIR/bootstrap/cache" 2>/dev/null || true
+            chmod -R u+rwX,g+rwX "$PANEL_DIR/storage" "$PANEL_DIR/bootstrap/cache" 2>/dev/null || true
+            if command -v setfacl >/dev/null 2>&1; then
+                setfacl -m u:www-data:--x /opt/dokypanel "$PANEL_DIR" 2>/dev/null || true
+                setfacl -R -m u:www-data:rX "$PANEL_DIR/public" 2>/dev/null || true
             fi
             for unit in apache2 php8.4-fpm php8.5-fpm dokypanel-agent; do
                 systemctl try-reload-or-restart "$unit" >/dev/null 2>&1 || true
@@ -121,7 +134,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_TAR="$BACKUP_DIR/panel-old-${OLD_VERSION}-${STAMP}.tar.gz"
 DB_BACKUP="$BACKUP_DIR/panel-db-old-${OLD_VERSION}-${STAMP}.sql.gz"
 log "Mentés: $BACKUP_TAR és $DB_BACKUP"
-tar -czf "$BACKUP_TAR" -C /opt/dokypanel panel agent || fail "a panel mentése sikertelen"
+tar --acls --xattrs -czf "$BACKUP_TAR" -C /opt/dokypanel panel agent || fail "a panel mentése sikertelen"
 mariadb-dump --single-transaction --quick "$DB_NAME" | gzip -c >"$DB_BACKUP" || fail "az adatbázis mentése sikertelen"
 ROLLBACK_READY=1
 ls -1t "$BACKUP_DIR"/panel-old-*.tar.gz 2>/dev/null | tail -n +3 | xargs -r rm -f

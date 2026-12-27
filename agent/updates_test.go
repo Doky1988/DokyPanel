@@ -397,6 +397,9 @@ func TestJobRunnerSingleJobAndResult(t *testing.T) {
 }
 
 func TestRebootHandlerRejectsGet(t *testing.T) {
+	oldState := panelUpdateStateFile
+	panelUpdateStateFile = filepath.Join(t.TempDir(), "panel-update.json")
+	t.Cleanup(func() { panelUpdateStateFile = oldState })
 	a := &Agent{logger: log.New(io.Discard, "", 0)}
 	rec := httptest.NewRecorder()
 	a.handleReboot(rec, httptest.NewRequest(http.MethodGet, "/v1/system/reboot", nil))
