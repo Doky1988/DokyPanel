@@ -91,6 +91,10 @@ class SecurityHardeningTest extends TestCase
 
         $this->assertStringContainsString('dokypanel_banner()', $common);
         $this->assertStringContainsString('Minden, amire egy szerverhez szükséged van', $common);
+        $this->assertStringContainsString('Készítette: Orosz Zsolt', $common);
+        $this->assertStringContainsString('info@zsolti.hu', $common);
+        $this->assertStringContainsString('https://www.zsolti.hu', $common);
+        $this->assertStringContainsString('VERSION_CODENAME', $common);
         $this->assertStringContainsString('dokypanel_banner', $bootstrap);
         $this->assertStringContainsString('clone --quiet', $bootstrap);
         $this->assertStringContainsString('--yes|-y', file_get_contents(base_path('../installer/dokypanel-install.sh')));

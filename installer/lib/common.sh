@@ -30,21 +30,40 @@ WARNINGS=()
 dokypanel_banner() {
     local version="${1:-}"
     version="${version#v}"
-    printf '%s%s' "$C_CYAN" "$C_BOLD"
-    printf '%s\n' \
-        '   ____        __         ____                  __' \
-        '  / __ \____  / /_  __  __/ __ \____ _____  ___  / /' \
-        ' / / / / __ \/ / / / / / / /_/ / __ `/ __ \/ _ \/ /' \
-        '/ /_/ / /_/ / / /_/ /_/ / ____/ /_/ / / / /  __/ /' \
-        '\____/ .___/_/\__, /\__, /_/    \__,_/_/ /_/\___/_/' \
-        '    /_/       /____//____/'
-    printf '%s\n' "$C_RESET"
-    printf '  %sDokyPanel telepítő%s' "$C_BOLD" "$C_RESET"
-    if [[ -n "$version" ]]; then
-        printf ' %s· v%s%s' "$C_DIM" "$version" "$C_RESET"
+
+    local os_label="Debian 13 (trixie)"
+    if [[ -r /etc/os-release ]]; then
+        local os_id="" os_ver="" os_code="" os_name=""
+        os_id="$(sed -nE 's/^ID="?([^"]+)"?$/\1/p' /etc/os-release | head -n 1)"
+        os_ver="$(sed -nE 's/^VERSION_ID="?([^"]+)"?$/\1/p' /etc/os-release | head -n 1)"
+        os_code="$(sed -nE 's/^VERSION_CODENAME="?([^"]+)"?$/\1/p' /etc/os-release | head -n 1)"
+        if [[ -n "$os_id" && -n "$os_ver" ]]; then
+            case "$os_id" in
+                debian) os_name="Debian" ;;
+                ubuntu) os_name="Ubuntu" ;;
+                *) os_name="${os_id^}" ;;
+            esac
+            if [[ -n "$os_code" ]]; then
+                os_label="${os_name} ${os_ver} (${os_code})"
+            else
+                os_label="${os_name} ${os_ver}"
+            fi
+        fi
     fi
-    printf ' %s· Debian 13 (trixie)%s\n' "$C_DIM" "$C_RESET"
-    printf '  %sMinden, amire egy szerverhez szükséged van%s\n\n' "$C_CYAN" "$C_RESET"
+    local version_line="$os_label"
+    if [[ -n "$version" ]]; then
+        version_line="v${version} · ${os_label}"
+    fi
+
+    local r="$C_RESET" d="$C_DIM" cy="$C_CYAN" b="$C_BOLD"
+    printf '  %s%s%s   %s│%s  %sDokyPanel%s\n' "${cy}${b}" '██████╗  ██████╗' "$r" "$d" "$r" "$b" "$r"
+    printf '  %s%s%s  %s│%s  %sSzerverkezelő panel%s\n' "${cy}${b}" '██╔══██╗ ██╔══██╗' "$r" "$d" "$r" "$d" "$r"
+    printf '  %s%s%s  %s│%s  %s%s%s\n' "${cy}${b}" '██║  ██║ ██████╔╝' "$r" "$d" "$r" "$d" "$version_line" "$r"
+    printf '  %s%s%s   %s│%s\n' "${cy}${b}" '██║  ██║ ██╔═══╝' "$r" "$d" "$r"
+    printf '  %s%s%s       %s│%s  %sMinden, amire egy szerverhez szükséged van%s\n' "${cy}${b}" '██████╔╝ ██║' "$r" "$d" "$r" "$cy" "$r"
+    printf '  %s%s%s       %s│%s\n' "${cy}${b}" '╚═════╝  ╚═╝' "$r" "$d" "$r"
+    printf '  %s%s%s\n' "$d" '────────────────────────────────────────────────────────────────' "$r"
+    printf '  %sKészítette: Orosz Zsolt · info@zsolti.hu · https://www.zsolti.hu%s\n\n' "$d" "$r"
 }
 
 apply_defaults() {
