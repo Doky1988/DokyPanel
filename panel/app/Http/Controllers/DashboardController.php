@@ -105,7 +105,7 @@ class DashboardController extends Controller
         // a nálunk nem létező restic/rclone kimarad, a Certbot a curl után kerül.
         $rows = [
             ['icon' => 'i-server', 'role' => 'Operációs rendszer', 'value' => $os],
-            ['icon' => 'i-gear', 'role' => 'DokyPanel panel', 'value' => 'DokyPanel '.config('dokypanel.version')],
+            ['icon' => 'i-gear', 'role' => 'DokyPanel', 'value' => 'DokyPanel '.config('dokypanel.version')],
             ['icon' => 'i-cpu', 'role' => 'Mag (Kernel)', 'value' => $v('kernel')],
             ['icon' => 'i-globe', 'role' => 'Webszerver', 'value' => $line('Apache', 'apache')],
             ['icon' => 'i-dns', 'role' => 'DNS-kiszolgáló', 'value' => $line('BIND', 'bind')],

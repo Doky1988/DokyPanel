@@ -57,6 +57,7 @@ class DashboardAppsTest extends TestCase
             ->assertSee('Redis 8.0.2')
             ->assertSee('Certbot 4.0.0')
             ->assertSee('DokyPanel '.config('dokypanel.version'))
+            ->assertDontSee('DokyPanel panel')
             ->assertSee('Tanúsítványkezelés')
             ->assertDontSee('Webmail megnyitása')
             ->assertDontSee('phpMyAdmin megnyitása')
