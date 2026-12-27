@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AgentClient;
+use App\Services\AgentException;
 use App\Services\AuditLogger;
 use App\Support\Totp;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -19,7 +21,7 @@ use Illuminate\View\View;
 
 class SettingsController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, AgentClient $agent): View
     {
         $setup = null;
         if ($secret = $request->session()->get('totp_setup_secret')) {
@@ -32,10 +34,28 @@ class SettingsController extends Controller
             ];
         }
 
+        $laravelInstalled = app()->version();
+        $laravelMajor = explode('.', ltrim($laravelInstalled, 'v'))[0] ?? '12';
+        $laravelInfo = null;
+        $laravelError = null;
+        try {
+            $laravelInfo = $agent->laravelInfo($laravelMajor);
+        } catch (AgentException $e) {
+            $laravelError = $e->getMessage();
+        }
+        $laravelLatest = is_array($laravelInfo) ? (string) ($laravelInfo['latest'] ?? '') : '';
+        $laravelUpdate = $laravelLatest !== ''
+            && ! empty($laravelInfo['reachable'])
+            && version_compare($laravelLatest, $laravelInstalled, '>');
+
         return view('settings.index', [
             'user' => $request->user(),
             'setup' => $setup,
             'newRecoveryCodes' => $request->session()->get('new_recovery_codes'),
+            'laravelInstalled' => $laravelInstalled,
+            'laravelInfo' => $laravelInfo,
+            'laravelError' => $laravelError,
+            'laravelUpdate' => $laravelUpdate,
         ]);
     }
 

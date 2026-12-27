@@ -351,6 +351,11 @@ class AgentClient
         return $this->request('POST', '/v1/system/panel/update', [], 30);
     }
 
+    public function laravelInfo(string $major): array
+    {
+        return $this->request('GET', '/v1/system/laravel?major='.rawurlencode($major), [], 20);
+    }
+
     // ---------- M6: automatic maintenance ----------
 
     public function systemMaintenance(): array

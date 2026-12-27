@@ -523,6 +523,23 @@ class FakeAgent extends AgentClient
         return $this->panelInfo;
     }
 
+    public ?array $laravelInfo = null;
+
+    public bool $failLaravelInfo = false;
+
+    public function laravelInfo(string $major): array
+    {
+        $this->calls[] = ['laravelInfo', $major];
+        if ($this->failLaravelInfo) {
+            throw new AgentException('a Packagist nem érhető el');
+        }
+
+        return $this->laravelInfo ?? [
+            'reachable' => true, 'major' => $major,
+            'latest' => app()->version(), 'date' => '2026-12-22',
+        ];
+    }
+
     public array $maintenance = [
         'config' => ['enabled' => true, 'time' => '03:30', 'phpmyadmin_auto' => true, 'roundcube_auto' => true, 'notify_email' => '', 'notify_mode' => 'changes'],
         'last' => null,

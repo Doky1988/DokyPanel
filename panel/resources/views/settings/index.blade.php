@@ -216,9 +216,27 @@
                 <div class="kv"><span class="k">DokyPanel verzió</span><span class="v">{{ config('dokypanel.version') }}</span></div>
                 <div class="kv"><span class="k">Panel címe</span><span class="v mono">{{ config('dokypanel.panel_host') }}</span></div>
                 <div class="kv"><span class="k">PHP verzió</span><span class="v">{{ PHP_VERSION }}</span></div>
-                <div class="kv"><span class="k">Laravel</span><span class="v">{{ app()->version() }}</span></div>
+                <div class="kv">
+                    <span class="k">Laravel</span>
+                    <span class="v">
+                        {{ $laravelInstalled }}
+                        @if ($laravelError || ! is_array($laravelInfo) || empty($laravelInfo['reachable']))
+                            <span class="badge gray" title="{{ $laravelError ?? (is_array($laravelInfo) ? ($laravelInfo['error'] ?? '') : '') }}">Nem ellenőrizhető</span>
+                        @elseif ($laravelUpdate)
+                            <span class="badge amber">Új verzió érhető el: v{{ $laravelInfo['latest'] }}</span>
+                        @else
+                            <span class="badge green"><span class="dot"></span>Naprakész</span>
+                        @endif
+                    </span>
+                </div>
+                @if ($laravelUpdate)
+                    <div class="kv"><span class="k">Legújabb Laravel</span><span class="v mono">v{{ $laravelInfo['latest'] }}@if (! empty($laravelInfo['date'])) ({{ $laravelInfo['date'] }})@endif</span></div>
+                @endif
                 <div class="kv"><span class="k">Agent állapota</span><span class="v">{{ ($topbar['agent_ok'] ?? false) ? 'Elérhető' : 'Nem érhető el' }}</span></div>
                 <div class="kv"><span class="k">Környezet</span><span class="v">{{ app()->environment() }}</span></div>
+                @if ($laravelUpdate)
+                    <p class="note mt-2 mb-0">A Laravel a következő DokyPanel kiadással frissül.</p>
+                @endif
             </div>
         </div>
         <div class="card">

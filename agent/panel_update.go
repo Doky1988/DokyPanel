@@ -236,10 +236,11 @@ func (a *Agent) updatePoller() {
 // agent-induláskor, hogy az első Rendszerállapot megnyitás ne várjon hálózatra.
 func (a *Agent) warmVersionCaches() {
 	var wg sync.WaitGroup
-	wg.Add(3)
+	wg.Add(4)
 	go func() { defer wg.Done(); _, _ = fetchPmaLatest(false) }()
 	go func() { defer wg.Done(); _, _ = fetchRoundcubeLatest(false) }()
 	go func() { defer wg.Done(); _, _ = fetchPanelLatest(false) }()
+	go func() { defer wg.Done(); _, _ = fetchLaravelReleases(false) }()
 	wg.Wait()
 }
 
