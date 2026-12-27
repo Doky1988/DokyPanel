@@ -27,7 +27,7 @@ fi
 echo "DokyPanel telepítés előkészítése (${REF})..."
 rm -rf "${REPO_DIR}.new"
 install -d -m 0755 /opt/dokypanel
-git clone --depth 1 --branch "$REF" "$REPO_URL" "${REPO_DIR}.new"
+git -c advice.detachedHead=false clone --depth 1 --branch "$REF" "$REPO_URL" "${REPO_DIR}.new"
 rm -rf "$REPO_DIR"
 mv "${REPO_DIR}.new" "$REPO_DIR"
 chown -R root:root "$REPO_DIR"
