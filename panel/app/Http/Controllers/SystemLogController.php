@@ -22,7 +22,7 @@ class SystemLogController extends Controller
         'proftpd' => 'ProFTPD',
         'fail2ban' => 'fail2ban',
         'agent' => 'DokyPanel agent',
-        'panel' => 'DokyPanel panel (Laravel)',
+        'panel' => 'DokyPanel (Laravel)',
         'installer' => 'Telepítő napló',
     ];
 

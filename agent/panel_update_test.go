@@ -249,3 +249,37 @@ func TestPanelStateFresh(t *testing.T) {
 		t.Fatalf("stale running state must not block updates")
 	}
 }
+
+func TestPanelFinishedJobIsShownForFiveMinutes(t *testing.T) {
+	panelTestPreserve(t)
+	panelUpdateStateFile = filepath.Join(t.TempDir(), "state", "panel-update.json")
+	if err := os.MkdirAll(filepath.Dir(panelUpdateStateFile), 0755); err != nil {
+		t.Fatal(err)
+	}
+	a := newTestAgent()
+	writeState := func(started time.Time) {
+		t.Helper()
+		st := PanelUpdateState{
+			ID: "20261227-101500-panel", Target: "0.17.31", Previous: "0.17.30",
+			Running: false, OK: true,
+			Started: started.Format(time.RFC3339), Finished: time.Now().Format(time.RFC3339),
+		}
+		if err := writePanelUpdateState(st); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	writeState(time.Now().Add(-6 * time.Minute))
+	rec := httptest.NewRecorder()
+	a.handleJobStatus(rec, httptest.NewRequest(http.MethodGet, "/v1/system/job", nil))
+	if strings.Contains(rec.Body.String(), `"kind":"panel"`) {
+		t.Fatalf("finished panel job should be hidden after 5 minutes: %s", rec.Body.String())
+	}
+
+	writeState(time.Now().Add(-4 * time.Minute))
+	rec = httptest.NewRecorder()
+	a.handleJobStatus(rec, httptest.NewRequest(http.MethodGet, "/v1/system/job", nil))
+	if !strings.Contains(rec.Body.String(), `"kind":"panel"`) {
+		t.Fatalf("finished panel job should still be shown within 5 minutes: %s", rec.Body.String())
+	}
+}

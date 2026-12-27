@@ -8,6 +8,7 @@ use App\Services\AuditLogger;
 use App\Services\JobLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
@@ -32,7 +33,7 @@ class SystemController extends Controller
             $job = $agent->systemJob()['job'] ?? null;
             if (is_array($job) && empty($job['running']) && ! empty($job['finished'])) {
                 $finishedAt = strtotime((string) $job['finished']);
-                if ($finishedAt !== false && $finishedAt < now()->timestamp - 1800) {
+                if ($finishedAt !== false && $finishedAt < now()->timestamp - 300) {
                     // A régi lezárt feladat eredményét már nem jelenítjük meg újra és újra.
                     $job = null;
                 } else {
@@ -214,34 +215,70 @@ class SystemController extends Controller
             'A Roundcube frissítése elindult. Az eredmény a Frissítések kártyán jelenik meg, az oldal automatikusan frissül.');
     }
 
-    public function checkPanelUpdates(AgentClient $agent): RedirectResponse
+    public function checkPanelUpdates(Request $request, AgentClient $agent): RedirectResponse|JsonResponse
     {
+        $wantsJson = $request->expectsJson();
+        $cardHtml = fn (array $info): string => view('system.partials.panel-update-card', [
+            'panel' => $info,
+            'panelError' => null,
+        ])->render();
+
         try {
             $info = $agent->refreshPanelInfo();
         } catch (AgentException $e) {
             AuditLogger::log('system.update_check', 'Hiba', $e->getMessage());
+            $message = 'A frissítések keresése sikertelen: '.$e->getMessage();
 
-            return back()->with('error', 'A frissítések keresése sikertelen: '.$e->getMessage());
+            if ($wantsJson) {
+                return response()->json(['ok' => false, 'level' => 'error', 'message' => $message]);
+            }
+
+            return back()->with('error', $message);
         }
 
         if (empty($info['reachable'])) {
-            $message = (string) ($info['error'] ?? 'a kiadáslista nem érhető el');
-            AuditLogger::log('system.update_check', 'Hiba', $message);
+            $error = (string) ($info['error'] ?? 'a kiadáslista nem érhető el');
+            AuditLogger::log('system.update_check', 'Hiba', $error);
+            $message = 'A frissítések keresése nem sikerült: '.$error;
 
-            return back()->with('warning', 'A frissítések keresése nem sikerült: '.$message);
+            if ($wantsJson) {
+                return response()->json([
+                    'ok' => false,
+                    'level' => 'warning',
+                    'message' => $message,
+                    'update_available' => false,
+                    'latest' => (string) ($info['latest'] ?? ''),
+                    'installed' => (string) ($info['installed'] ?? config('dokypanel.version')),
+                    'card_html' => $cardHtml($info),
+                ]);
+            }
+
+            return back()->with('warning', $message);
         }
 
         $latest = (string) ($info['latest'] ?? '');
+        $installed = (string) ($info['installed'] ?? config('dokypanel.version'));
         if (! empty($info['update_available'])) {
             AuditLogger::log('system.update_check', 'Új verzió', 'v'.$latest);
-
-            return back()->with('success', 'Új DokyPanel kiadás érhető el: v'.$latest.'.');
+            $message = 'Új DokyPanel kiadás érhető el: v'.$latest.'.';
+        } else {
+            AuditLogger::log('system.update_check', 'Naprakész', 'v'.$installed);
+            $message = 'A DokyPanel naprakész' . ($installed !== '' ? ' (v'.$installed.')' : '') . '.';
         }
 
-        $installed = (string) ($info['installed'] ?? config('dokypanel.version'));
-        AuditLogger::log('system.update_check', 'Naprakész', 'v'.$installed);
+        if ($wantsJson) {
+            return response()->json([
+                'ok' => true,
+                'level' => 'success',
+                'message' => $message,
+                'update_available' => ! empty($info['update_available']),
+                'latest' => $latest,
+                'installed' => $installed,
+                'card_html' => $cardHtml($info),
+            ]);
+        }
 
-        return back()->with('success', 'A DokyPanel naprakész' . ($installed !== '' ? ' (v'.$installed.')' : '') . '.');
+        return back()->with('success', $message);
     }
 
     public function panelUpdate(AgentClient $agent): RedirectResponse
@@ -265,7 +302,7 @@ class SystemController extends Controller
         AuditLogger::log('system.panel.update', 'Elindítva', $target !== '' ? 'Célverzió: v'.$target : '');
 
         return redirect()->route('system.index')->with('success',
-            'A DokyPanel panel frissítése elindult. Az oldal automatikusan frissül, amikor elkészült.');
+            'A DokyPanel frissítése elindult. Az oldal automatikusan frissül, amikor elkészült.');
     }
 
     /**

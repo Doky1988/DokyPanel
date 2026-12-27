@@ -120,6 +120,7 @@ class UpdateManagementTest extends TestCase
     {
         $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
             ->assertSee('Frissítés keresése')
+            ->assertSee('data-async-panel-check', false)
             ->assertSee(route('system.update_check'), false);
 
         $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
@@ -137,6 +138,93 @@ class UpdateManagementTest extends TestCase
             ->assertRedirect('/rendszerallapot')
             ->assertSessionHas('error');
         $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_check', 'subject' => 'Hiba']);
+    }
+
+    public function test_panel_update_check_returns_json_with_updated_card_without_redirect(): void
+    {
+        $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
+            'latest' => '0.16.0', 'update_available' => true, 'reachable' => true,
+        ]);
+
+        $res = $this->actingAs($this->user)->postJson('/rendszerallapot/frissites-kereses');
+
+        $res->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('level', 'success')
+            ->assertJsonPath('update_available', true)
+            ->assertJsonPath('latest', '0.16.0')
+            ->assertJsonPath('message', 'Új DokyPanel kiadás érhető el: v0.16.0.');
+        $card = (string) $res->json('card_html');
+        $this->assertStringContainsString('data-panel-update-card', $card);
+        $this->assertStringContainsString('data-async-panel-check', $card);
+        $this->assertStringContainsString('Új verzió érhető el: v0.16.0', $card);
+        $this->assertStringContainsString('Panel frissítése (v0.16.0)', $card);
+        $this->assertStringNotContainsString('DokyPanel panel', $card);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_check', 'subject' => 'Új verzió']);
+    }
+
+    public function test_panel_update_check_json_reports_up_to_date_and_unreachable_states(): void
+    {
+        $res = $this->actingAs($this->user)->postJson('/rendszerallapot/frissites-kereses');
+        $res->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('update_available', false)
+            ->assertJsonPath('message', 'A DokyPanel naprakész (v0.15.0).');
+        $card = (string) $res->json('card_html');
+        $this->assertStringContainsString('Naprakész', $card);
+        $this->assertStringNotContainsString('Panel frissítése (', $card);
+
+        $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
+            'reachable' => false, 'latest' => '', 'update_available' => false,
+        ]);
+        $res = $this->actingAs($this->user)->postJson('/rendszerallapot/frissites-kereses');
+        $res->assertOk()
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('level', 'warning')
+            ->assertJsonPath('update_available', false);
+        $this->assertStringContainsString('Nem ellenőrizhető', (string) $res->json('card_html'));
+        $this->assertStringContainsString('A frissítések keresése nem sikerült:', (string) $res->json('message'));
+
+        $this->agent->failPanelInfo = true;
+        $res = $this->actingAs($this->user)->postJson('/rendszerallapot/frissites-kereses');
+        $res->assertOk()
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('level', 'error');
+        $this->assertStringContainsString('A frissítések keresése sikertelen:', (string) $res->json('message'));
+        $this->assertNull($res->json('card_html'));
+    }
+
+    public function test_panel_check_and_alert_dismiss_frontend_is_wired(): void
+    {
+        $js = file_get_contents(public_path('js/dokypanel.js'));
+        $this->assertStringContainsString('data-async-panel-check', $js);
+        $this->assertStringContainsString('data-panel-update-card', $js);
+        $this->assertStringContainsString("'Accept': 'application/json'", $js);
+        $this->assertStringContainsString('sessionStorage.setItem', $js);
+        $this->assertStringContainsString('data-dismissible-alert', $js);
+
+        $css = file_get_contents(public_path('css/dokypanel.css'));
+        $this->assertStringContainsString('.alert-close{', $css);
+    }
+
+    public function test_finished_job_banner_hides_after_five_minutes_and_has_dismiss_button(): void
+    {
+        $this->agent->job = [
+            'id' => '20261227-101500-panel', 'kind' => 'panel', 'running' => false,
+            'started' => now()->subSeconds(310)->toIso8601String(),
+            'finished' => now()->subSeconds(301)->toIso8601String(), 'ok' => true,
+            'details' => ['previous' => '0.17.29', 'installed' => '0.17.30'],
+        ];
+
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertDontSee('A DokyPanel frissítése elkészült.');
+
+        $this->agent->job['finished'] = now()->subSeconds(299)->toIso8601String();
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('A DokyPanel frissítése elkészült.')
+            ->assertSee('data-dismissible-alert', false)
+            ->assertSee('data-dismiss-alert', false)
+            ->assertSee('aria-label="Értesítés bezárása"', false);
     }
 
     public function test_reboot_button_only_appears_when_a_reboot_is_required(): void
@@ -315,7 +403,10 @@ class UpdateManagementTest extends TestCase
     public function test_system_page_shows_panel_update_block_and_button(): void
     {
         $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
-            ->assertSee('DokyPanel panel')
+            ->assertSee('data-panel-update-card', false)
+            ->assertSee('data-async-panel-check', false)
+            ->assertSee('>DokyPanel</div>', false)
+            ->assertDontSee('DokyPanel panel')
             ->assertSee('Telepített verzió')
             ->assertSee('v0.15.0')
             ->assertSee('Naprakész')
@@ -339,7 +430,7 @@ class UpdateManagementTest extends TestCase
 
         $this->agent->failPanelInfo = true;
         $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
-            ->assertSee('A panel frissítési állapota nem kérdezhető le');
+            ->assertSee('A DokyPanel frissítési állapota nem kérdezhető le');
     }
 
     public function test_panel_update_starts_the_job_and_is_audited(): void
@@ -373,7 +464,7 @@ class UpdateManagementTest extends TestCase
         ];
 
         $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
-            ->assertSee('A DokyPanel panel frissítése elkészült.')
+            ->assertSee('A DokyPanel frissítése elkészült.')
             ->assertSee('v0.15.0 → v0.15.1')
             ->assertSee('panel-old-0.15.0-20261227-103000.tar.gz');
 
@@ -619,7 +710,7 @@ class UpdateManagementTest extends TestCase
         $this->assertSame('Csomagfrissítések telepítése', Format::actionLabel('system.updates.apply'));
         $this->assertSame('phpMyAdmin frissítése', Format::actionLabel('system.phpmyadmin.update'));
         $this->assertSame('Roundcube frissítése', Format::actionLabel('system.roundcube.update'));
-        $this->assertSame('DokyPanel panel frissítése', Format::actionLabel('system.panel.update'));
+        $this->assertSame('DokyPanel frissítése', Format::actionLabel('system.panel.update'));
         $this->assertSame('Frissítések keresése', Format::actionLabel('system.update_check'));
         $this->assertSame('Szerver újraindítása', Format::actionLabel('system.reboot'));
         $this->assertSame('i-refresh', Format::actionIcon('system.updates.apply'));

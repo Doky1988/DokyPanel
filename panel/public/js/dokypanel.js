@@ -192,9 +192,130 @@
     setTimeout(pollJob, 2500);
   }
 
+  // Bezárható lezárt feladat-riasztások (5 perc után automatikusan eltűnnek)
+  function dismissAlert(alert, persist) {
+    if (!alert) {
+      return;
+    }
+    var id = alert.getAttribute('data-alert-id') || '';
+    if (persist && id) {
+      try {
+        sessionStorage.setItem('dp.alert.dismissed.' + id, '1');
+      } catch (e) {}
+    }
+    alert.hidden = true;
+  }
+
+  document.querySelectorAll('[data-dismissible-alert]').forEach(function (alert) {
+    var id = alert.getAttribute('data-alert-id') || '';
+    if (!id) {
+      return;
+    }
+    try {
+      if (sessionStorage.getItem('dp.alert.dismissed.' + id) === '1') {
+        alert.hidden = true;
+      }
+    } catch (e) {}
+  });
+
+  function setPanelCheckFeedback(card, message, level) {
+    if (!card) {
+      return;
+    }
+    var box = card.querySelector('[data-panel-check-feedback]');
+    if (!box || !message) {
+      return;
+    }
+    var tone = level === 'success' ? ' success' : (level === 'error' ? ' error' : '');
+    box.className = 'alert upd-app-alert' + tone;
+    box.textContent = message;
+    box.hidden = false;
+  }
+
+  function runPanelCheck(form) {
+    if (form.dataset.busy === '1') {
+      return;
+    }
+    form.dataset.busy = '1';
+    var button = form.querySelector('button[type="submit"]');
+    var original = button ? button.innerHTML : '';
+    if (button) {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      button.textContent = 'Keresés…';
+    }
+    var restore = function () {
+      if (!form.isConnected) {
+        return;
+      }
+      delete form.dataset.busy;
+      if (button && button.isConnected) {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.innerHTML = original;
+      }
+    };
+    fetch(form.action, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      },
+      body: new FormData(form),
+      credentials: 'same-origin',
+      cache: 'no-store'
+    }).then(function (response) {
+      if (response.status === 429) {
+        var rateErr = new Error('Túl sok keresés – próbáld újra egy perc múlva.');
+        rateErr.userMessage = true;
+        throw rateErr;
+      }
+      var contentType = response.headers.get('content-type') || '';
+      if (contentType.indexOf('application/json') === -1) {
+        var badErr = new Error('A frissítések keresése sikertelen. Próbáld újra.');
+        badErr.userMessage = true;
+        throw badErr;
+      }
+      return response.json();
+    }).then(function (data) {
+      var card = document.querySelector('[data-panel-update-card]');
+      if (data && data.card_html) {
+        if (!card) {
+          var missingErr = new Error('A DokyPanel kártya nem található.');
+          missingErr.userMessage = true;
+          throw missingErr;
+        }
+        card.outerHTML = data.card_html;
+        card = document.querySelector('[data-panel-update-card]');
+      }
+      if (card) {
+        setPanelCheckFeedback(
+          card,
+          data && data.message ? data.message : '',
+          data && data.level ? data.level : 'warning'
+        );
+      }
+      restore();
+    }).catch(function (error) {
+      var card = document.querySelector('[data-panel-update-card]');
+      if (card) {
+        var message = (error && error.userMessage && error.message)
+          ? error.message
+          : 'A frissítések keresése sikertelen. Próbáld újra.';
+        setPanelCheckFeedback(card, message, 'error');
+      }
+      restore();
+    });
+  }
+
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!(form instanceof HTMLFormElement)) {
+      return;
+    }
+    if (form.matches('[data-async-panel-check]')) {
+      event.preventDefault();
+      runPanelCheck(form);
       return;
     }
     if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
@@ -209,6 +330,11 @@
   });
 
   document.addEventListener('click', function (event) {
+    var close = event.target.closest('[data-dismiss-alert]');
+    if (close) {
+      dismissAlert(close.closest('[data-dismissible-alert]'), true);
+      return;
+    }
     var button = event.target.closest('[data-copy]');
     if (!button) {
       return;

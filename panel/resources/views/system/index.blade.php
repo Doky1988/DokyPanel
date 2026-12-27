@@ -43,11 +43,14 @@
     $jobKindLabel = match ($job['kind'] ?? '') {
         'phpmyadmin' => 'phpMyAdmin frissítés',
         'roundcube' => 'Roundcube frissítés',
-        'panel' => 'DokyPanel panel frissítése',
+        'panel' => 'DokyPanel frissítése',
         default => 'Csomagfrissítés',
     };
 @endphp
 @if ($job)
+    @php
+        $jobAlertId = (string) ($job['id'] ?? '');
+    @endphp
     @if (! empty($job['running']))
         <div class="alert info" role="status" data-job-poll="{{ route('system.updates.status') }}">
             <svg class="ic"><use href="#i-refresh"></use></svg>
@@ -59,32 +62,35 @@
         </div>
     @elseif (! empty($job['ok']))
         @if (($job['kind'] ?? '') === 'phpmyadmin')
-            <div class="alert success" role="status">
+            <div class="alert success" role="status" data-dismissible-alert data-alert-id="{{ $jobAlertId }}">
                 <svg class="ic"><use href="#i-check"></use></svg>
                 <div>
                     <strong>A phpMyAdmin frissítése elkészült.</strong>
                     {{ $jobDetails['previous'] ?? '?' }} → {{ $jobDetails['installed'] ?? '?' }}@if (! empty($jobDetails['backup'])) · mentés: <span class="mono">{{ basename((string) $jobDetails['backup']) }}</span>@endif
                     · <a class="link" href="{{ route('phpmyadmin.sso') }}" target="_blank" rel="noopener">phpMyAdmin megnyitása</a>
                 </div>
+                <button type="button" class="alert-close" data-dismiss-alert aria-label="Értesítés bezárása" title="Bezárás"><svg class="ic"><use href="#i-x"></use></svg></button>
             </div>
         @elseif (($job['kind'] ?? '') === 'roundcube')
-            <div class="alert success" role="status">
+            <div class="alert success" role="status" data-dismissible-alert data-alert-id="{{ $jobAlertId }}">
                 <svg class="ic"><use href="#i-check"></use></svg>
                 <div>
                     <strong>A Roundcube frissítése elkészült.</strong>
                     {{ $jobDetails['previous'] ?? '?' }} → {{ $jobDetails['installed'] ?? '?' }}@if (! empty($jobDetails['backup'])) · mentés: <span class="mono">{{ basename((string) $jobDetails['backup']) }}</span>@endif @if (! empty($jobDetails['db_backup'])) · adatbázis-mentés: <span class="mono">{{ basename((string) $jobDetails['db_backup']) }}</span>@endif
                 </div>
+                <button type="button" class="alert-close" data-dismiss-alert aria-label="Értesítés bezárása" title="Bezárás"><svg class="ic"><use href="#i-x"></use></svg></button>
             </div>
         @elseif (($job['kind'] ?? '') === 'panel')
-            <div class="alert success" role="status">
+            <div class="alert success" role="status" data-dismissible-alert data-alert-id="{{ $jobAlertId }}">
                 <svg class="ic"><use href="#i-check"></use></svg>
                 <div>
-                    <strong>A DokyPanel panel frissítése elkészült.</strong>
+                    <strong>A DokyPanel frissítése elkészült.</strong>
                     v{{ $jobDetails['previous'] ?? '?' }} → v{{ $jobDetails['installed'] ?? '?' }}@if (! empty($jobDetails['backup'])) · mentés: <span class="mono">{{ basename((string) $jobDetails['backup']) }}</span>@endif
                 </div>
+                <button type="button" class="alert-close" data-dismiss-alert aria-label="Értesítés bezárása" title="Bezárás"><svg class="ic"><use href="#i-x"></use></svg></button>
             </div>
         @elseif (! empty($jobHealth['ok']))
-            <div class="alert success" role="status">
+            <div class="alert success" role="status" data-dismissible-alert data-alert-id="{{ $jobAlertId }}">
                 <svg class="ic"><use href="#i-check"></use></svg>
                 <div>
                     <strong>A frissítés elkészült.</strong>
@@ -100,19 +106,21 @@
                         </details>
                     @endif
                 </div>
+                <button type="button" class="alert-close" data-dismiss-alert aria-label="Értesítés bezárása" title="Bezárás"><svg class="ic"><use href="#i-x"></use></svg></button>
             </div>
         @else
-            <div class="alert" role="alert">
+            <div class="alert" role="alert" data-dismissible-alert data-alert-id="{{ $jobAlertId }}">
                 <svg class="ic"><use href="#i-alert"></use></svg>
                 <div>
                     <strong>A frissítés lefutott, de az ellenőrzés problémát talált:</strong>
                     {{ implode('; ', array_map('strval', (array) ($jobHealth['problems'] ?? []))) }}.
                     Nézd meg a Szolgáltatások oldalt és a rendszernaplókat; ha kell, állítsd vissza a frissítés előtti biztonsági mentést a Biztonsági mentés oldalon.
                 </div>
+                <button type="button" class="alert-close" data-dismiss-alert aria-label="Értesítés bezárása" title="Bezárás"><svg class="ic"><use href="#i-x"></use></svg></button>
             </div>
         @endif
     @else
-        <div class="alert error" role="alert">
+        <div class="alert error" role="alert" data-dismissible-alert data-alert-id="{{ $jobAlertId }}">
             <svg class="ic"><use href="#i-alert"></use></svg>
             <div>
                 <strong>{{ $jobKindLabel }} – hiba:</strong> {{ $job['error'] ?? 'ismeretlen hiba' }}
@@ -120,6 +128,7 @@
                     <div class="mono text-sm mt-1 break">{{ $jobDetails['output_tail'] }}</div>
                 @endif
             </div>
+            <button type="button" class="alert-close" data-dismiss-alert aria-label="Értesítés bezárása" title="Bezárás"><svg class="ic"><use href="#i-x"></use></svg></button>
         </div>
     @endif
 @endif
@@ -512,68 +521,7 @@
                         @endif
                     </div>
 
-                    <div class="upd-app {{ ! empty($panel['update_available']) && empty($panel['running']) ? 'has-update' : '' }}">
-                        <div class="upd-app-head">
-                            <div class="upd-app-name"><span class="upd-app-ic"><svg class="ic"><use href="#i-gear"></use></svg></span>DokyPanel panel</div>
-                            @if ($panelError)
-                                <span class="badge gray">Nem kérdezhető le</span>
-                            @elseif ($panel)
-                                @if (! empty($panel['running']))
-                                    <span class="badge blue">Frissítés folyamatban…</span>
-                                @elseif (! empty($panel['update_available']))
-                                    <span class="badge amber">Új verzió érhető el: v{{ $panel['latest'] }}</span>
-                                @elseif (! empty($panel['reachable']))
-                                    <span class="badge green"><span class="dot"></span>Naprakész</span>
-                                @else
-                                    <span class="badge gray">Nem ellenőrizhető</span>
-                                @endif
-                            @else
-                                <span class="badge gray">Nem elérhető</span>
-                            @endif
-                        </div>
-                        @if ($panelError)
-                            <p class="upd-app-error">A panel frissítési állapota nem kérdezhető le: {{ $panelError }}</p>
-                        @elseif ($panel)
-                            <div class="upd-versions">
-                                <div class="upd-ver">
-                                    <span>Telepített verzió</span>
-                                    <strong class="mono">v{{ ($panel['installed'] ?? '') !== '' ? $panel['installed'] : '—' }}</strong>
-                                </div>
-                                <div class="upd-ver">
-                                    <span>Legújabb kiadás</span>
-                                    @if (empty($panel['reachable']))
-                                        <strong class="upd-unreachable">nem ellenőrizhető</strong>
-                                    @else
-                                        <strong class="mono">v{{ $panel['latest'] ?? '—' }}</strong>
-                                    @endif
-                                </div>
-                            </div>
-                            <div class="upd-app-foot">
-                                @if (! empty($panel['update_available']) && empty($panel['running']))
-                                    <form method="POST" action="{{ route('system.panel.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a DokyPanel panelt (v{{ $panel['installed'] ?? '?' }} → v{{ $panel['latest'] }})? A frissítés előtt fájl-, agent- és adatbázis-mentés készül; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
-                                        @csrf
-                                        <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Panel frissítése (v{{ $panel['latest'] }})</button>
-                                    </form>
-                                @endif
-                                <form method="POST" action="{{ route('system.update_check') }}" class="inline-form" data-submit-once>
-                                    @csrf
-                                    <button type="submit" class="btn"><svg class="ic"><use href="#i-refresh"></use></svg>Frissítés keresése</button>
-                                </form>
-                                @if (! empty($panel['state']['error']))
-                                    <div class="alert error upd-app-alert" role="alert">
-                                        <svg class="ic"><use href="#i-alert"></use></svg>
-                                        <div><strong>A legutóbbi panel-frissítés sikertelen:</strong> {{ $panel['state']['error'] }}@if (! empty($panel['state']['rolled_back'])) · a korábbi verzió visszaállítva @endif</div>
-                                    </div>
-                                @endif
-                                <details class="upd-details">
-                                    <summary>Mi történik frissítéskor?</summary>
-                                    <p>A panel a nyilvános GitHub kiadásokból (vX.Y.Z tagek) frissül. A frissítés előtt fájl-, agent- és adatbázis-mentés készül; hiba esetén automatikus visszaállítás történik. A szerver nem indul újra magától.</p>
-                                </details>
-                            </div>
-                        @else
-                            <p class="upd-app-error">A panel frissítési állapota nem érhető el.</p>
-                        @endif
-                    </div>
+                    @include('system.partials.panel-update-card', ['panel' => $panel, 'panelError' => $panelError])
                 </div>
             </div>
         </div>

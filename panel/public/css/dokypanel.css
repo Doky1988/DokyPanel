@@ -312,6 +312,9 @@ tbody tr:hover{background:#fafcff}
 .alert.info{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
 .alert .ic{width:1.125rem;height:1.125rem;flex:0 0 1.125rem;margin-top:.0625rem}
 .alert form{margin-left:auto}
+.alert-close{margin-left:auto;align-self:flex-start;width:1.75rem;height:1.75rem;border:none;border-radius:.5rem;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;flex:0 0 auto;opacity:.65;padding:0}
+.alert-close:hover{opacity:1;background:rgba(15,23,42,.07)}
+.alert .alert-close .ic{width:.875rem;height:.875rem;margin-top:0}
 .flash-stack{display:flex;flex-direction:column;gap:.625rem}
 .placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4.75rem 1.5rem;color:var(--muted)}
 .big-ic{width:4rem;height:4rem;border-radius:1.25rem;background:#fff;border:1px solid var(--border);display:grid;place-items:center;color:var(--teal-d);margin-bottom:.875rem;box-shadow:var(--shadow)}
@@ -516,6 +519,7 @@ textarea.input{resize:vertical;min-height:5.625rem}
   .upd-actions .link{justify-content:center;white-space:normal}
   .upd-app .btn{min-height:var(--tap);font-size:.78125rem;padding:.55rem .65rem}
   .upd-app .badge{font-size:.6875rem}
+  .alert-close{width:var(--tap);height:var(--tap)}
 
   /* --- gombok és chipek: kényelmes érintőfelületek --- */
   .btn{min-height:var(--tap);padding:.625rem .875rem;font-size:.8125rem}

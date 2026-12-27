@@ -384,7 +384,7 @@ stage_label() {
         base) echo "Alaprendszer és biztonsági alapok" ;;
         stack) echo "Szolgáltatások (PHP, Apache, DNS, adatbázis, levelezés)" ;;
         agent) echo "DokyPanel agent" ;;
-        panel) echo "DokyPanel panel" ;;
+        panel) echo "DokyPanel (Laravel)" ;;
         web) echo "Webszerver és tanúsítvány" ;;
         mail) echo "Levelezés és webmail" ;;
         *) echo "$1" ;;

@@ -692,7 +692,7 @@ func (a *Agent) handleJobStatus(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusOK, map[string]any{"job": panelJobFromState(st)})
 				return
 			}
-			if job == nil && !st.Running && st.Finished != "" && panelStateFresh(st, 30) {
+			if job == nil && !st.Running && st.Finished != "" && panelStateFresh(st, 5) {
 				writeJSON(w, http.StatusOK, map[string]any{"job": panelJobFromState(st)})
 				return
 			}
