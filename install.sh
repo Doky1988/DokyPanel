@@ -41,14 +41,14 @@ err() { printf '  %s✗ %s%s\n' "$B_RED" "$*" "$B_RESET" >&2; }
 
 install -d -m 0750 /var/log/dokypanel
 
-if ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+if ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v dig >/dev/null 2>&1; then
     msg "Előkészítés: szükséges csomagok telepítése…"
     if ! {
         export DEBIAN_FRONTEND=noninteractive
         apt-get update -qq
-        apt-get install -y -qq git ca-certificates curl
+        apt-get install -y -qq git ca-certificates curl dnsutils
     } >>"$BOOTSTRAP_LOG" 2>&1; then
-        err "A szükséges csomagok (git, curl) telepítése sikertelen. Részletek: $BOOTSTRAP_LOG"
+        err "A szükséges csomagok (git, curl, dnsutils) telepítése sikertelen. Részletek: $BOOTSTRAP_LOG"
         exit 1
     fi
 fi

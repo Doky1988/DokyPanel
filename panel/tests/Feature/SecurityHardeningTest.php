@@ -84,6 +84,47 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('dig +short -x', $common);
         $this->assertStringContainsString('dns_ptr_lookup', $installer);
         $this->assertStringNotContainsString('getent hosts "$pub_ip"', $installer);
+        $this->assertStringNotContainsString('getent ahostsv4', $common);
+        $this->assertStringContainsString('command -v dig', $common);
+    }
+
+    public function test_installer_dns_check_is_deferred_until_dig_is_installed(): void
+    {
+        $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
+        $bootstrap = file_get_contents(base_path('../install.sh'));
+
+        $this->assertStringContainsString('DNS_CHECKED=1', $installer);
+        $this->assertStringContainsString('ellenőrzés a base szakasz után', $installer);
+        $this->assertStringContainsString('$step" == "base" && "$DNS_CHECKED" -eq 0', $installer);
+        $this->assertStringNotContainsString('PTR_CHECKED', $installer);
+        $this->assertStringContainsString('dnsutils', $bootstrap);
+    }
+
+    public function test_installer_avoids_useradd_home_warning(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+
+        $this->assertStringContainsString('useradd --system --no-create-home --home-dir "$STATE_DIR"', $common);
+        $this->assertStringNotContainsString('useradd --system --create-home --home-dir "$STATE_DIR"', $common);
+    }
+
+    public function test_installer_has_ram_aware_tuning_and_smart_swap(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $base = file_get_contents(base_path('../installer/lib/base.sh'));
+        $stack = file_get_contents(base_path('../installer/lib/stack.sh'));
+        $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
+
+        foreach (['system_total_mem_mb', 'swap_target_mb', 'db_buffer_pool_mb', 'apcu_shm_mb', 'SWAP_SIZE_MB="${SWAP_SIZE_MB:-auto}"'] as $needle) {
+            $this->assertStringContainsString($needle, $common);
+        }
+        foreach (['swap_target_mb', 'reserve_mb=$(( total_mb / 10 ))', '91-dokypanel-tuning.conf', 'vm.swappiness = 10', 'tcp_bbr', 'net.ipv4.tcp_congestion_control = bbr', 'modprobe tcp_bbr'] as $needle) {
+            $this->assertStringContainsString($needle, $base);
+        }
+        foreach (['db_buffer_pool_mb', 'innodb_buffer_pool_size = ${db_pool_mb}M', 'apcu_shm_mb', 'apc.shm_size=${apcu_mb}M', 'apc.enable_cli=1', 'KeepAliveTimeout 3', 'a2enconf dokypanel-tuning'] as $needle) {
+            $this->assertStringContainsString($needle, $stack);
+        }
+        $this->assertStringContainsString('swap file size in MB, "auto"', $installer);
     }
 
     public function test_installer_installs_keyhelp_extensions_and_opcache_defaults(): void

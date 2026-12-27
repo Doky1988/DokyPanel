@@ -28,8 +28,8 @@ DEFAULT_PHP=8.4
 # E-mail address for Let's Encrypt expiry notices. Empty = no e-mail.
 LETSENCRYPT_EMAIL=""
 
-# Swap file size in MB (0 disables creating one).
-SWAP_SIZE_MB=2048
+# Swap: "auto" = RAM-arányos (2/4/8 GB), szám = fix MB, 0 = kikapcsolva
+SWAP_SIZE_MB=auto
 
 # Set to yes to skip Let's Encrypt and use self-signed certificates
 # (useful for testing, or when DNS does not point to the server yet).

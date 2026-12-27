@@ -85,8 +85,34 @@ A `/etc/dokypanel/install.conf` egy bash-változókat tartalmazó fájl; a lenti
 | `PHP_EXTS_EXTRA` | további PHP kiterjesztések szóközzel elválasztva (pl. `"pgsql ssh2"`) | üres |
 | `DEFAULT_PHP` | alapértelmezett PHP CLI | `8.4` |
 | `LETSENCRYPT_EMAIL` | e-mail a Let's Encrypt értesítésekhez | üres (e-mail nélküli regisztráció) |
-| `SWAP_SIZE_MB` | swap fájl mérete MB-ban, 0 = nincs | `2048` |
+| `SWAP_SIZE_MB` | swap fájl mérete MB-ban, `auto` = RAM-arányos, `0` = nincs | `auto` |
 | `SKIP_ACME` | `yes` = ne kérjen Let's Encrypt tanúsítványt, önaláírtat használjon | `no` |
+
+### Teljesítmény- és memóriaoptimalizálás
+
+A telepítő a szerver RAM-jához igazítja a fő szolgáltatások memóriahasználatát (a meglévő aktív
+swaphoz nem nyúl, és a szabad lemezterületet is figyeli):
+
+| RAM | Swap (`auto`) | MariaDB InnoDB buffer pool | PHP-FPM `pm.max_children` / site | APCu |
+|---|---|---|---|---|
+| ≤ 2 GB | 2 GB | 256–512 MB | 3 | 64 MB |
+| 2–4 GB | 4 GB | 512 MB–1 GB | 5 | 64 MB |
+| 4–8 GB | 4 GB | 1–2 GB | 6 | 64 MB |
+| 8–16 GB | 8 GB | 2–4 GB | 8 | 128 MB |
+| > 16 GB | 8 GB | 4–8 GB (plafon) | 10 | 128 MB |
+
+- A swap csak akkor készül, ha nincs aktív swap és nincs `/swapfile`; létrehozás előtt legalább
+  a lemez 10%-a (minimum 10 GB) szabad helyet hagy. Ha kevés a hely, a méret csökken, végső
+  esetben a swap kimarad figyelmeztetéssel.
+- A PHP OPcache (128 MB, 10000 fájl, `save_comments=1`), a realpath cache és az APCu minden
+  telepített PHP verzióhoz beáll; az `apc.enable_cli=1` a CLI-ben (Nextcloud `occ`/cron) is él.
+- Az Apache rövid KeepAlive időt (`3s`) használ; a weboldalak limitjei Nextcloud/WordPress-barátok
+  (`memory_limit=1G`, `upload_max_filesize=512M`, `post_max_size=550M`, `max_execution_time=300`).
+- Kernel tuning (`/etc/sysctl.d/91-dokypanel-tuning.conf`): hálózati párhuzamosság, `vm.swappiness=10`,
+  lemez-írás simítás; BBR congestion control csak akkor, ha a kernel `tcp_bbr` modulja elérhető.
+- A rendszerszintű beállítások a `base` és `stack` szakasz újrafuttatásával frissíthetők
+  (pl. RAM-bővítés után); a meglévő weboldalak PHP-FPM poolja a panelen történő újramentéskor
+  kapja meg az új RAM-arányos `pm.max_children` értéket.
 
 ### Ha a DNS még nem a szerverre mutat (vagy teszttelepítés)
 
@@ -104,8 +130,8 @@ illetve tanúsítvány igénylés) vagy a `web`/`mail` szakasz újrafuttatásáv
 
 | Szakasz | Mit telepít / állít be |
 |---|---|
-| `base` | alaprendszer: csomagok, időzóna, swap, sysctl, unattended-upgrades, fail2ban, UFW (22/80/443), `dokypanel` user, könyvtárak, napi mentés timere (02:00) |
-| `stack` | sury PHP 8.4/8.5, Apache + modulok, BIND, MariaDB, ProFTPD, Postfix, Dovecot, Rspamd, ClamAV, Redis, Roundcube, certbot; UFW: FTP és DNS portok |
+| `base` | alaprendszer: csomagok, időzóna, RAM-arányos swap, biztonsági és tuning sysctl (BBR ha támogatott), unattended-upgrades, fail2ban, UFW (22/80/443), `dokypanel` user, könyvtárak, napi mentés timere (02:00) |
+| `stack` | sury PHP 8.4/8.5, Apache + modulok + KeepAlive tuning, BIND, MariaDB (RAM-arányos buffer pool), ProFTPD, Postfix, Dovecot, Rspamd, ClamAV, Redis, Roundcube, certbot; UFW: FTP és DNS portok |
 | `agent` | `dokypanel-agent` (Go) fordítása és systemd szolgáltatásként indítása, agent token |
 | `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, admin fiók (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, PHP-FPM pool, cron |
 | `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), phpMyAdmin alias |

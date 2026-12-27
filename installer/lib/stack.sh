@@ -38,11 +38,16 @@ stage_stack() {
     done
     apt_install -q "${pkgs[@]}"
 
-    # DokyPanel alapértelmezett OPcache és realpath beállítások minden PHP verzióhoz.
+    local mem_mb apcu_mb db_pool_mb
+    mem_mb="$(system_total_mem_mb)"
+    apcu_mb="$(apcu_shm_mb "$mem_mb")"
+    db_pool_mb="$(db_buffer_pool_mb "$mem_mb")"
+
+    # DokyPanel alapértelmezett OPcache, APCu és realpath beállítások minden PHP verzióhoz.
     for v in $PHP_VERSIONS; do
         if [[ -d "/etc/php/${v}/fpm/conf.d" ]]; then
-            write_conf "/etc/php/${v}/fpm/conf.d/99-dokypanel-php.ini" 0644 root:root <<'EOF'
-; DokyPanel – OPcache és realpath alapbeállítások
+            write_conf "/etc/php/${v}/fpm/conf.d/99-dokypanel-php.ini" 0644 root:root <<EOF
+; DokyPanel – OPcache, APCu és realpath alapbeállítások
 opcache.enable=1
 opcache.memory_consumption=128
 opcache.interned_strings_buffer=16
@@ -51,10 +56,19 @@ opcache.save_comments=1
 opcache.revalidate_freq=2
 realpath_cache_size=4096k
 realpath_cache_ttl=600
+apc.shm_size=${apcu_mb}M
+apc.enable_cli=1
 EOF
             if ! systemctl restart "php${v}-fpm" >>"$LOG_FILE" 2>&1; then
                 warn "A php${v}-fpm újraindítása sikertelen a DokyPanel alapbeállítások után"
             fi
+        fi
+        # Az APCu a CLI-ben (Nextcloud occ/cron) is legyen elérhető.
+        if [[ -d "/etc/php/${v}/cli/conf.d" ]]; then
+            write_conf "/etc/php/${v}/cli/conf.d/99-dokypanel-php.ini" 0644 root:root <<'EOF'
+; DokyPanel – APCu a CLI számára (Nextcloud occ/cron)
+apc.enable_cli=1
+EOF
         fi
     done
 
@@ -93,6 +107,15 @@ EOF
         a2dismod "$modname" >>"$LOG_FILE" 2>&1 || true
     done
     a2disconf roundcube >>"$LOG_FILE" 2>&1 || true
+
+    # Rövid KeepAlive: kevesebb tétlen Apache kapcsolat nagy párhuzamosságnál.
+    write_conf /etc/apache2/conf-available/dokypanel-tuning.conf 0644 root:root <<'EOF'
+# DokyPanel – Apache kapcsolatkezelés
+KeepAlive On
+MaxKeepAliveRequests 100
+KeepAliveTimeout 3
+EOF
+    a2enconf dokypanel-tuning >>"$LOG_FILE" 2>&1 || warn "Az Apache dokypanel-tuning konfiguráció engedélyezése sikertelen"
 
     # ---------- BIND ----------
     log "BIND alapkonfiguráció"
@@ -145,14 +168,15 @@ EOF
     run_quiet systemctl restart named
 
     # ---------- MariaDB ----------
-    log "MariaDB alapkonfiguráció"
-    write_conf /etc/mysql/mariadb.conf.d/60-dokypanel.cnf <<'EOF'
+    log "MariaDB alapkonfiguráció (InnoDB buffer pool: ${db_pool_mb} MB, RAM: ${mem_mb} MB)"
+    write_conf /etc/mysql/mariadb.conf.d/60-dokypanel.cnf <<EOF
 # DokyPanel MariaDB beállítások
 [mysqld]
 bind-address = 127.0.0.1
 character-set-server = utf8mb4
 collation-server = utf8mb4_unicode_ci
-innodb_buffer_pool_size = 256M
+# RAM-arányos InnoDB buffer pool (${mem_mb} MB RAM)
+innodb_buffer_pool_size = ${db_pool_mb}M
 EOF
     run_quiet systemctl restart mariadb
 

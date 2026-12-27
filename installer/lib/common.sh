@@ -103,11 +103,10 @@ detect_public_ipv4() {
 
 resolve_ipv4_a() {
     local host="$1"
-    if command -v dig >/dev/null 2>&1; then
-        dig +short A "$host" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || true
-    else
-        getent ahostsv4 "$host" 2>/dev/null | awk '{print $1}' | sort -u || true
-    fi
+    # Never fall back to getent: it reads /etc/hosts and would report 127.0.0.1
+    # for the server's own hostname before the public DNS answer is available.
+    command -v dig >/dev/null 2>&1 || return 0
+    dig +short A "$host" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || true
 }
 
 dns_ptr_lookup() {
@@ -150,7 +149,7 @@ apply_defaults() {
     PHP_EXTS_EXTRA="${PHP_EXTS_EXTRA:-}"
     DEFAULT_PHP="${DEFAULT_PHP:-8.4}"
     LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-}"
-    SWAP_SIZE_MB="${SWAP_SIZE_MB:-2048}"
+    SWAP_SIZE_MB="${SWAP_SIZE_MB:-auto}"
     PANEL_DIR="${PANEL_DIR:-/opt/dokypanel/panel}"
     AGENT_DIR="${AGENT_DIR:-/opt/dokypanel/agent}"
     CONF_DIR="${CONF_DIR:-/etc/dokypanel}"
@@ -158,6 +157,48 @@ apply_defaults() {
     LOG_DIR="${LOG_DIR:-/var/log/dokypanel}"
     ACME_WEBROOT="${ACME_WEBROOT:-/var/lib/acme}"
     SKIP_ACME="${SKIP_ACME:-no}"
+}
+
+# Total physical memory in MiB (conservative fallback if /proc/meminfo is missing).
+system_total_mem_mb() {
+    local kb=""
+    kb="$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || true)"
+    if [[ "$kb" =~ ^[0-9]+$ ]] && (( kb > 0 )); then
+        printf '%d\n' $(( kb / 1024 ))
+    else
+        printf '1024\n'
+    fi
+}
+
+# Automatikus swap méret RAM szerint (MB): 2 GB-ig 2 GB, 8 GB-ig 4 GB, felette 8 GB.
+swap_target_mb() {
+    local mem_mb="${1:-1024}"
+    if (( mem_mb <= 2048 )); then
+        printf '2048\n'
+    elif (( mem_mb <= 8192 )); then
+        printf '4096\n'
+    else
+        printf '8192\n'
+    fi
+}
+
+# MariaDB InnoDB buffer pool: a RAM ~25%-a, 256 MB alsó és 8 GB felső korláttal.
+db_buffer_pool_mb() {
+    local mem_mb="${1:-1024}" pool
+    pool=$(( mem_mb / 4 ))
+    (( pool < 256 )) && pool=256
+    (( pool > 8192 )) && pool=8192
+    printf '%d\n' "$pool"
+}
+
+# APCu shared memory PHP-verziónként: 64 MB kis szerveren, 128 MB nagyon.
+apcu_shm_mb() {
+    local mem_mb="${1:-1024}"
+    if (( mem_mb <= 4096 )); then
+        printf '64\n'
+    else
+        printf '128\n'
+    fi
 }
 
 # ensure_selfsigned_cert HOST – create /etc/ssl/dokypanel/<host>.{crt,key} when missing.
@@ -317,7 +358,9 @@ EOF
 
 ensure_dokypanel_user() {
     if ! id dokypanel >/dev/null 2>&1; then
-        useradd --system --create-home --home-dir "$STATE_DIR" --shell /usr/sbin/nologin --user-group dokypanel
+        # A $STATE_DIR könyvtárat az ensure_layout már létrehozta, ezért nem kérünk
+        # még egy home létrehozást (eltünteti a useradd "directory already exists" figyelmeztetését).
+        useradd --system --no-create-home --home-dir "$STATE_DIR" --shell /usr/sbin/nologin --user-group dokypanel
     fi
 }
 

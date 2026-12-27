@@ -247,9 +247,47 @@ func starterPageHTML(domain string) string {
 	).Replace(starterPageTemplate)
 }
 
-func sitePoolTemplate(p SitePayload) string {
+func systemMemoryMB() int {
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 1024
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(line, "MemTotal:") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				if kb, err := strconv.Atoi(fields[1]); err == nil && kb > 0 {
+					return kb / 1024
+				}
+			}
+		}
+	}
+	return 1024
+}
+
+// phpMaxChildrenForRAM adja a weboldal PHP-FPM pooljának alap pm.max_children értékét.
+func phpMaxChildrenForRAM(memMB int) int {
+	switch {
+	case memMB <= 2048:
+		return 3
+	case memMB <= 4096:
+		return 5
+	case memMB <= 8192:
+		return 6
+	case memMB <= 16384:
+		return 8
+	default:
+		return 10
+	}
+}
+
+func sitePoolTemplate(p SitePayload, maxChildren int) string {
 	docroot := filepath.Join(p.Home, "public")
 	socket := siteSocketPath(p.ID, p.PHPVersion)
+	startServers, maxSpare := 2, 3
+	if maxChildren <= 3 {
+		startServers, maxSpare = 1, 2
+	}
 	return fmt.Sprintf(`; DokyPanel által kezelt PHP-FPM pool – ne szerkeszd kézzel.
 [dokypanel-site-%d]
 user = %s
@@ -260,10 +298,10 @@ listen.group = www-data
 listen.mode = 0660
 
 pm = dynamic
-pm.max_children = 10
-pm.start_servers = 2
+pm.max_children = %d
+pm.start_servers = %d
 pm.min_spare_servers = 1
-pm.max_spare_servers = 3
+pm.max_spare_servers = %d
 pm.max_requests = 500
 
 chdir = %s
@@ -280,7 +318,7 @@ php_admin_value[max_execution_time] = 300
 php_admin_value[max_input_time] = 300
 php_admin_value[max_input_vars] = 5000
 php_admin_flag[expose_php] = off
-`, p.ID, p.User, p.User, socket, p.User, docroot, p.Home, filepath.Join(p.Home, "logs", "php-error.log"))
+`, p.ID, p.User, p.User, socket, p.User, maxChildren, startServers, maxSpare, docroot, p.Home, filepath.Join(p.Home, "logs", "php-error.log"))
 }
 
 func siteVhostTemplate(p SitePayload) string {
@@ -491,7 +529,7 @@ func (a *Agent) handleSiteApply(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := writeFile(poolPath, []byte(sitePoolTemplate(p)), 0644); err != nil {
+	if err := writeFile(poolPath, []byte(sitePoolTemplate(p, phpMaxChildrenForRAM(systemMemoryMB()))), 0644); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "a PHP pool írása sikertelen: %v", err)
 		return
 	}

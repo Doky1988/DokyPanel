@@ -13,13 +13,70 @@ stage_base() {
     ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
     echo "$TIMEZONE" >/etc/timezone
 
-    if [[ "${SWAP_SIZE_MB}" -gt 0 && ! -f /swapfile ]] && ! swapon --show | grep -q .; then
-        log "Swap fájl létrehozása (${SWAP_SIZE_MB} MB)"
-        fallocate -l "${SWAP_SIZE_MB}M" /swapfile || dd if=/dev/zero of=/swapfile bs=1M count="$SWAP_SIZE_MB" status=none
-        chmod 600 /swapfile
-        mkswap /swapfile >>"$LOG_FILE" 2>&1
-        swapon /swapfile
-        grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+    local mem_mb swap_mb free_mb total_mb reserve_mb safe_mb swap_ok=1
+    mem_mb="$(system_total_mem_mb)"
+    if [[ "${SWAP_SIZE_MB}" == "auto" ]]; then
+        swap_mb="$(swap_target_mb "$mem_mb")"
+        log "Swap méret automatikusan: ${swap_mb} MB (RAM: ${mem_mb} MB)"
+    elif [[ "${SWAP_SIZE_MB}" =~ ^[0-9]+$ ]]; then
+        swap_mb="${SWAP_SIZE_MB}"
+    else
+        swap_mb="$(swap_target_mb "$mem_mb")"
+        warn "Érvénytelen SWAP_SIZE_MB érték (${SWAP_SIZE_MB}); automatikus méret: ${swap_mb} MB"
+    fi
+
+    if (( swap_mb == 0 )); then
+        log "Swap létrehozása kikapcsolva (SWAP_SIZE_MB=0)"
+    elif [[ -f /swapfile ]]; then
+        log "A /swapfile már létezik, nem módosítom"
+    elif swapon --show 2>/dev/null | grep -q .; then
+        log "Már van aktív swap a rendszeren, nem hozok létre újat"
+    else
+        free_mb="$(df -Pm / | awk 'NR==2 {print $4}')"
+        total_mb="$(df -Pm / | awk 'NR==2 {print $2}')"
+        if ! [[ "$free_mb" =~ ^[0-9]+$ && "$total_mb" =~ ^[0-9]+$ ]]; then
+            free_mb=0
+            total_mb=0
+        fi
+        reserve_mb=$(( total_mb / 10 ))
+        (( reserve_mb < 10240 )) && reserve_mb=10240
+        if (( swap_mb + reserve_mb > free_mb )); then
+            safe_mb=$(( free_mb - reserve_mb ))
+            (( safe_mb < 0 )) && safe_mb=0
+            safe_mb=$(( safe_mb / 256 * 256 ))
+            if (( safe_mb < 512 )); then
+                warn "Nincs elég szabad hely a swap létrehozásához (szabad: ${free_mb} MB, tartalék: ${reserve_mb} MB) – swap kihagyva."
+                swap_mb=0
+            else
+                warn "Kevés a szabad hely a tervezett ${swap_mb} MB swaphöz; csökkentve ${safe_mb} MB-ra (szabad: ${free_mb} MB, tartalék: ${reserve_mb} MB)."
+                swap_mb="$safe_mb"
+            fi
+        fi
+        if (( swap_mb > 0 )); then
+            log "Swap fájl létrehozása (${swap_mb} MB)"
+            if ! fallocate -l "${swap_mb}M" /swapfile >>"$LOG_FILE" 2>&1; then
+                rm -f /swapfile
+                if ! dd if=/dev/zero of=/swapfile bs=1M count="$swap_mb" status=none >>"$LOG_FILE" 2>&1; then
+                    swap_ok=0
+                fi
+            fi
+            if (( swap_ok == 1 )); then
+                chmod 600 /swapfile >>"$LOG_FILE" 2>&1 || swap_ok=0
+            fi
+            if (( swap_ok == 1 )); then
+                mkswap /swapfile >>"$LOG_FILE" 2>&1 || swap_ok=0
+            fi
+            if (( swap_ok == 1 )); then
+                swapon /swapfile >>"$LOG_FILE" 2>&1 || swap_ok=0
+            fi
+            if (( swap_ok == 1 )); then
+                grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+                log "Swap aktív: ${swap_mb} MB"
+            else
+                rm -f /swapfile
+                warn "A swap fájl létrehozása vagy aktiválása sikertelen (${swap_mb} MB) – a telepítés swap nélkül folytatódik."
+            fi
+        fi
     fi
 
     log "Kernel paraméterek (sysctl)"
@@ -42,6 +99,41 @@ kernel.yama.ptrace_scope = 1
 fs.protected_hardlinks = 1
 fs.protected_symlinks = 1
 EOF
+    write_conf /etc/sysctl.d/91-dokypanel-tuning.conf <<'EOF'
+# DokyPanel – webes szerver kernel tuning
+net.core.somaxconn = 4096
+net.core.netdev_max_backlog = 16384
+net.ipv4.tcp_max_syn_backlog = 4096
+net.ipv4.tcp_fin_timeout = 15
+net.ipv4.tcp_keepalive_time = 300
+net.ipv4.tcp_keepalive_intvl = 30
+net.ipv4.tcp_keepalive_probes = 5
+net.ipv4.tcp_tw_reuse = 1
+net.ipv4.ip_local_port_range = 10240 65000
+net.ipv4.tcp_slow_start_after_idle = 0
+
+vm.swappiness = 10
+vm.vfs_cache_pressure = 50
+vm.dirty_background_ratio = 5
+vm.dirty_ratio = 10
+
+fs.file-max = 200000
+fs.inotify.max_user_watches = 524288
+EOF
+    if command -v modprobe >/dev/null 2>&1 && modprobe tcp_bbr >/dev/null 2>&1; then
+        write_conf /etc/modules-load.d/dokypanel-bbr.conf <<'EOF'
+tcp_bbr
+EOF
+        cat >> /etc/sysctl.d/91-dokypanel-tuning.conf <<'EOF'
+
+# BBR congestion control (csak ha a kernel támogatja)
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+EOF
+        log "BBR congestion control engedélyezve"
+    else
+        log "A tcp_bbr modul nem érhető el, BBR kihagyva"
+    fi
     sysctl --system >>"$LOG_FILE" 2>&1 || warn "sysctl --system részben sikertelen"
 
     log "Automatikus biztonsági frissítések"

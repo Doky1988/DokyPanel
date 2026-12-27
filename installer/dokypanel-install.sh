@@ -51,7 +51,7 @@ Configuration file variables (all optional):
   PHP_EXTS_EXTRA       Extra PHP extensions to install, space separated (e.g. "pgsql ssh2")
   DEFAULT_PHP          default PHP CLI version (default: 8.4)
   LETSENCRYPT_EMAIL    e-mail for Let's Encrypt expiry notices (optional)
-  SWAP_SIZE_MB         swap file size in MB, 0 disables (default: 2048)
+  SWAP_SIZE_MB         swap file size in MB, "auto" = RAM-based (default: auto), 0 disables
   SKIP_ACME            yes = self-signed certificates only (default: no)
 
 The installer is idempotent: stages can be re-run safely and never overwrite existing
@@ -84,7 +84,7 @@ INITIAL_ADMIN_EMAIL=""
 INITIAL_ADMIN_PASSWORD=""
 THICK_RULE="$(printf '━%.0s' {1..64})"
 PREFLIGHT_PUB_IP="$(detect_public_ipv4)"
-PTR_CHECKED=0
+DNS_CHECKED=0
 
 print_thick_rule() { printf '  %s%s%s\n' "${C_TEAL_L}${C_BOLD}" "$THICK_RULE" "$C_RESET"; }
 
@@ -270,23 +270,8 @@ EOF
 fi
 
 # ---------- preflight checks ----------
-# check_ptr_record is used after the base stage when dig was not available yet.
-check_ptr_record() {
-    local pub_ip="${1:-}" ptr="" expected=""
-    [[ -n "$pub_ip" ]] || return 0
-    command -v dig >/dev/null 2>&1 || return 0
-    ptr="$(dns_ptr_lookup "$pub_ip")"
-    expected="${SERVER_HOSTNAME,,}"
-    expected="${expected%.}"
-    if [[ -n "$ptr" && "$ptr" == "$expected" ]]; then
-        printf '    %s✓%s %-20s %s→ %s%s\n' "$C_GREEN" "$C_RESET" "PTR ${pub_ip}" "$C_MUTED" "$ptr" "$C_RESET"
-    else
-        printf '    %s!%s %-20s %s→ %s (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "PTR ${pub_ip}" "$C_MUTED" "${ptr:-nincs}" "$expected" "$C_RESET"
-        remember_warning "A PTR rekord (${ptr:-nincs}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
-    fi
-    PTR_CHECKED=1
-}
-
+# A DNS-ellenőrzés kizárólag valódi DNS-t (dig) használ, soha nem a /etc/hosts-ot.
+# Ha a dig a base szakasz előtt még nincs meg, jelezzük, és a base után futtatjuk le.
 print_dns_check() {
     local expected="${PREFLIGHT_PUB_IP:-}" host="" resolved="" exp_ptr="" ptr="" any_warn=0
     local -a hosts=("$PANEL_HOST" "mail.${SERVER_HOSTNAME}" "$SERVER_HOSTNAME")
@@ -295,6 +280,16 @@ print_dns_check() {
         printf ' %s(elvárt IPv4: %s)%s' "$C_MUTED" "$expected" "$C_RESET"
     fi
     printf '\n\n'
+    if ! command -v dig >/dev/null 2>&1; then
+        for host in "${hosts[@]}"; do
+            printf '    %s·%s %-20s %s→ ellenőrzés a base szakasz után%s\n' "$C_MUTED" "$C_RESET" "$host" "$C_MUTED" "$C_RESET"
+        done
+        if [[ -n "$expected" ]]; then
+            printf '    %s·%s %-20s %s→ ellenőrzés a base szakasz után%s\n' "$C_MUTED" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$C_RESET"
+        fi
+        printf '\n'
+        return 0
+    fi
     for host in "${hosts[@]}"; do
         resolved="$(resolve_ipv4_a "$host" | sort -u | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
         if [[ -z "$expected" ]]; then
@@ -319,22 +314,18 @@ print_dns_check() {
         fi
     done
     if [[ -n "$expected" ]]; then
-        if command -v dig >/dev/null 2>&1; then
-            ptr="$(dns_ptr_lookup "$expected")"
-            exp_ptr="${SERVER_HOSTNAME,,}"
-            exp_ptr="${exp_ptr%.}"
-            if [[ -n "$ptr" && "$ptr" == "$exp_ptr" ]]; then
-                printf '    %s✓%s %-20s %s→ %s%s\n' "$C_GREEN" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$ptr" "$C_RESET"
-            else
-                printf '    %s!%s %-20s %s→ %s (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "PTR ${expected}" "$C_MUTED" "${ptr:-nincs}" "$exp_ptr" "$C_RESET"
-                remember_warning "A PTR rekord (${ptr:-nincs}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
-                any_warn=1
-            fi
-            PTR_CHECKED=1
+        ptr="$(dns_ptr_lookup "$expected")"
+        exp_ptr="${SERVER_HOSTNAME,,}"
+        exp_ptr="${exp_ptr%.}"
+        if [[ -n "$ptr" && "$ptr" == "$exp_ptr" ]]; then
+            printf '    %s✓%s %-20s %s→ %s%s\n' "$C_GREEN" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$ptr" "$C_RESET"
         else
-            printf '    %s·%s %-20s %s→ ellenőrzés a base szakasz után%s\n' "$C_MUTED" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$C_RESET"
+            printf '    %s!%s %-20s %s→ %s (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "PTR ${expected}" "$C_MUTED" "${ptr:-nincs}" "$exp_ptr" "$C_RESET"
+            remember_warning "A PTR rekord (${ptr:-nincs}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
+            any_warn=1
         fi
     fi
+    DNS_CHECKED=1
     if [[ "$any_warn" -eq 1 ]]; then
         printf "\n    %sA hibás vagy hiányzó rekordok miatt a Let's Encrypt igénylés sikertelen lehet;%s\n" "$C_YELLOW" "$C_RESET"
         printf '    %sa telepítő önaláírt tanúsítvánnyal folytatja. A DNS javítása után a tanúsítvány%s\n' "$C_MUTED" "$C_RESET"
@@ -448,8 +439,8 @@ for step in "${_stage_array[@]}"; do
     # shellcheck disable=SC1090
     source "$INSTALLER_DIR/lib/$step.sh"
     "stage_$step"
-    if [[ "$step" == "base" && "$PTR_CHECKED" -eq 0 && -n "${PREFLIGHT_PUB_IP:-}" ]]; then
-        check_ptr_record "$PREFLIGHT_PUB_IP"
+    if [[ "$step" == "base" && "$DNS_CHECKED" -eq 0 ]]; then
+        print_dns_check
     fi
     _stage_elapsed=$(( $(date +%s) - _stage_started ))
     printf '  %s✓%s %s kész (%ds)\n' "$C_GREEN" "$C_RESET" "$_stage_title" "$_stage_elapsed"
