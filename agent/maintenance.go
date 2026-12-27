@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"mime"
 	"net/http"
 	"net/mail"
 	"net/smtp"
@@ -455,19 +454,11 @@ func formatHuTime(iso, fallback string) string {
 	return t.Local().Format("2006. 01. 02. 15:04:05")
 }
 
-// sendLocalMail delivers a plain text mail through the local Postfix (127.0.0.1:25, loopback relay).
-func sendLocalMail(to, subject, body string) error {
+// sendLocalMail delivers a multipart (plain text + HTML) mail through the local
+// Postfix (127.0.0.1:25, loopback relay).
+func sendLocalMail(to, subject, textBody, htmlBody string) error {
 	from, helo := maintenanceFromAddress()
-	var msg strings.Builder
-	fmt.Fprintf(&msg, "From: DokyPanel <%s>\r\n", from)
-	fmt.Fprintf(&msg, "To: <%s>\r\n", to)
-	fmt.Fprintf(&msg, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", subject))
-	fmt.Fprintf(&msg, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
-	msg.WriteString("MIME-Version: 1.0\r\n")
-	msg.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
-	msg.WriteString("Content-Transfer-Encoding: 8bit\r\n")
-	msg.WriteString("Auto-Submitted: auto-generated\r\n\r\n")
-	msg.WriteString(strings.ReplaceAll(body, "\n", "\r\n"))
+	msg := buildMimeMessage(from, to, subject, textBody, htmlBody, time.Now())
 
 	c, err := smtp.Dial("127.0.0.1:25")
 	if err != nil {
@@ -485,7 +476,7 @@ func sendLocalMail(to, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write([]byte(msg.String())); err != nil {
+	if _, err := w.Write([]byte(msg)); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {
@@ -724,8 +715,8 @@ func maintenanceRun(cfg MaintenanceConfig, trigger string) (map[string]any, erro
 
 	// 9) értesítés
 	if shouldNotify(cfg, &res) {
-		subject, body := buildMaintenanceEmail(&res, maintenancePanelURL())
-		if err := maintSendMail(cfg.NotifyEmail, subject, body); err != nil {
+		subject, textBody, htmlBody := buildMaintenanceEmailParts(&res, maintenancePanelURL())
+		if err := maintSendMail(cfg.NotifyEmail, subject, textBody, htmlBody); err != nil {
 			res.EmailError = err.Error()
 			logf("e-mail küldés sikertelen: %v", err)
 		} else {
@@ -862,13 +853,8 @@ func (a *Agent) handleMaintenanceTestEmail(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "nincs beállítva értesítési e-mail cím"})
 		return
 	}
-	url := maintenancePanelURL()
-	body := "DokyPanel teszt e-mail\n\nEz egy teszt üzenet a DokyPanel karbantartási értesítéseihez.\n" +
-		"Ha megkaptad, az értesítések működnek: a karbantartás eredményéről (frissítések, hibák, újraindítás szükséges) ide fogsz értesítést kapni.\n"
-	if url != "" {
-		body += "\nPanel: " + url + "\n"
-	}
-	if err := maintSendMail(cfg.NotifyEmail, "DokyPanel teszt e-mail", body); err != nil {
+	subject, textBody, htmlBody := buildTestEmailParts(maintenancePanelURL())
+	if err := maintSendMail(cfg.NotifyEmail, subject, textBody, htmlBody); err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}

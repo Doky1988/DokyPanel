@@ -148,7 +148,11 @@ class MaintenanceController extends Controller
                 'A teszt e-mail elküldve a következő címre: '.($res['to'] ?? '?').'. Nézd meg a postaládát (és a spam mappát is).');
         }
 
-        return back()->with('error',
-            'A teszt e-mail nem küldhető el: '.($res['error'] ?? 'ismeretlen hiba').'. Előbb mentsd el az értesítési e-mail címet.');
+        $error = (string) ($res['error'] ?? 'ismeretlen hiba');
+        if ($error === 'nincs beállítva értesítési e-mail cím') {
+            $error .= '. Előbb mentsd el az értesítési e-mail címet';
+        }
+
+        return back()->with('error', 'A teszt e-mail nem küldhető el: '.$error.'.');
     }
 }

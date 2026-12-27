@@ -245,10 +245,12 @@ func TestMaintenanceHistoryKeepsLastThirty(t *testing.T) {
 }
 
 type maintFlowRecorder struct {
-	order   []string
-	mailTo  string
-	mailSub string
-	mailCnt int
+	order    []string
+	mailTo   string
+	mailSub  string
+	mailText string
+	mailHTML string
+	mailCnt  int
 }
 
 func maintenanceStubs(t *testing.T, rec *maintFlowRecorder) {
@@ -270,9 +272,10 @@ func maintenanceStubs(t *testing.T, rec *maintFlowRecorder) {
 		rec.order = append(rec.order, "health")
 		return HealthReport{OK: true, ServicesTotal: 9, ServicesActive: 9, Problems: []string{}, PHPPools: map[string]string{"8.4": "active"}, PanelHTTP: 200, WebmailHTTP: 200, ApacheConfigTest: true}
 	}
-	maintSendMail = func(to, subject, body string) error {
+	maintSendMail = func(to, subject, textBody, htmlBody string) error {
 		rec.order = append(rec.order, "mail")
-		rec.mailTo, rec.mailSub, rec.mailCnt = to, subject, rec.mailCnt+1
+		rec.mailTo, rec.mailSub, rec.mailText, rec.mailHTML = to, subject, textBody, htmlBody
+		rec.mailCnt++
 		return nil
 	}
 }
@@ -305,6 +308,9 @@ func TestMaintenanceRunSuccessFlow(t *testing.T) {
 	}
 	if rec.mailTo != "admin@example.com" || !strings.Contains(rec.mailSub, "kész – 1 csomag frissítve, phpMyAdmin 5.2.4") {
 		t.Fatalf("mail = %q -> %q", rec.mailTo, rec.mailSub)
+	}
+	if !strings.Contains(rec.mailText, "DokyPanel automatikus karbantartás") || !strings.Contains(rec.mailHTML, "<!doctype html>") || !strings.Contains(rec.mailHTML, "A karbantartás elkészült") {
+		t.Fatalf("mail parts wrong: text=%q html=%q", rec.mailText, rec.mailHTML)
 	}
 
 	last, history := loadMaintenanceState()
@@ -552,10 +558,13 @@ func TestMaintenanceTestEmailEndpoint(t *testing.T) {
 	a := &Agent{jobs: newJobRunner()}
 
 	sentTo := ""
-	maintSendMail = func(to, subject, body string) error {
+	maintSendMail = func(to, subject, textBody, htmlBody string) error {
 		sentTo = to
-		if subject != "DokyPanel teszt e-mail" || !strings.Contains(body, "teszt üzenet") {
+		if subject != "DokyPanel teszt e-mail" || !strings.Contains(textBody, "teszt üzenet") || !strings.Contains(textBody, "Feladó:") {
 			return errors.New("bad test mail content")
+		}
+		if !strings.Contains(htmlBody, "A levelezés beállítása működik") || !strings.Contains(htmlBody, "DokyPanel") {
+			return errors.New("bad test mail HTML")
 		}
 		return nil
 	}
@@ -574,7 +583,7 @@ func TestMaintenanceTestEmailEndpoint(t *testing.T) {
 		t.Fatalf("test email: %d %s (%q)", rec.Code, rec.Body.String(), sentTo)
 	}
 	// SMTP hiba
-	maintSendMail = func(to, subject, body string) error { return errors.New("kapcsolat megtagadva") }
+	maintSendMail = func(to, subject, textBody, htmlBody string) error { return errors.New("kapcsolat megtagadva") }
 	rec = httptest.NewRecorder()
 	a.handleMaintenanceTestEmail(rec, httptest.NewRequest(http.MethodPost, "/v1/system/maintenance/test-email", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "kapcsolat megtagadva") {

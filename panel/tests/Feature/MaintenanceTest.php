@@ -240,6 +240,13 @@ class MaintenanceTest extends TestCase
         $this->actingAs($this->user)->from('/karbantartas')->post('/karbantartas/teszt-email')
             ->assertRedirect('/karbantartas')->assertSessionHas('error');
         $this->assertStringContainsString('nem érhető el', (string) session('error'));
+        $this->assertStringNotContainsString('mentsd el', (string) session('error'));
+
+        $this->agent->testEmailResult = ['ok' => false, 'error' => 'nincs beállítva értesítési e-mail cím'];
+        $this->actingAs($this->user)->from('/karbantartas')->post('/karbantartas/teszt-email')
+            ->assertRedirect('/karbantartas')->assertSessionHas('error');
+        $this->assertStringContainsString('nincs beállítva értesítési e-mail cím', (string) session('error'));
+        $this->assertStringContainsString('Előbb mentsd el az értesítési e-mail címet', (string) session('error'));
     }
 
     // ---------- befejezett feladat naplózása ----------
