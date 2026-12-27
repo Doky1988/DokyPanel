@@ -23,6 +23,9 @@ use App\Http\Controllers\SystemLogController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Session\Middleware\AuthenticateSession;
 
+// A karbantartási oldal ezt kérdezi: 503 a frissítés alatt, 204 után.
+Route::get('/dokypanel-maintenance-status', [MaintenanceController::class, 'status']);
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');

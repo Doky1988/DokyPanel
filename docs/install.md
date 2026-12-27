@@ -172,7 +172,9 @@ git pull                                      # vagy az új csomag kicsomagolás
 - **Frissítések:** a Debian és a Sury PHP biztonsági frissítéseit az `unattended-upgrades` naponta telepíti;
   a szerver soha nem indul újra magától. A maradék csomagfrissítést (előtte automatikus biztonsági mentéssel)
   és a phpMyAdmin frissítését a panel „Rendszerállapot” oldalán lehet indítani, utóellenőrzéssel; a
-  phpMyAdmin hiba esetén automatikusan visszaáll a korábbi verzióra.
+  phpMyAdmin hiba esetén automatikusan visszaáll a korábbi verzióra. A panel önfrissítése közben márkázott
+  karbantartási oldal jelenik meg, amely a frissítés (vagy rollback) befejezése után automatikusan
+  visszatölti az eredeti oldalt.
 - **SSH:** a telepítő nem módosítja az SSH beállításait; a Rendszerállapot oldal jelzi, ha root- vagy
   jelszavas belépés engedélyezett.
 

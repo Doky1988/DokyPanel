@@ -165,9 +165,20 @@
     var jobElapsed = jobPoll.querySelector('[data-job-elapsed]');
     var pollJob = function () {
       fetch(jobUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
-        .then(function (response) { return response.json(); })
+        .then(function (response) {
+          var contentType = response.headers.get('content-type') || '';
+          if (response.status === 503 || contentType.indexOf('application/json') === -1) {
+            /* A panel frissítése közben a karbantartási oldalra váltunk. */
+            window.location.reload();
+            return null;
+          }
+          return response.json();
+        })
         .then(function (data) {
-          if (data && data.job && data.job.running) {
+          if (!data) {
+            return;
+          }
+          if (data.job && data.job.running) {
             if (jobElapsed) {
               jobElapsed.textContent = 'Fut: ' + (data.elapsed || 0) + ' mp · az oldal automatikusan frissül, amikor elkészült.';
             }

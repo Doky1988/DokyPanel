@@ -95,10 +95,18 @@ EOF
         AllowOverride None
         Require all granted
         RewriteEngine On
+
+        # Önfrissítés alatt statikus karbantartási oldal, PHP/Laravel nélkül is működik.
+        RewriteCond ${PANEL_DIR}/storage/framework/down -f
+        RewriteCond %{REQUEST_URI} !^/dokypanel-maintenance\\.html$
+        RewriteRule ^ - [R=503,L]
+
         RewriteCond %{REQUEST_FILENAME} !-f
         RewriteCond %{REQUEST_FILENAME} !-d
         RewriteRule ^ index.php [L]
     </Directory>
+
+    ErrorDocument 503 /dokypanel-maintenance.html
 
     # PWA: a service worker és a manifest mindig frissen ellenőrződik a böngészőben
     <IfModule mod_headers.c>
@@ -111,6 +119,9 @@ EOF
         </Files>
         <Files "offline.html">
             Header set Cache-Control "no-cache"
+        </Files>
+        <Files "dokypanel-maintenance.html">
+            Header set Cache-Control "no-store"
         </Files>
     </IfModule>
 

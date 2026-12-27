@@ -9,10 +9,16 @@ use App\Services\JobLogger;
 use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class MaintenanceController extends Controller
 {
+    public function status(): Response
+    {
+        return response()->noContent();
+    }
+
     public function index(AgentClient $agent): View
     {
         $maint = null;
