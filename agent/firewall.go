@@ -261,6 +261,7 @@ func (a *Agent) handleFirewallAdd(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	defer a.invalidateCaches()
 	var req struct {
 		Action string `json:"action"`
 		Port   string `json:"port"`
@@ -294,6 +295,7 @@ func (a *Agent) handleFirewallUpdate(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	defer a.invalidateCaches()
 	var req struct {
 		Number int    `json:"number"`
 		Action string `json:"action"`
@@ -504,6 +506,7 @@ func (a *Agent) handleFirewallDelete(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	defer a.invalidateCaches()
 	var req struct {
 		Number int `json:"number"`
 	}

@@ -190,6 +190,7 @@ func (a *Agent) handleBackupRun(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	defer a.invalidateCaches()
 	m, err := runBackup()
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "a mentés sikertelen: %v", err)
@@ -211,6 +212,7 @@ func (a *Agent) handleBackupDelete(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	defer a.invalidateCaches()
 	var req struct {
 		ID string `json:"id"`
 	}
@@ -236,6 +238,7 @@ func (a *Agent) handleBackupRestore(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	defer a.invalidateCaches()
 	var req struct {
 		ID    string   `json:"id"`
 		Parts []string `json:"parts"`

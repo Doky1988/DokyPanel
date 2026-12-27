@@ -58,6 +58,14 @@ type Agent struct {
 	appInfoStamp   appVersionStamp
 	appInfoExpires time.Time
 
+	checkMu      sync.Mutex
+	checkCache   map[string]any
+	checkExpires time.Time
+
+	maintMu      sync.Mutex
+	maintCache   map[string]any
+	maintExpires time.Time
+
 	reloadMu       sync.Mutex
 	reloadTimer    *time.Timer
 	pendingReloads map[string]bool
@@ -143,6 +151,7 @@ func (a *Agent) serve() error {
 	mux := http.NewServeMux()
 	a.routes(mux)
 	go a.cpuSampler()
+	go a.warmVersionCaches()
 	go a.updatePoller()
 
 	srv := &http.Server{

@@ -120,6 +120,12 @@ func (a *Agent) invalidateCaches() {
 	a.appInfoMu.Lock()
 	a.appInfoExpires = time.Time{}
 	a.appInfoMu.Unlock()
+	a.checkMu.Lock()
+	a.checkExpires = time.Time{}
+	a.checkMu.Unlock()
+	a.maintMu.Lock()
+	a.maintExpires = time.Time{}
+	a.maintMu.Unlock()
 	if a.cache != nil {
 		a.cache.invalidate()
 	}

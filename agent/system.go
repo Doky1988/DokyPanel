@@ -5,10 +5,23 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 var installedAtFile = "/var/lib/dokypanel/installed-at"
+
+const systemCheckCacheTTL = 30 * time.Second
+
+// A lassú rendszerellenőrző próbák külön goroutine-ban futnak, és a rendszerállapot
+// oldal számára rövid ideig cache-eljük az összesített eredményt.
+var (
+	systemSSHConfigFn = sshEffectiveConfig
+	systemUpdatesFn   = simulateUpgrades
+	systemFirewallFn  = firewallSnapshot
+	systemFail2banFn  = fail2banSummary
+	systemBackupsFn   = listBackups
+)
 
 type UpdateInfo struct {
 	Total    int      `json:"total"`
@@ -83,20 +96,7 @@ type Fail2banJail struct {
 	TotalBanned int    `json:"total_banned"`
 }
 
-func (a *Agent) handleSystemCheck(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	res := map[string]any{}
-	res["time"] = time.Now().Format(time.RFC3339)
-	res["installed_at"] = readInstalledAt()
-
-	_, rebootErr := os.Stat("/var/run/reboot-required")
-	res["reboot_required"] = rebootErr == nil
-
-	// SSH effective configuration
+func sshEffectiveConfig() map[string]string {
 	ssh := map[string]string{}
 	if out, err := runCmd(10*time.Second, "sshd", "-T"); err == nil {
 		for _, line := range strings.Split(out, "\n") {
@@ -109,55 +109,127 @@ func (a *Agent) handleSystemCheck(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	res["ssh"] = ssh
+	return ssh
+}
 
-	// Pending package updates (simulation, no lock needed)
-	updates, _ := simulateUpgrades()
-	res["updates"] = updates
-
-	// Firewall summary
-	fwEnabled, rules := firewallSnapshot()
-	res["firewall"] = map[string]any{"enabled": fwEnabled, "rules": len(rules)}
-
-	// fail2ban summary
+// fail2banSummary reads the jail list and queries all jail counters in parallel,
+// avoiding a sequence of separate Python startups per jail.
+func fail2banSummary() ([]Fail2banJail, int) {
 	jails := []Fail2banJail{}
-	bannedTotal := 0
-	if out, err := runCmd(10*time.Second, "fail2ban-client", "status"); err == nil {
-		for _, line := range strings.Split(out, "\n") {
-			if !strings.Contains(line, "Jail list:") {
-				continue
-			}
-			part := strings.SplitN(line, "Jail list:", 2)[1]
-			for _, j := range strings.Split(part, ",") {
-				name := strings.TrimSpace(j)
-				if name == "" {
-					continue
-				}
-				jail := Fail2banJail{Name: name}
-				if so, err := runCmd(5*time.Second, "fail2ban-client", "status", name); err == nil {
-					for _, sl := range strings.Split(so, "\n") {
-						sl = strings.TrimSpace(sl)
-						if strings.HasPrefix(sl, "Currently banned:") {
-							jail.Banned, _ = strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(sl, "Currently banned:")))
-						}
-						if strings.HasPrefix(sl, "Total banned:") {
-							jail.TotalBanned, _ = strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(sl, "Total banned:")))
-						}
-					}
-				}
-				bannedTotal += jail.Banned
-				jails = append(jails, jail)
+	out, _ := runCmd(10*time.Second, "fail2ban-client", "status")
+	names := []string{}
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "Jail list:") {
+			continue
+		}
+		part := strings.SplitN(line, "Jail list:", 2)[1]
+		for _, j := range strings.Split(part, ",") {
+			if name := strings.TrimSpace(j); name != "" {
+				names = append(names, name)
 			}
 		}
 	}
-	res["fail2ban"] = map[string]any{"jails": jails, "banned": bannedTotal}
+	if len(names) == 0 {
+		return jails, 0
+	}
+	jails = make([]Fail2banJail, len(names))
+	var wg sync.WaitGroup
+	for i, name := range names {
+		jails[i].Name = name
+		wg.Add(1)
+		go func(idx int, name string) {
+			defer wg.Done()
+			so, err := runCmd(5*time.Second, "fail2ban-client", "status", name)
+			if err != nil {
+				return
+			}
+			for _, sl := range strings.Split(so, "\n") {
+				sl = strings.TrimSpace(sl)
+				if strings.HasPrefix(sl, "Currently banned:") {
+					jails[idx].Banned, _ = strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(sl, "Currently banned:")))
+				}
+				if strings.HasPrefix(sl, "Total banned:") {
+					jails[idx].TotalBanned, _ = strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(sl, "Total banned:")))
+				}
+			}
+		}(i, name)
+	}
+	wg.Wait()
+	bannedTotal := 0
+	for _, j := range jails {
+		bannedTotal += j.Banned
+	}
+	return jails, bannedTotal
+}
 
-	backups := listBackups()
+func collectSystemCheck() map[string]any {
+	res := map[string]any{
+		"time":         time.Now().Format(time.RFC3339),
+		"installed_at": readInstalledAt(),
+	}
+	_, rebootErr := os.Stat("/var/run/reboot-required")
+	res["reboot_required"] = rebootErr == nil
+
+	var (
+		ssh         map[string]string
+		updates     UpdateInfo
+		fwEnabled   bool
+		fwRules     []FirewallRule
+		jails       []Fail2banJail
+		bannedTotal int
+		backups     []BackupManifest
+	)
+	var wg sync.WaitGroup
+	wg.Add(5)
+	go func() { defer wg.Done(); ssh = systemSSHConfigFn() }()
+	go func() { defer wg.Done(); updates, _ = systemUpdatesFn() }()
+	go func() { defer wg.Done(); fwEnabled, fwRules = systemFirewallFn() }()
+	go func() { defer wg.Done(); jails, bannedTotal = systemFail2banFn() }()
+	go func() { defer wg.Done(); backups = systemBackupsFn() }()
+	wg.Wait()
+
+	if ssh == nil {
+		ssh = map[string]string{}
+	}
+	if updates.List == nil {
+		updates.List = []string{}
+	}
+	if updates.HeldBack == nil {
+		updates.HeldBack = []string{}
+	}
+	if jails == nil {
+		jails = []Fail2banJail{}
+	}
+	res["ssh"] = ssh
+	res["updates"] = updates
+	res["firewall"] = map[string]any{"enabled": fwEnabled, "rules": len(fwRules)}
+	res["fail2ban"] = map[string]any{"jails": jails, "banned": bannedTotal}
 	last := ""
 	if len(backups) > 0 {
 		last = backups[0].CreatedAt
 	}
 	res["backups"] = map[string]any{"count": len(backups), "last": last}
+	return res
+}
 
-	writeJSON(w, http.StatusOK, res)
+func (a *Agent) systemCheck(force bool) map[string]any {
+	a.checkMu.Lock()
+	defer a.checkMu.Unlock()
+	if !force && time.Now().Before(a.checkExpires) && a.checkCache != nil {
+		return a.checkCache
+	}
+	data := collectSystemCheck()
+	a.checkCache = data
+	a.checkExpires = time.Now().Add(systemCheckCacheTTL)
+	return data
+}
+
+func (a *Agent) handleSystemCheck(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	refresh := r.URL.Query().Get("refresh")
+	force := refresh == "1" || refresh == "true"
+	writeJSON(w, http.StatusOK, a.systemCheck(force))
 }

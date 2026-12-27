@@ -45,6 +45,16 @@ var (
 	maintSendMail  = sendLocalMail
 )
 
+const maintenanceInfoCacheTTL = 10 * time.Second
+
+var maintenanceTimerStatusFn = func() string {
+	timer := "unknown"
+	if out, _ := runCmd(5*time.Second, "systemctl", "is-active", "dokypanel-maintenance.timer"); strings.TrimSpace(out) != "" {
+		timer = strings.TrimSpace(out)
+	}
+	return timer
+}
+
 // ---------- beállítások (/etc/dokypanel/updates.conf) ----------
 
 type MaintenanceConfig struct {
@@ -761,22 +771,32 @@ func runMaintenanceCLI(logger *log.Logger) {
 
 // ---------- HTTP végpontok ----------
 
+func (a *Agent) maintenanceInfo(force bool) map[string]any {
+	a.maintMu.Lock()
+	defer a.maintMu.Unlock()
+	if !force && time.Now().Before(a.maintExpires) && a.maintCache != nil {
+		return a.maintCache
+	}
+	last, history := loadMaintenanceState()
+	data := map[string]any{
+		"config":  loadMaintenanceConfig(),
+		"last":    last,
+		"history": history,
+		"timer":   maintenanceTimerStatusFn(),
+	}
+	a.maintCache = data
+	a.maintExpires = time.Now().Add(maintenanceInfoCacheTTL)
+	return data
+}
+
 func (a *Agent) handleMaintenanceInfo(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	last, history := loadMaintenanceState()
-	timer := "unknown"
-	if out, _ := runCmd(5*time.Second, "systemctl", "is-active", "dokypanel-maintenance.timer"); strings.TrimSpace(out) != "" {
-		timer = strings.TrimSpace(out)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"config":  loadMaintenanceConfig(),
-		"last":    last,
-		"history": history,
-		"timer":   timer,
-	})
+	refresh := r.URL.Query().Get("refresh")
+	force := refresh == "1" || refresh == "true"
+	writeJSON(w, http.StatusOK, a.maintenanceInfo(force))
 }
 
 func (a *Agent) handleMaintenanceConfig(w http.ResponseWriter, r *http.Request) {
@@ -806,6 +826,7 @@ func (a *Agent) handleMaintenanceConfig(w http.ResponseWriter, r *http.Request) 
 		out["timer_ok"] = false
 		out["timer_error"] = err.Error()
 	}
+	a.invalidateCaches()
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -827,6 +848,7 @@ func (a *Agent) handleMaintenanceRun(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusConflict, "már fut egy karbantartási feladat")
 		return
 	}
+	a.invalidateCaches()
 	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "job": st})
 }
 

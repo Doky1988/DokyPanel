@@ -117,10 +117,14 @@ type phpMyAdminRelease struct {
 	Date    string `json:"date"`
 }
 
+const versionFetchFailTTL = 60 * time.Second
+
 type pmaLatestCache struct {
-	mu      sync.Mutex
-	expires time.Time
-	info    phpMyAdminRelease
+	mu        sync.Mutex
+	expires   time.Time
+	failUntil time.Time
+	lastErr   string
+	info      phpMyAdminRelease
 }
 
 var pmaCache = &pmaLatestCache{}
@@ -128,19 +132,31 @@ var pmaCache = &pmaLatestCache{}
 func fetchPmaLatest(force bool) (phpMyAdminRelease, error) {
 	pmaCache.mu.Lock()
 	defer pmaCache.mu.Unlock()
-	if !force && time.Now().Before(pmaCache.expires) && pmaCache.info.Version != "" {
+	now := time.Now()
+	if !force && now.Before(pmaCache.failUntil) && pmaCache.lastErr != "" {
+		return phpMyAdminRelease{}, errors.New(pmaCache.lastErr)
+	}
+	if !force && now.Before(pmaCache.expires) && pmaCache.info.Version != "" {
 		return pmaCache.info, nil
 	}
 	out, err := runCmd(20*time.Second, "curl", "-fsSL", "--max-time", "15", pmaVersionURL)
 	if err != nil {
-		return phpMyAdminRelease{}, errors.New("a phpMyAdmin legújabb verziójának lekérdezése sikertelen (phpmyadmin.net nem érhető el)")
+		msg := "a phpMyAdmin legújabb verziójának lekérdezése sikertelen (phpmyadmin.net nem érhető el)"
+		pmaCache.failUntil = time.Now().Add(versionFetchFailTTL)
+		pmaCache.lastErr = msg
+		return phpMyAdminRelease{}, errors.New(msg)
 	}
 	var info phpMyAdminRelease
 	if err := json.Unmarshal([]byte(out), &info); err != nil || !validPmaVersion(info.Version) {
-		return phpMyAdminRelease{}, errors.New("a phpMyAdmin verzióinformáció értelmezhetetlen")
+		msg := "a phpMyAdmin verzióinformáció értelmezhetetlen"
+		pmaCache.failUntil = time.Now().Add(versionFetchFailTTL)
+		pmaCache.lastErr = msg
+		return phpMyAdminRelease{}, errors.New(msg)
 	}
 	pmaCache.info = info
 	pmaCache.expires = time.Now().Add(6 * time.Hour)
+	pmaCache.failUntil = time.Time{}
+	pmaCache.lastErr = ""
 	return info, nil
 }
 

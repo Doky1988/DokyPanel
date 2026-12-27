@@ -84,9 +84,11 @@ func parsePanelTags(out string) []string {
 }
 
 type panelLatestCache struct {
-	mu      sync.Mutex
-	expires time.Time
-	version string
+	mu        sync.Mutex
+	expires   time.Time
+	failUntil time.Time
+	lastErr   string
+	version   string
 }
 
 var panelCache = &panelLatestCache{}
@@ -96,19 +98,31 @@ var panelCache = &panelLatestCache{}
 func fetchPanelLatest(force bool) (string, error) {
 	panelCache.mu.Lock()
 	defer panelCache.mu.Unlock()
-	if !force && time.Now().Before(panelCache.expires) && panelCache.version != "" {
+	now := time.Now()
+	if !force && now.Before(panelCache.failUntil) && panelCache.lastErr != "" {
+		return "", errors.New(panelCache.lastErr)
+	}
+	if !force && now.Before(panelCache.expires) && panelCache.version != "" {
 		return panelCache.version, nil
 	}
 	out, err := runCmd(25*time.Second, "git", "ls-remote", "--tags", "--refs", panelRepoURL)
 	if err != nil {
-		return "", errors.New("a GitHub kiadások lekérdezése sikertelen")
+		msg := "a GitHub kiadások lekérdezése sikertelen"
+		panelCache.failUntil = time.Now().Add(versionFetchFailTTL)
+		panelCache.lastErr = msg
+		return "", errors.New(msg)
 	}
 	latest := panelLatestFromTags(parsePanelTags(out))
 	if latest == "" {
-		return "", errors.New("még nincs közzétett DokyPanel kiadás")
+		msg := "még nincs közzétett DokyPanel kiadás"
+		panelCache.failUntil = time.Now().Add(versionFetchFailTTL)
+		panelCache.lastErr = msg
+		return "", errors.New(msg)
 	}
 	panelCache.version = latest
 	panelCache.expires = time.Now().Add(6 * time.Hour)
+	panelCache.failUntil = time.Time{}
+	panelCache.lastErr = ""
 	return latest, nil
 }
 
@@ -211,15 +225,22 @@ func (a *Agent) pollPanelLatest() {
 }
 
 func (a *Agent) updatePoller() {
-	timer := time.NewTimer(5 * time.Second)
-	defer timer.Stop()
-	<-timer.C
-	a.pollPanelLatest()
 	ticker := time.NewTicker(panelUpdatePollInterval)
 	defer ticker.Stop()
 	for range ticker.C {
 		a.pollPanelLatest()
 	}
+}
+
+// A külső verzióforrások (phpMyAdmin, Roundcube, GitHub) előmelegítése
+// agent-induláskor, hogy az első Rendszerállapot megnyitás ne várjon hálózatra.
+func (a *Agent) warmVersionCaches() {
+	var wg sync.WaitGroup
+	wg.Add(3)
+	go func() { defer wg.Done(); _, _ = fetchPmaLatest(false) }()
+	go func() { defer wg.Done(); _, _ = fetchRoundcubeLatest(false) }()
+	go func() { defer wg.Done(); _, _ = fetchPanelLatest(false) }()
+	wg.Wait()
 }
 
 func (a *Agent) handlePanelInfo(w http.ResponseWriter, r *http.Request) {

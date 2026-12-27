@@ -55,9 +55,11 @@ type roundcubeRelease struct {
 }
 
 type rcLatestCache struct {
-	mu      sync.Mutex
-	expires time.Time
-	info    roundcubeRelease
+	mu        sync.Mutex
+	expires   time.Time
+	failUntil time.Time
+	lastErr   string
+	info      roundcubeRelease
 }
 
 var rcCache = &rcLatestCache{}
@@ -105,20 +107,31 @@ func parseRoundcubeRelease(data []byte) (roundcubeRelease, error) {
 func fetchRoundcubeLatest(force bool) (roundcubeRelease, error) {
 	rcCache.mu.Lock()
 	defer rcCache.mu.Unlock()
-	if !force && time.Now().Before(rcCache.expires) && rcCache.info.Version != "" {
+	now := time.Now()
+	if !force && now.Before(rcCache.failUntil) && rcCache.lastErr != "" {
+		return roundcubeRelease{}, errors.New(rcCache.lastErr)
+	}
+	if !force && now.Before(rcCache.expires) && rcCache.info.Version != "" {
 		return rcCache.info, nil
 	}
 	out, err := runCmd(20*time.Second, "curl", "-fsSL", "--max-time", "15",
 		"-H", "Accept: application/vnd.github+json", "-H", "User-Agent: dokypanel", rcLatestURL)
 	if err != nil {
-		return roundcubeRelease{}, errors.New("a Roundcube legújabb verziójának lekérdezése sikertelen (GitHub nem érhető el)")
+		msg := "a Roundcube legújabb verziójának lekérdezése sikertelen (GitHub nem érhető el)"
+		rcCache.failUntil = time.Now().Add(versionFetchFailTTL)
+		rcCache.lastErr = msg
+		return roundcubeRelease{}, errors.New(msg)
 	}
 	info, err := parseRoundcubeRelease([]byte(out))
 	if err != nil {
+		rcCache.failUntil = time.Now().Add(versionFetchFailTTL)
+		rcCache.lastErr = err.Error()
 		return roundcubeRelease{}, err
 	}
 	rcCache.info = info
 	rcCache.expires = time.Now().Add(6 * time.Hour)
+	rcCache.failUntil = time.Time{}
+	rcCache.lastErr = ""
 	return info, nil
 }
 
