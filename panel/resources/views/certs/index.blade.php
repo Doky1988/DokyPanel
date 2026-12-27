@@ -14,7 +14,7 @@
     <div class="toolbar">
         <div>
             <div class="card-title"><svg class="ic"><use href="#i-shield-check"></use></svg>Tanúsítványok</div>
-            <div class="card-sub">A panel és a weboldalak tanúsítványai a certbot kezelésében; a megújításról a certbot.timer gondoskodik</div>
+            <div class="card-sub">A panel, a weboldalak és a ProFTPD FTPS tanúsítványai a certbot kezelésében; a megújításról a certbot.timer gondoskodik</div>
         </div>
         <div class="grow"></div>
         <a class="btn" href="{{ route('sites.index') }}"><svg class="ic"><use href="#i-globe"></use></svg>Weboldalak</a>
@@ -31,7 +31,7 @@
                             <div class="domain-cell">
                                 <span class="site-avatar sa-teal"><svg class="ic"><use href="#i-lock"></use></svg></span>
                                 <div>
-                                    <div class="domain-name">{{ $cert['name'] }}</div>
+                                    <div class="domain-name">{{ $cert['name'] === 'dokypanel-ftp' ? 'ProFTPD (FTPS)' : $cert['name'] }}</div>
                                     <div class="domain-path">{{ $cert['valid'] ? 'érvényes' : 'lejárt / nem érvényes' }}</div>
                                 </div>
                             </div>
@@ -63,5 +63,5 @@
         <span>Let’s Encrypt · HTTP-01 webroot kihívás · automatikus megújítás</span>
     </div>
 </div>
-<p class="note">A tanúsítványok megújítását a <span class="mono">certbot.timer</span> végzi; megújításkor az Apache automatikusan újratöltődik. A „Megújítás ellenőrzése” gomb a certbot-ot futtatja az adott tanúsítványra: ha még nem járt le, nem történik változás.</p>
+<p class="note">A tanúsítványok megújítását a <span class="mono">certbot.timer</span> végzi; megújításkor az Apache és a ProFTPD automatikusan újratöltődik. A „Megújítás ellenőrzése” gomb a certbot-ot futtatja az adott tanúsítványra: ha még nem járt le, nem történik változás.</p>
 @endsection

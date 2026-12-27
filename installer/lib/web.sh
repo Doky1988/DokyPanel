@@ -169,15 +169,90 @@ EOF
     a2ensite dokypanel >>"$LOG_FILE" 2>&1
     apache2ctl configtest >>"$LOG_FILE" 2>&1 || die "apache2ctl configtest hiba (TLS vhost)"
 
-    # Reload Apache whenever certbot renews a certificate.
+    # Reload Apache and sync the ProFTPD FTPS certificate whenever certbot renews a certificate.
     install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
     write_conf /etc/letsencrypt/renewal-hooks/deploy/reload-apache.sh 0755 root:root <<'EOF'
 #!/bin/sh
 systemctl reload apache2
 EOF
+    write_conf /etc/letsencrypt/renewal-hooks/deploy/reload-proftpd.sh 0755 root:root <<'EOF'
+#!/bin/sh
+# DokyPanel – a megújult Let's Encrypt FTPS tanúsítvány telepítése a ProFTPD-hez.
+set -eu
+
+src_dir="/etc/letsencrypt/live/dokypanel-ftp"
+dst_dir="/etc/proftpd/tls"
+[ -s "$src_dir/fullchain.pem" ] && [ -s "$src_dir/privkey.pem" ] || exit 0
+[ -f /etc/proftpd/proftpd.conf ] || exit 0
+
+# Csak érvényes, egymáshoz tartozó cert + kulcs párost telepítünk.
+openssl x509 -in "$src_dir/fullchain.pem" -noout >/dev/null 2>&1 || exit 0
+openssl pkey -in "$src_dir/privkey.pem" -noout >/dev/null 2>&1 || exit 0
+cert_pub="$(openssl x509 -in "$src_dir/fullchain.pem" -pubkey -noout)"
+key_pub="$(openssl pkey -in "$src_dir/privkey.pem" -pubout)"
+[ "$cert_pub" = "$key_pub" ] || exit 0
+
+changed=0
+if ! cmp -s "$src_dir/fullchain.pem" "$dst_dir/ftp.crt" || ! cmp -s "$src_dir/privkey.pem" "$dst_dir/ftp.key"; then
+    install -d -m 0750 -o proftpd -g nogroup "$dst_dir"
+    install -m 0644 -o proftpd -g nogroup "$src_dir/fullchain.pem" "$dst_dir/ftp.crt.new"
+    install -m 0640 -o proftpd -g nogroup "$src_dir/privkey.pem" "$dst_dir/ftp.key.new"
+    mv -f "$dst_dir/ftp.crt.new" "$dst_dir/ftp.crt"
+    mv -f "$dst_dir/ftp.key.new" "$dst_dir/ftp.key"
+    changed=1
+fi
+[ "$changed" -eq 1 ] || exit 0
+
+if command -v proftpd >/dev/null 2>&1 && proftpd -t >/dev/null 2>&1; then
+    systemctl try-restart proftpd >/dev/null 2>&1 || true
+fi
+exit 0
+EOF
+
+    if systemctl list-unit-files certbot.timer 2>/dev/null | grep -q '^certbot\.timer'; then
+        systemctl enable --now certbot.timer >>"$LOG_FILE" 2>&1 || warn "A certbot.timer engedélyezése sikertelen – az automatikus tanúsítvány-megújítás nem fut."
+    fi
 
     run_quiet systemctl reload apache2
     sleep 1
+
+    # ProFTPD FTPS: külön RSA tanúsítvány a szerver hosztnévre. Nem a weboldal
+    # certjét használjuk, mert az lehet ECDSA vagy más domainekre szól.
+    local ftp_cert_name="dokypanel-ftp"
+    local ftp_cert_dir="/etc/letsencrypt/live/${ftp_cert_name}"
+    local ftp_cert_full="${ftp_cert_dir}/fullchain.pem"
+    local ftp_cert_key="${ftp_cert_dir}/privkey.pem"
+
+    if [[ ! -s "$ftp_cert_full" || ! -s "$ftp_cert_key" ]]; then
+        if [[ "$SKIP_ACME" != "yes" ]]; then
+            log "Let's Encrypt tanúsítvány igénylése a ProFTPD FTPS-hez (${SERVER_HOSTNAME})"
+            local ftp_args=(certonly --webroot -w "$ACME_WEBROOT" -d "$SERVER_HOSTNAME" --cert-name "$ftp_cert_name" --key-type rsa --non-interactive --agree-tos --keep-until-expiring)
+            if [[ -n "$LETSENCRYPT_EMAIL" ]]; then
+                ftp_args+=(--email "$LETSENCRYPT_EMAIL")
+            else
+                ftp_args+=(--register-unsafely-without-email)
+            fi
+            certbot "${ftp_args[@]}" >>"$LOG_FILE" 2>&1 || warn "A(z) ${SERVER_HOSTNAME} ProFTPD FTPS tanúsítvány igénylése sikertelen (a DNS még nem erre a szerverre mutat?). A ProFTPD önaláírt tanúsítvánnyal folytatja; a 'web' szakasz újrafuttatásával újrapróbálható."
+        else
+            log "ProFTPD: Let's Encrypt igénylés kihagyva (SKIP_ACME=yes) – önaláírt tanúsítvány használata"
+        fi
+    else
+        log "ProFTPD Let's Encrypt tanúsítvány már létezik: ${ftp_cert_dir}"
+    fi
+
+    if [[ -s "$ftp_cert_full" && -s "$ftp_cert_key" ]]; then
+        if [[ -f /etc/proftpd/proftpd.conf ]]; then
+            if /etc/letsencrypt/renewal-hooks/deploy/reload-proftpd.sh; then
+                log "ProFTPD FTPS tanúsítvány beállítva (${SERVER_HOSTNAME}, automatikus megújítás)."
+            else
+                warn "A ProFTPD FTPS tanúsítvány telepítése sikertelen (részletek: ${LOG_FILE})."
+            fi
+        else
+            log "ProFTPD még nincs konfigurálva – az FTPS tanúsítvány a panel szakasz után kerül telepítésre."
+        fi
+    else
+        log "A ProFTPD önaláírt tanúsítvánnyal fut (${SERVER_HOSTNAME})."
+    fi
 
     if curl -fsS -k --max-time 20 --resolve "${PANEL_HOST}:443:127.0.0.1" "https://${PANEL_HOST}/up" >/dev/null 2>&1; then
         log "A panel elérhető: https://${PANEL_HOST}"

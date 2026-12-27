@@ -117,6 +117,7 @@
         <div class="kv"><span class="k">Port</span><span class="v mono">21 (FTPS, AUTH TLS)</span></div>
         <div class="kv"><span class="k">Passzív portok</span><span class="v mono">40110–40210</span></div>
         <div class="kv"><span class="k">Titkosítás</span><span class="v">Kötelező (TLS 1.2 / 1.3)</span></div>
+        <div class="kv"><span class="k">Tanúsítvány</span><span class="v">Let's Encrypt, automatikus megújítással</span></div>
         <div class="kv"><span class="k">Könyvtár</span><span class="v">az FTP fiók közvetlenül a weboldal <span class="mono">public/</span> mappájába lép be (<span class="mono">/var/www/&lt;domain&gt;/public</span>); a <span class="mono">logs/</span> mappa FTP-ről nem érhető el</span></div>
     </div>
 </div>

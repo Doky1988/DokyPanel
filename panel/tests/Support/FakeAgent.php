@@ -102,9 +102,9 @@ class FakeAgent extends AgentClient
         return ['ok' => true];
     }
 
-    public function issueCert(string $domain, array $aliases = []): array
+    public function issueCert(string $domain, array $aliases = [], ?string $certName = null): array
     {
-        $this->calls[] = ['issueCert', $domain, $aliases];
+        $this->calls[] = ['issueCert', $domain, $aliases, $certName];
 
         return ['ok' => true, 'output' => 'success'];
     }

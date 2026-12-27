@@ -82,8 +82,9 @@ func (a *Agent) handleCertIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Domain  string   `json:"domain"`
-		Aliases []string `json:"aliases"`
+		Domain   string   `json:"domain"`
+		Aliases  []string `json:"aliases"`
+		CertName string   `json:"cert_name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "hibás kérés")
@@ -94,9 +95,21 @@ func (a *Agent) handleCertIssue(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "érvénytelen domain")
 		return
 	}
+	certName := strings.TrimSpace(req.CertName)
+	if certName == "" {
+		certName = req.Domain
+	}
+	if !validCertName(certName) {
+		writeJSONError(w, http.StatusBadRequest, "érvénytelen tanúsítványnév")
+		return
+	}
 	args := []string{"certonly", "--webroot", "-w", acmeWebroot,
-		"-d", req.Domain, "--cert-name", req.Domain,
-		"--non-interactive", "--agree-tos", "--register-unsafely-without-email", "--keep-until-expiring"}
+		"-d", req.Domain, "--cert-name", certName}
+	if certName == "dokypanel-ftp" {
+		// A ProFTPD TLSRSACertificateFile beállításához RSA kulcs kell.
+		args = append(args, "--key-type", "rsa")
+	}
+	args = append(args, "--non-interactive", "--agree-tos", "--register-unsafely-without-email", "--keep-until-expiring")
 	seen := map[string]bool{req.Domain: true}
 	for _, alias := range req.Aliases {
 		alias = strings.ToLower(strings.TrimSpace(alias))
@@ -110,7 +123,7 @@ func (a *Agent) handleCertIssue(w http.ResponseWriter, r *http.Request) {
 		seen[alias] = true
 		args = append(args, "-d", alias)
 	}
-	a.logger.Printf("cert issue: %s (aliases: %d)", req.Domain, len(seen)-1)
+	a.logger.Printf("cert issue: %s (cert: %s, aliases: %d)", req.Domain, certName, len(seen)-1)
 	// A certbot hosszan futhat: közben ne törjön ki egy korábban ütemezett
 	// PHP-FPM reload a panelt kiszolgáló kérés alatt.
 	a.pauseReloads()

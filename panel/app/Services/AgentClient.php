@@ -129,12 +129,17 @@ class AgentClient
         return $this->request('POST', '/v1/sites/delete', $payload, 150);
     }
 
-    public function issueCert(string $domain, array $aliases = []): array
+    public function issueCert(string $domain, array $aliases = [], ?string $certName = null): array
     {
-        return $this->request('POST', '/v1/certs/issue', [
+        $payload = [
             'domain' => $domain,
             'aliases' => array_values($aliases),
-        ], 200);
+        ];
+        if ($certName !== null && $certName !== '') {
+            $payload['cert_name'] = $certName;
+        }
+
+        return $this->request('POST', '/v1/certs/issue', $payload, 200);
     }
 
     // ---------- M1: DNS ----------

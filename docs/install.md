@@ -119,10 +119,13 @@ swaphoz nem nyúl, és a szabad lemezterületet is figyeli):
 ### Ha a DNS még nem a szerverre mutat (vagy teszttelepítés)
 
 A `--skip-acme` kapcsolóval (vagy `SKIP_ACME=yes`-sel) a telepítő **önaláírt tanúsítványt** készít a
-panelhez és a webmailhez, és így is teljesen feláll. Ugyanez történik automatikusan, ha a Let's
-Encrypt igénylés nem sikerül (pl. a DNS még nem propagált): a telepítő figyelmeztet és önaláírt
-tanúsítvánnyal folytatja. A rendes tanúsítvány később a DNS beállítása után a panelről (Weboldalak,
-illetve tanúsítvány igénylés) vagy a `web`/`mail` szakasz újrafuttatásával igényelhető.
+panelhez, a webmailhez és a ProFTPD FTPS-hez, és így is teljesen feláll. Ugyanez történik
+automatikusan, ha a Let's Encrypt igénylés nem sikerül (pl. a DNS még nem propagált): a telepítő
+figyelmeztet és önaláírt tanúsítvánnyal folytatja. A rendes tanúsítvány később a DNS beállítása után
+a panelről (Weboldalak, illetve tanúsítvány igénylés) vagy a `web`/`mail` szakasz újrafuttatásával
+igényelhető. A ProFTPD FTPS tanúsítványa a szerver hosztnévre (`SERVER_HOSTNAME`) készül, külön
+`dokypanel-ftp` certként, és a certbot megújításakor a deploy hook automatikusan átmásolja a
+ProFTPD-hez.
 
 ### Szakaszok külön-külön
 
@@ -136,7 +139,7 @@ illetve tanúsítvány igénylés) vagy a `web`/`mail` szakasz újrafuttatásáv
 | `stack` | sury PHP 8.4/8.5, Apache + modulok + KeepAlive tuning, BIND, MariaDB (RAM-arányos buffer pool), ProFTPD, Postfix, Dovecot, Rspamd, ClamAV, Redis, Roundcube, certbot; UFW: FTP és DNS portok |
 | `agent` | `dokypanel-agent` (Go) fordítása és systemd szolgáltatásként indítása, agent token |
 | `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, admin fiók (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, PHP-FPM pool, cron |
-| `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), phpMyAdmin alias |
+| `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), ProFTPD FTPS Let's Encrypt tanúsítvány és megújítási hook, phpMyAdmin alias |
 | `mail` | Postfix/Dovecot/Rspamd/Roundcube beállítás, mail tanúsítvány, webmail vhost, UFW levelező portok, fail2ban jail-ek |
 
 A szakaszok **idempotensek**: bármelyik újrafuttatható. A `panel` szakasz megőrzi az `APP_KEY`-t, az
@@ -180,8 +183,10 @@ git pull                                      # vagy az új csomag kicsomagolás
   megmutatja az okot.
 - A panel naplója: `/opt/dokypanel/panel/storage/logs/laravel.log`, az agent naplója:
   `journalctl -u dokypanel-agent`, a panelen: Naplók → Rendszernaplók.
-- A panel vagy a webmail önaláírt tanúsítvánnyal fut? A panel Tanúsítványok oldalán látszik; a rendes
-  tanúsítvány a DNS beállítása után a `web` (illetve `mail`) szakasz újrafuttatásával kérhető.
+- A panel, a webmail vagy a ProFTPD FTPS önaláírt tanúsítvánnyal fut? A panel Tanúsítványok oldalán
+  látszik; a rendes tanúsítvány a DNS beállítása után a `web` (illetve `mail`) szakasz
+  újrafuttatásával kérhető. A ProFTPD tanúsítványa a `web` szakasz futtatásakor, a `SERVER_HOSTNAME`
+  névre készül (`dokypanel-ftp` cert), és a certbot timer automatikusan megújítja.
 
 ## Ellenőrzött telepítés (clean-room teszt)
 

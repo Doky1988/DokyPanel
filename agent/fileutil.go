@@ -14,11 +14,14 @@ import (
 )
 
 var (
-	domainRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
-	userRe   = regexp.MustCompile(`^web[0-9]{1,6}$`)
+	domainRe   = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
+	userRe     = regexp.MustCompile(`^web[0-9]{1,6}$`)
+	certNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
 )
 
 func validDomain(d string) bool { return len(d) <= 253 && domainRe.MatchString(d) }
+
+func validCertName(n string) bool { return len(n) <= 100 && certNameRe.MatchString(n) }
 
 // runSQL executes SQL on the local MariaDB through the root unix socket account.
 func runSQL(sql string, timeout time.Duration) (string, error) {
