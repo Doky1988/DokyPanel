@@ -45,6 +45,12 @@ class DesktopLayoutTest extends TestCase
         $this->assertStringContainsString('@media (max-width:80em)', $css);
         $this->assertStringNotContainsString('.table-card table,table.table-wide{min-width:45rem}', $css);
         $this->assertStringContainsString('table-wide{min-width:45rem}', $css);
+        $this->assertStringContainsString('.upd-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))', $css);
+
+        $mobileStart = strpos($css, '@media (max-width:48em)');
+        $mobileEnd = strpos($css, '@media (max-width:20em)', $mobileStart);
+        $mobileBlock = substr($css, $mobileStart, $mobileEnd - $mobileStart);
+        $this->assertStringContainsString('.upd-apps{grid-template-columns:minmax(0,1fr)}', $mobileBlock);
 
         // a 64em-es blokkban esnek össze a fő grid-ek (nem 76em-nél, hogy 1280 px-en maradjon 2 oszlop)
         $start = strpos($css, '@media (max-width:64em)');

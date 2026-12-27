@@ -57,6 +57,30 @@ class UpdateManagementTest extends TestCase
             ->assertDontSee('Újraindítás most');
     }
 
+    public function test_updates_card_uses_grouped_blocks_and_collapsible_help(): void
+    {
+        $html = $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()->getContent();
+
+        $this->assertStringContainsString('class="upd-block"', $html);
+        $this->assertStringContainsString('Csomagfrissítések', $html);
+        $this->assertStringContainsString('Alkalmazások és panel', $html);
+        $this->assertSame(3, substr_count($html, 'class="upd-app '));
+        $this->assertStringContainsString('Frissíthető csomagok (2)', $html);
+        $this->assertStringContainsString('Hogyan működik az automatikus frissítés?', $html);
+        $this->assertMatchesRegularExpression('/<details class="upd-details">\s*<summary>Hogyan működik az automatikus frissítés\?<\/summary>/', $html);
+        $this->assertStringNotContainsString('<details class="upd-details" open', $html);
+    }
+
+    public function test_updates_card_shows_clean_all_up_to_date_state(): void
+    {
+        $this->agent->updates = ['total' => 0, 'security' => 0, 'list' => []];
+
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Minden csomag naprakész.')
+            ->assertDontSee('Összes frissítése most')
+            ->assertDontSee('Frissíthető csomagok (');
+    }
+
     public function test_phpmyadmin_update_button_only_appears_for_a_newer_same_major_release(): void
     {
         $this->agent->pmaInfo = $this->pmaWith([

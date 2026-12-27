@@ -247,7 +247,7 @@
                 </div>
                 <span class="icon-chip blue"><svg class="ic"><use href="#i-refresh"></use></svg></span>
             </div>
-            <div class="card-body tight">
+            <div class="card-body updates-body">
                 @php
                     $maintCfg = is_array($maint['config'] ?? null) ? $maint['config'] : null;
                     $maintLast = is_array($maint['last'] ?? null) ? $maint['last'] : null;
@@ -262,184 +262,319 @@
                     );
                     $maintProblems = $maintLast ? (array) ($maintLast['problems'] ?? []) : [];
                     $maintProblemText = $maintFailed ? (string) ($maintLast['error'] ?? 'ismeretlen hiba') : implode('; ', array_map('strval', $maintProblems));
+                    $updTotal = (int) ($updates['total'] ?? 0);
+                    $updSecurity = (int) ($updates['security'] ?? 0);
                 @endphp
                 @if ($maintFailed)
-                    <div class="alert error mb-3" role="alert">
+                    <div class="alert error" role="alert">
                         <svg class="ic"><use href="#i-alert"></use></svg>
                         <div><strong>Az utolsó automatikus karbantartás hibával futott:</strong> {{ $maintProblemText }}
                             <a class="link" href="{{ route('maintenance.index') }}">Karbantartás</a></div>
                     </div>
                 @elseif ($maintWarn)
-                    <div class="alert mb-3" role="alert">
+                    <div class="alert" role="alert">
                         <svg class="ic"><use href="#i-alert"></use></svg>
                         <div><strong>Az utolsó automatikus karbantartás figyelmeztetéssel zárult:</strong> {{ $maintProblemText }}
                             <a class="link" href="{{ route('maintenance.index') }}">Karbantartás</a></div>
                     </div>
                 @elseif ($maintStale)
-                    <div class="alert mb-3" role="status">
+                    <div class="alert" role="status">
                         <svg class="ic"><use href="#i-alert"></use></svg>
                         <div><strong>Az automatikus karbantartás be van kapcsolva, de 26 órán belül nem futott le.</strong>
                             Ellenőrizd az ütemezőt a <a class="link" href="{{ route('maintenance.index') }}">Karbantartás</a> oldalon.</div>
                     </div>
                 @endif
-                @if ($maintCfg)
-                    <div class="kv">
-                        <span class="k">Automatikus karbantartás</span>
-                        <span class="v">
-                            @if (empty($maintCfg['enabled']))
-                                <span class="badge gray">Kikapcsolva</span>
-                            @elseif ($maintLast)
-                                {{ $maintLastAt ? \Illuminate\Support\Carbon::parse($maintLastAt)->timezone('Europe/Budapest')->format('Y. m. d. H:i') : '—' }} ·
-                                @if ($maintFailed)
-                                    <span class="badge red">Hiba</span>
-                                @elseif ($maintWarn)
-                                    <span class="badge amber">Figyelmeztetés</span>
+
+                <div class="upd-block">
+                    <div class="upd-head">
+                        <div class="upd-title">
+                            <span class="upd-icon"><svg class="ic"><use href="#i-refresh"></use></svg></span>
+                            <div>
+                                Csomagfrissítések
+                                <div class="upd-sub">Debian, PHP és Rspamd rendszercsomagok</div>
+                            </div>
+                        </div>
+                        @if ($updTotal > 0)
+                            <span class="badge amber">{{ $updTotal }} frissítés elérhető</span>
+                        @else
+                            <span class="badge green"><span class="dot"></span>Naprakész</span>
+                        @endif
+                    </div>
+
+                    <div class="upd-stats">
+                        <div class="upd-stat">
+                            <span class="upd-stat-k">Elérhető</span>
+                            <span class="upd-stat-v">{{ $updTotal }} csomag</span>
+                        </div>
+                        <div class="upd-stat">
+                            <span class="upd-stat-k">Biztonsági</span>
+                            <span class="upd-stat-v {{ $updSecurity > 0 ? 'warn' : '' }}">{{ $updSecurity }} frissítés</span>
+                        </div>
+                        <div class="upd-stat">
+                            <span class="upd-stat-k">Automatikus karbantartás</span>
+                            <span class="upd-stat-v">
+                                @if (! $maintCfg)
+                                    <span class="badge gray">Nincs adat</span>
+                                @elseif (empty($maintCfg['enabled']))
+                                    <span class="badge gray">Kikapcsolva</span>
+                                @elseif ($maintLast)
+                                    @if ($maintFailed)
+                                        <span class="badge red">Hiba</span>
+                                    @elseif ($maintWarn)
+                                        <span class="badge amber">Figyelmeztetés</span>
+                                    @else
+                                        <span class="badge green"><span class="dot"></span>Rendben</span>
+                                    @endif
                                 @else
-                                    <span class="badge green"><span class="dot"></span>Rendben</span>
+                                    <span class="badge {{ $maintStale ? 'amber' : 'blue' }}">Még nem futott</span>
                                 @endif
-                            @else
-                                <span class="badge {{ $maintStale ? 'amber' : 'blue' }}">Még nem futott</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    @if (! empty($updates['list']))
+                        <details class="upd-details upd-pkg-details">
+                            <summary>Frissíthető csomagok ({{ $updTotal > 0 ? $updTotal : count($updates['list']) }})</summary>
+                            <div class="upd-pkg-list">
+                                @foreach (array_slice($updates['list'], 0, 12) as $u)
+                                    <div class="upd-pkg mono">{{ $u }}</div>
+                                @endforeach
+                            </div>
+                            @if ($updTotal > 12)
+                                <p class="upd-detail-note">… és további {{ $updTotal - 12 }} csomag.</p>
                             @endif
-                            @if ($nextMaintRun)
-                                <span class="muted"> · következő: {{ $nextMaintRun->format('m. d. H:i') }}</span>
+                        </details>
+                    @else
+                        <div class="upd-empty"><svg class="ic ic-sm"><use href="#i-check"></use></svg>Minden csomag naprakész.</div>
+                    @endif
+
+                    @if (! empty($updates['held_back']))
+                        <div class="upd-held">
+                            <strong>Visszatartott csomagok (kézi figyelmet igényelnek):</strong>
+                            <span class="badge-list">
+                                @foreach ((array) $updates['held_back'] as $pkg)
+                                    <span class="badge amber mono">{{ $pkg }}</span>
+                                @endforeach
+                            </span>
+                        </div>
+                    @endif
+
+                    <div class="upd-meta">
+                        <span class="upd-meta-line">
+                            <svg class="ic ic-sm"><use href="#i-clock"></use></svg>
+                            @if ($maintCfg && ! empty($maintCfg['enabled']))
+                                @if ($maintLastAt)
+                                    Utolsó futás: {{ \Illuminate\Support\Carbon::parse($maintLastAt)->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}
+                                @else
+                                    Automatikus karbantartás: még nem futott
+                                @endif
+                                @if ($nextMaintRun)
+                                    · Következő: {{ $nextMaintRun->format('Y. m. d. H:i') }}
+                                @endif
+                            @elseif ($maintCfg)
+                                Az automatikus karbantartás ki van kapcsolva.
+                            @else
+                                A karbantartási állapot nem érhető el.
                             @endif
                         </span>
-                    </div>
-                @endif
-                @if (! empty($updates['list']))
-                    <div class="check-list">
-                        @foreach (array_slice($updates['list'], 0, 12) as $u)
-                            <div class="mono text-sm">{{ $u }}</div>
-                        @endforeach
-                    </div>
-                    @if (($updates['total'] ?? 0) > 12)
-                        <p class="note mt-2 mb-0">… és további {{ ($updates['total'] ?? 0) - 12 }} csomag.</p>
-                    @endif
-                @else
-                    <p class="note mt-2">Minden csomag naprakész.</p>
-                @endif
-
-                @if (! empty($updates['held_back']))
-                    <p class="note mt-2 mb-0"><strong>Visszatartott csomagok (kézi figyelmet igényelnek):</strong>
-                        @foreach ((array) $updates['held_back'] as $pkg)
-                            <span class="badge amber mono">{{ $pkg }}</span>
-                        @endforeach
-                    </p>
-                @endif
-
-                @if (($updates['total'] ?? 0) > 0)
-                    <div class="btn-row">
-                        <form method="POST" action="{{ route('system.updates.apply') }}" class="inline-form" data-submit-once data-confirm="Biztosan telepíted a(z) {{ $updates['total'] }} elérhető frissítést? Előtte automatikus biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat. A rendszer nem indul újra magától.">
-                            @csrf
-                            <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Összes frissítése most</button>
-                        </form>
-                    </div>
-                @endif
-                <p class="note mt-2 mb-0">Az automatikus frissítés a Debian, a Sury PHP és a Rspamd tároló biztonsági javításait telepíti naponta; a PHP-FPM és más szolgáltatások közben újratöltődnek, a szerver nem indul újra. A kézi frissítés előtt biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat és a weboldalak elérhetőségét.</p>
-                <p class="note mt-2 mb-0"><a class="link" href="{{ route('maintenance.index') }}">Karbantartás beállításai és előzmények <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a></p>
-
-                <div class="divider"></div>
-                <div class="card-title mb-2">phpMyAdmin</div>
-                @if ($pmaError)
-                    <p class="note mt-0">A phpMyAdmin állapota nem kérdezhető le: {{ $pmaError }}</p>
-                @elseif ($pma)
-                    <div class="kv"><span class="k">Telepített verzió</span><span class="v mono">{{ ($pma['installed'] ?? '') !== '' ? $pma['installed'] : 'Nincs telepítve' }}</span></div>
-                    <div class="kv"><span class="k">Legújabb elérhető</span><span class="v mono">@if (empty($pma['reachable'])) nem ellenőrizhető @else {{ $pma['latest'] ?? '—' }} @if (! empty($pma['date'])) ({{ $pma['date'] }}) @endif @endif</span></div>
-                    <div class="kv"><span class="k">Állapot</span><span class="v">
-                        @if (! empty($pma['can_update']))
-                            <span class="badge amber">Új verzió érhető el: {{ $pma['latest'] }}</span>
-                        @elseif (! empty($pma['major_update']))
-                            <span class="badge amber">Újabb főverzió ({{ $pma['latest'] }}) – kézi frissítés</span>
-                        @elseif (! empty($pma['reachable']))
-                            <span class="badge green"><span class="dot"></span>Naprakész</span>
-                        @else
-                            <span class="badge gray">Nem ellenőrizhető</span>
-                        @endif
-                    </span></div>
-                    @if (! empty($pma['can_update']))
-                        <div class="btn-row">
-                            <form method="POST" action="{{ route('system.phpmyadmin.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a phpMyAdmin-t ({{ $pma['installed'] ?? '?' }} → {{ $pma['latest'] }})? A frissítés előtt biztonsági mentés készül a jelenlegi verzióról; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
-                                @csrf
-                                <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>phpMyAdmin frissítése ({{ $pma['latest'] }})</button>
-                            </form>
+                        <div class="upd-actions">
+                            @if ($updTotal > 0)
+                                <form method="POST" action="{{ route('system.updates.apply') }}" class="inline-form" data-submit-once data-confirm="Biztosan telepíted a(z) {{ $updTotal }} elérhető frissítést? Előtte automatikus biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat. A rendszer nem indul újra magától.">
+                                    @csrf
+                                    <button type="submit" class="btn primary sm"><svg class="ic"><use href="#i-install"></use></svg>Összes frissítése most</button>
+                                </form>
+                            @endif
+                            <a class="link" href="{{ route('maintenance.index') }}">Karbantartás beállításai és előzmények <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a>
                         </div>
-                    @endif
-                    <p class="note mt-2 mb-0">A phpMyAdmin kézi telepítésű, ezért nem apt csomag: a frissítés csak azonos főverzión belül (5.x) érhető el, SHA256 ellenőrzéssel, a jelenlegi verzió mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez.</p>
-                @else
-                    <p class="note mt-0">A phpMyAdmin állapota nem érhető el.</p>
-                @endif
+                    </div>
 
-                <div class="divider"></div>
-                <div class="card-title mb-2">Roundcube</div>
-                @if ($rcError)
-                    <p class="note mt-0">A Roundcube állapota nem kérdezhető le: {{ $rcError }}</p>
-                @elseif ($rc)
-                    <div class="kv"><span class="k">Telepített verzió</span><span class="v mono">{{ ($rc['installed'] ?? '') !== '' ? $rc['installed'] : 'Nincs telepítve' }}</span></div>
-                    <div class="kv"><span class="k">Legújabb elérhető</span><span class="v mono">@if (empty($rc['reachable'])) nem ellenőrizhető @else {{ $rc['latest'] ?? '—' }} @if (! empty($rc['date'])) ({{ $rc['date'] }}) @endif @endif</span></div>
-                    <div class="kv"><span class="k">Állapot</span><span class="v">
-                        @if (! empty($rc['can_update']))
-                            <span class="badge amber">Új verzió érhető el: {{ $rc['latest'] }}</span>
-                        @elseif (! empty($rc['major_update']))
-                            <span class="badge amber">Újabb főverzió ({{ $rc['latest'] }}) – kézi frissítés</span>
-                        @elseif (! empty($rc['reachable']))
-                            <span class="badge green"><span class="dot"></span>Naprakész</span>
-                        @else
-                            <span class="badge gray">Nem ellenőrizhető</span>
-                        @endif
-                    </span></div>
-                    @if (! empty($rc['can_update']))
-                        <div class="btn-row">
-                            <form method="POST" action="{{ route('system.roundcube.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a Roundcube-t ({{ $rc['installed'] ?? '?' }} → {{ $rc['latest'] }})? A frissítés előtt fájl- és adatbázis-mentés készül; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
-                                @csrf
-                                <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Roundcube frissítése ({{ $rc['latest'] }})</button>
-                            </form>
+                    <details class="upd-details">
+                        <summary>Hogyan működik az automatikus frissítés?</summary>
+                        <p>Az automatikus frissítés a Debian, a Sury PHP és a Rspamd tároló biztonsági javításait telepíti naponta; a PHP-FPM és más szolgáltatások közben újratöltődnek, a szerver nem indul újra. A kézi frissítés előtt biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat és a weboldalak elérhetőségét.</p>
+                    </details>
+                </div>
+
+                <div class="upd-section-head">
+                    <span class="upd-section-title">Alkalmazások és panel</span>
+                    <span class="upd-section-sub">Külön frissítési csatornák</span>
+                </div>
+
+                <div class="upd-apps">
+                    <div class="upd-app {{ ! empty($pma['can_update']) || ! empty($pma['major_update']) ? 'has-update' : '' }}">
+                        <div class="upd-app-head">
+                            <div class="upd-app-name"><span class="upd-app-ic"><svg class="ic"><use href="#i-database"></use></svg></span>phpMyAdmin</div>
+                            @if ($pmaError)
+                                <span class="badge gray">Nem kérdezhető le</span>
+                            @elseif ($pma)
+                                @if (! empty($pma['can_update']))
+                                    <span class="badge amber">Új verzió érhető el: {{ $pma['latest'] }}</span>
+                                @elseif (! empty($pma['major_update']))
+                                    <span class="badge amber">Újabb főverzió ({{ $pma['latest'] }}) – kézi frissítés</span>
+                                @elseif (! empty($pma['reachable']))
+                                    <span class="badge green"><span class="dot"></span>Naprakész</span>
+                                @else
+                                    <span class="badge gray">Nem ellenőrizhető</span>
+                                @endif
+                            @else
+                                <span class="badge gray">Nem elérhető</span>
+                            @endif
                         </div>
-                    @endif
-                    <p class="note mt-2 mb-0">A Roundcube a hivatalos GitHub-kiadásból települ: a frissítés csak azonos ágon (1.7.x) érhető el, SHA256 ellenőrzéssel, a fájlok és a webmail adatbázis mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez. Újabb főverzió (pl. 1.8) csak jelzés.</p>
-                @else
-                    <p class="note mt-0">A Roundcube állapota nem érhető el.</p>
-                @endif
-
-                <div class="divider"></div>
-                <div class="card-title mb-2">DokyPanel panel</div>
-                @if ($panelError)
-                    <p class="note mt-0">A panel frissítési állapota nem kérdezhető le: {{ $panelError }}</p>
-                @elseif ($panel)
-                    <div class="kv"><span class="k">Telepített verzió</span><span class="v mono">v{{ ($panel['installed'] ?? '') !== '' ? $panel['installed'] : '—' }}</span></div>
-                    <div class="kv"><span class="k">Legújabb kiadás</span><span class="v mono">@if (empty($panel['reachable'])) nem ellenőrizhető @else v{{ $panel['latest'] ?? '—' }} @endif</span></div>
-                    <div class="kv"><span class="k">Állapot</span><span class="v">
-                        @if (! empty($panel['running']))
-                            <span class="badge blue">Frissítés folyamatban…</span>
-                        @elseif (! empty($panel['update_available']))
-                            <span class="badge amber">Új verzió érhető el: v{{ $panel['latest'] }}</span>
-                        @elseif (! empty($panel['reachable']))
-                            <span class="badge green"><span class="dot"></span>Naprakész</span>
+                        @if ($pmaError)
+                            <p class="upd-app-error">A phpMyAdmin állapota nem kérdezhető le: {{ $pmaError }}</p>
+                        @elseif ($pma)
+                            <div class="upd-versions">
+                                <div class="upd-ver">
+                                    <span>Telepített verzió</span>
+                                    <strong class="mono">{{ ($pma['installed'] ?? '') !== '' ? $pma['installed'] : 'Nincs telepítve' }}</strong>
+                                </div>
+                                <div class="upd-ver">
+                                    <span>Legújabb elérhető</span>
+                                    @if (empty($pma['reachable']))
+                                        <strong class="upd-unreachable">nem ellenőrizhető</strong>
+                                    @else
+                                        <strong class="mono">{{ $pma['latest'] ?? '—' }}</strong>
+                                        @if (! empty($pma['date']))
+                                            <small class="upd-date">{{ $pma['date'] }}</small>
+                                        @endif
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="upd-app-foot">
+                                @if (! empty($pma['can_update']))
+                                    <form method="POST" action="{{ route('system.phpmyadmin.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a phpMyAdmin-t ({{ $pma['installed'] ?? '?' }} → {{ $pma['latest'] }})? A frissítés előtt biztonsági mentés készül a jelenlegi verzióról; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
+                                        @csrf
+                                        <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>phpMyAdmin frissítése ({{ $pma['latest'] }})</button>
+                                    </form>
+                                @endif
+                                <details class="upd-details">
+                                    <summary>Mi történik frissítéskor?</summary>
+                                    <p>A phpMyAdmin kézi telepítésű, ezért nem apt csomag: a frissítés csak azonos főverzión belül (5.x) érhető el, SHA256 ellenőrzéssel, a jelenlegi verzió mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez. Újabb főverzió (pl. 6.x) csak jelzés.</p>
+                                </details>
+                            </div>
                         @else
-                            <span class="badge gray">Nem ellenőrizhető</span>
-                        @endif
-                    </span></div>
-                    <div class="btn-row">
-                        <form method="POST" action="{{ route('system.update_check') }}" class="inline-form" data-submit-once>
-                            @csrf
-                            <button type="submit" class="btn"><svg class="ic"><use href="#i-refresh"></use></svg>Frissítés keresése</button>
-                        </form>
-                        @if (! empty($panel['update_available']) && empty($panel['running']))
-                            <form method="POST" action="{{ route('system.panel.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a DokyPanel panelt (v{{ $panel['installed'] ?? '?' }} → v{{ $panel['latest'] }})? A frissítés előtt fájl-, agent- és adatbázis-mentés készül; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
-                                @csrf
-                                <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Panel frissítése (v{{ $panel['latest'] }})</button>
-                            </form>
+                            <p class="upd-app-error">A phpMyAdmin állapota nem érhető el.</p>
                         @endif
                     </div>
-                    @if (! empty($panel['state']['error']))
-                        <div class="alert error mt-2" role="alert">
-                            <svg class="ic"><use href="#i-alert"></use></svg>
-                            <div><strong>A legutóbbi panel-frissítés sikertelen:</strong> {{ $panel['state']['error'] }}@if (! empty($panel['state']['rolled_back'])) · a korábbi verzió visszaállítva @endif</div>
+
+                    <div class="upd-app {{ ! empty($rc['can_update']) || ! empty($rc['major_update']) ? 'has-update' : '' }}">
+                        <div class="upd-app-head">
+                            <div class="upd-app-name"><span class="upd-app-ic"><svg class="ic"><use href="#i-mail"></use></svg></span>Roundcube</div>
+                            @if ($rcError)
+                                <span class="badge gray">Nem kérdezhető le</span>
+                            @elseif ($rc)
+                                @if (! empty($rc['can_update']))
+                                    <span class="badge amber">Új verzió érhető el: {{ $rc['latest'] }}</span>
+                                @elseif (! empty($rc['major_update']))
+                                    <span class="badge amber">Újabb főverzió ({{ $rc['latest'] }}) – kézi frissítés</span>
+                                @elseif (! empty($rc['reachable']))
+                                    <span class="badge green"><span class="dot"></span>Naprakész</span>
+                                @else
+                                    <span class="badge gray">Nem ellenőrizhető</span>
+                                @endif
+                            @else
+                                <span class="badge gray">Nem elérhető</span>
+                            @endif
                         </div>
-                    @endif
-                    <p class="note mt-2 mb-0">A panel a nyilvános GitHub kiadásokból (vX.Y.Z tagek) frissül. A frissítés előtt fájl-, agent- és adatbázis-mentés készül; hiba esetén automatikus visszaállítás történik. A szerver nem indul újra magától.</p>
-                @else
-                    <p class="note mt-0">A panel frissítési állapota nem érhető el.</p>
-                @endif
+                        @if ($rcError)
+                            <p class="upd-app-error">A Roundcube állapota nem kérdezhető le: {{ $rcError }}</p>
+                        @elseif ($rc)
+                            <div class="upd-versions">
+                                <div class="upd-ver">
+                                    <span>Telepített verzió</span>
+                                    <strong class="mono">{{ ($rc['installed'] ?? '') !== '' ? $rc['installed'] : 'Nincs telepítve' }}</strong>
+                                </div>
+                                <div class="upd-ver">
+                                    <span>Legújabb elérhető</span>
+                                    @if (empty($rc['reachable']))
+                                        <strong class="upd-unreachable">nem ellenőrizhető</strong>
+                                    @else
+                                        <strong class="mono">{{ $rc['latest'] ?? '—' }}</strong>
+                                        @if (! empty($rc['date']))
+                                            <small class="upd-date">{{ $rc['date'] }}</small>
+                                        @endif
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="upd-app-foot">
+                                @if (! empty($rc['can_update']))
+                                    <form method="POST" action="{{ route('system.roundcube.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a Roundcube-t ({{ $rc['installed'] ?? '?' }} → {{ $rc['latest'] }})? A frissítés előtt fájl- és adatbázis-mentés készül; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
+                                        @csrf
+                                        <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Roundcube frissítése ({{ $rc['latest'] }})</button>
+                                    </form>
+                                @endif
+                                <details class="upd-details">
+                                    <summary>Mi történik frissítéskor?</summary>
+                                    <p>A Roundcube a hivatalos GitHub-kiadásból települ: a frissítés csak azonos ágon (1.7.x) érhető el, SHA256 ellenőrzéssel, a fájlok és a webmail adatbázis mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez. Újabb főverzió (pl. 1.8) csak jelzés.</p>
+                                </details>
+                            </div>
+                        @else
+                            <p class="upd-app-error">A Roundcube állapota nem érhető el.</p>
+                        @endif
+                    </div>
+
+                    <div class="upd-app {{ ! empty($panel['update_available']) && empty($panel['running']) ? 'has-update' : '' }}">
+                        <div class="upd-app-head">
+                            <div class="upd-app-name"><span class="upd-app-ic"><svg class="ic"><use href="#i-gear"></use></svg></span>DokyPanel panel</div>
+                            @if ($panelError)
+                                <span class="badge gray">Nem kérdezhető le</span>
+                            @elseif ($panel)
+                                @if (! empty($panel['running']))
+                                    <span class="badge blue">Frissítés folyamatban…</span>
+                                @elseif (! empty($panel['update_available']))
+                                    <span class="badge amber">Új verzió érhető el: v{{ $panel['latest'] }}</span>
+                                @elseif (! empty($panel['reachable']))
+                                    <span class="badge green"><span class="dot"></span>Naprakész</span>
+                                @else
+                                    <span class="badge gray">Nem ellenőrizhető</span>
+                                @endif
+                            @else
+                                <span class="badge gray">Nem elérhető</span>
+                            @endif
+                        </div>
+                        @if ($panelError)
+                            <p class="upd-app-error">A panel frissítési állapota nem kérdezhető le: {{ $panelError }}</p>
+                        @elseif ($panel)
+                            <div class="upd-versions">
+                                <div class="upd-ver">
+                                    <span>Telepített verzió</span>
+                                    <strong class="mono">v{{ ($panel['installed'] ?? '') !== '' ? $panel['installed'] : '—' }}</strong>
+                                </div>
+                                <div class="upd-ver">
+                                    <span>Legújabb kiadás</span>
+                                    @if (empty($panel['reachable']))
+                                        <strong class="upd-unreachable">nem ellenőrizhető</strong>
+                                    @else
+                                        <strong class="mono">v{{ $panel['latest'] ?? '—' }}</strong>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="upd-app-foot">
+                                @if (! empty($panel['update_available']) && empty($panel['running']))
+                                    <form method="POST" action="{{ route('system.panel.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a DokyPanel panelt (v{{ $panel['installed'] ?? '?' }} → v{{ $panel['latest'] }})? A frissítés előtt fájl-, agent- és adatbázis-mentés készül; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
+                                        @csrf
+                                        <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Panel frissítése (v{{ $panel['latest'] }})</button>
+                                    </form>
+                                @endif
+                                <form method="POST" action="{{ route('system.update_check') }}" class="inline-form" data-submit-once>
+                                    @csrf
+                                    <button type="submit" class="btn"><svg class="ic"><use href="#i-refresh"></use></svg>Frissítés keresése</button>
+                                </form>
+                                @if (! empty($panel['state']['error']))
+                                    <div class="alert error upd-app-alert" role="alert">
+                                        <svg class="ic"><use href="#i-alert"></use></svg>
+                                        <div><strong>A legutóbbi panel-frissítés sikertelen:</strong> {{ $panel['state']['error'] }}@if (! empty($panel['state']['rolled_back'])) · a korábbi verzió visszaállítva @endif</div>
+                                    </div>
+                                @endif
+                                <details class="upd-details">
+                                    <summary>Mi történik frissítéskor?</summary>
+                                    <p>A panel a nyilvános GitHub kiadásokból (vX.Y.Z tagek) frissül. A frissítés előtt fájl-, agent- és adatbázis-mentés készül; hiba esetén automatikus visszaállítás történik. A szerver nem indul újra magától.</p>
+                                </details>
+                            </div>
+                        @else
+                            <p class="upd-app-error">A panel frissítési állapota nem érhető el.</p>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
     </div>

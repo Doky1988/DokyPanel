@@ -402,6 +402,11 @@ class FakeAgent extends AgentClient
 
     public bool $rebootRequired = false;
 
+    public array $updates = [
+        'total' => 2, 'security' => 1,
+        'list' => ['php8.4-fpm → 8.4.30', 'linux-image → 6.12.123'],
+    ];
+
     public array $pmaInfo = [
         'installed' => '5.2.3', 'latest' => '5.2.3', 'date' => '2025-10-08',
         'update_available' => false, 'can_update' => false, 'major_update' => false, 'reachable' => true,
@@ -442,7 +447,7 @@ class FakeAgent extends AgentClient
             'installed_at' => $this->installedAt ?? '',
             'reboot_required' => $this->rebootRequired,
             'ssh' => ['permitrootlogin' => 'yes', 'passwordauthentication' => 'yes', 'pubkeyauthentication' => 'yes'],
-            'updates' => ['total' => 2, 'security' => 1, 'list' => ['php8.4-fpm → 8.4.30', 'linux-image → 6.12.123'], 'held_back' => $this->heldBack],
+            'updates' => array_merge($this->updates, ['held_back' => $this->heldBack]),
             'firewall' => ['enabled' => true, 'rules' => count($this->fwRules)],
             'fail2ban' => ['jails' => [['name' => 'sshd', 'banned' => 1, 'total_banned' => 5]], 'banned' => 1],
             'backups' => ['count' => count($this->backups), 'last' => $this->backups[0]['created_at'] ?? null],

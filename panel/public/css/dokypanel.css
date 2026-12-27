@@ -204,6 +204,63 @@ svg{max-width:100%}
 .bar.violet > span{background:linear-gradient(90deg,#a78bfa,#7c3aed)}
 .bar.blue > span{background:linear-gradient(90deg,#60a5fa,#2563eb)}
 
+/* ============ Frissítések kártya ============ */
+.updates-body{display:flex;flex-direction:column;gap:.85rem}
+.upd-block{border:1px solid var(--border);background:#fbfcfe;border-radius:.875rem;padding:.8rem .9rem;min-width:0}
+.upd-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.upd-title{display:flex;align-items:center;gap:.55rem;font-size:.84375rem;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.upd-icon{width:1.75rem;height:1.75rem;border-radius:.55rem;display:grid;place-items:center;flex:0 0 1.75rem;background:#dbeafe;color:#1d4ed8}
+.upd-icon .ic{width:.9375rem;height:.9375rem}
+.upd-sub{font-size:.6875rem;color:var(--muted);font-weight:500;margin-top:.125rem;overflow-wrap:anywhere}
+.upd-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;margin-top:.65rem}
+.upd-stat{background:#fff;border:1px solid var(--line);border-radius:.625rem;padding:.45rem .55rem;min-width:0}
+.upd-stat-k{display:block;font-size:.625rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.upd-stat-v{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-top:.2rem;font-size:.78125rem;font-weight:700;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+.upd-stat-v.warn{color:#b45309}
+.upd-stat .badge{white-space:normal;line-height:1.2}
+.upd-empty{display:flex;align-items:center;gap:.375rem;margin-top:.6rem;font-size:.71875rem;color:#047857;font-weight:600}
+.upd-held{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.65rem;padding:.55rem .65rem;border:1px solid #fde68a;background:#fffbeb;border-radius:.625rem;font-size:.71875rem;color:#92400e}
+.upd-held .badge{margin:.125rem 0}
+.upd-meta{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-top:.65rem;font-size:.71875rem;color:var(--muted)}
+.upd-meta-line{display:inline-flex;align-items:center;gap:.3rem;flex-wrap:wrap;min-width:0;line-height:1.45}
+.upd-actions{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;min-width:0}
+.upd-actions .inline-form{display:inline}
+.upd-details{margin-top:.5rem}
+.upd-details summary{cursor:pointer;font-size:.71875rem;font-weight:600;color:var(--teal-d);list-style:none;display:inline-flex;align-items:center;gap:.25rem;line-height:1.35}
+.upd-details summary::-webkit-details-marker{display:none}
+.upd-details summary::before{content:'▸'}
+.upd-details[open] summary::before{content:'▾'}
+.upd-details p{font-size:.7rem;color:var(--muted);line-height:1.55;margin:.4rem 0 0;overflow-wrap:anywhere}
+.upd-pkg-details{margin-top:.65rem}
+.upd-pkg-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin-top:.5rem}
+.upd-pkg{background:#fff;border:1px solid var(--line);border-radius:.5rem;padding:.35rem .5rem;font-size:.6875rem;overflow-wrap:anywhere}
+.upd-detail-note{font-size:.6875rem;color:var(--muted);margin:.45rem 0 0}
+.upd-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.upd-section-title{font-size:.78125rem;font-weight:700}
+.upd-section-sub{font-size:.6875rem;color:var(--muted2)}
+.upd-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;align-items:stretch}
+.upd-app{display:flex;flex-direction:column;gap:.55rem;min-width:0;padding:.7rem;border:1px solid var(--border);border-radius:.875rem;background:#fff}
+.upd-app.has-update{border-color:#fde68a;background:linear-gradient(180deg,#fffdf7,#fff)}
+.upd-app-head{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}
+.upd-app-name{display:flex;align-items:center;gap:.4rem;font-size:.78125rem;font-weight:700;min-width:0;line-height:1.25;overflow-wrap:anywhere}
+.upd-app-ic{width:1.55rem;height:1.55rem;border-radius:.5rem;background:var(--line);color:#475569;display:grid;place-items:center;flex:0 0 1.55rem}
+.upd-app-ic .ic{width:.84375rem;height:.84375rem}
+.upd-app .badge{font-size:.625rem;padding:.25rem .5rem;white-space:normal;line-height:1.25;text-align:left}
+.upd-versions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.upd-ver{background:#f8fafc;border:1px solid var(--line);border-radius:.55rem;padding:.4rem .5rem;min-width:0}
+.upd-ver > span{display:block;font-size:.59375rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted2);font-weight:700;line-height:1.3}
+.upd-ver strong{display:block;margin-top:.125rem;font-size:.78125rem;font-weight:800;line-height:1.25;color:var(--text);overflow-wrap:anywhere}
+.upd-ver .upd-unreachable{font-size:.6875rem;font-weight:600;color:var(--muted)}
+.upd-date{display:block;font-size:.625rem;color:var(--muted2);margin-top:.125rem}
+.upd-app-foot{display:flex;flex-direction:column;gap:.5rem;margin-top:auto}
+.upd-app form{display:block;margin:0}
+.upd-app .btn{width:100%;min-height:2rem;padding:.45rem .55rem;font-size:.7rem;border-radius:.625rem}
+.upd-app .btn .ic{width:.8125rem;height:.8125rem}
+.upd-app .upd-details{margin-top:0}
+.upd-app .upd-details summary{font-size:.6875rem}
+.upd-app-error{margin:0;font-size:.71875rem;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.upd-app-alert{margin:0;font-size:.6875rem;padding:.55rem .625rem;border-radius:.625rem}
+
 /* ============ tables ============ */
 .table-card{overflow:hidden}
 .toolbar{display:flex;align-items:center;gap:.625rem;padding:var(--gap) clamp(.875rem,.7rem + .7vw,1.25rem);border-bottom:1px solid var(--border);flex-wrap:wrap}
@@ -449,6 +506,16 @@ textarea.input{resize:vertical;min-height:5.625rem}
   .app-val{font-size:.78125rem}
   .note{font-size:.75rem}
   .divider{margin:.875rem 0}
+  .upd-apps{grid-template-columns:minmax(0,1fr)}
+  .upd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .upd-stat:last-child{grid-column:1/-1}
+  .upd-pkg-list{grid-template-columns:minmax(0,1fr)}
+  .upd-actions{width:100%}
+  .upd-actions .inline-form{display:block;width:100%}
+  .upd-actions .inline-form .btn{width:100%}
+  .upd-actions .link{justify-content:center;white-space:normal}
+  .upd-app .btn{min-height:var(--tap);font-size:.78125rem;padding:.55rem .65rem}
+  .upd-app .badge{font-size:.6875rem}
 
   /* --- gombok és chipek: kényelmes érintőfelületek --- */
   .btn{min-height:var(--tap);padding:.625rem .875rem;font-size:.8125rem}
@@ -542,6 +609,8 @@ textarea.input{resize:vertical;min-height:5.625rem}
   .kpi-grid{grid-template-columns:minmax(0,1fr)}
   .metrics-row{grid-template-columns:repeat(3,minmax(0,1fr))}
   .recovery{grid-template-columns:minmax(0,1fr)}
+  .upd-stats{grid-template-columns:minmax(0,1fr)}
+  .upd-stat:last-child{grid-column:auto}
 }
 .toast{position:fixed;bottom:1.5rem;right:1rem;background:var(--navy);color:#fff;padding:.6875rem .9375rem;border-radius:.6875rem;font:600 .78125rem/1.3 Inter,system-ui,sans-serif;box-shadow:0 1.125rem 2.5rem -.75rem rgba(15,23,42,.5);z-index:99;opacity:0;transition:opacity .2s ease;max-width:min(22rem,calc(100vw - 2rem));text-align:center}
 .toast.show{opacity:1}
