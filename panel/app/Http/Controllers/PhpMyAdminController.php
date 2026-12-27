@@ -49,6 +49,14 @@ class PhpMyAdminController extends Controller
 
         $sessionId = bin2hex(random_bytes(16));
         $sessionFile = $sessionDir.DIRECTORY_SEPARATOR.'sess_'.$sessionId;
+        // Régi, hibás path=/ alatt maradt signon cookie lejártatása, hogy ne ütközzön.
+        setcookie('dokypanel_pma', '', [
+            'expires' => time() - 3600,
+            'path' => '/',
+            'secure' => true,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
         session_name('dokypanel_pma');
         session_set_cookie_params([
             'lifetime' => 0,

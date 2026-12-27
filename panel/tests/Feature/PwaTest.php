@@ -99,6 +99,7 @@ class PwaTest extends TestCase
             "addEventListener('install'", "addEventListener('activate'", "addEventListener('fetch'",
             'skipWaiting', 'clients.claim', "'/offline.html'", "request.mode === 'navigate'",
             "request.method !== 'GET'", 'url.origin !== self.location.origin', "startsWith('/phpmyadmin')",
+            "url.pathname === '/pma-sso'",
         ] as $needle) {
             $this->assertStringContainsString($needle, $sw);
         }
@@ -108,9 +109,10 @@ class PwaTest extends TestCase
         $navigation = substr($sw, strpos($sw, 'async function handleNavigation'), strpos($sw, 'async function handleStatic') - strpos($sw, 'async function handleNavigation'));
         $this->assertStringNotContainsString('cache.put', $navigation);
         $this->assertStringNotContainsString('caches.open', $navigation);
-        // Az átirányított (pl. /login) választ tiszta Response-ba kell csomagolni, különben a böngésző ERR_FAILED-del elutasítja.
+        // Átirányításnál a böngészőt a végleges URL-re kell irányítani, nem az eredeti URL alá csomagolni a HTML-t.
         $this->assertStringContainsString('response.redirected', $navigation);
-        $this->assertStringContainsString('new Response(body', $navigation);
+        $this->assertStringContainsString('Response.redirect(response.url, 302)', $navigation);
+        $this->assertStringNotContainsString('new Response(body', $navigation);
         // Önaláírt tanúsítvány / szerverhiba esetén ne az offline oldalt mutassa, hanem a böngésző hibáját.
         $this->assertStringContainsString('navigator.onLine === false', $navigation);
         $this->assertStringContainsString('throw error;', $navigation);

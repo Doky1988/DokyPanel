@@ -45,10 +45,9 @@ function isStaticAsset(url) {
 
 async function handleNavigation(request) {
   try {
-    // Új kérés "follow" átirányítással: a bejelentkezési átirányítás (302 -> /login) így
-    // követhető. A böngésző a navigációra nem fogad el "átirányított" választ (ERR_FAILED),
-    // ezért az átirányított választ tiszta Response-ba csomagoljuk (a sütiket a hálózati
-    // réteg már feldolgozta).
+    // A fetch belsőleg követi az átirányításokat, de a végső HTML-t nem szabad az
+    // eredeti URL alá csomagolni (különben a relatív linkek/assetek rossz útvonalra
+    // mennek). Átirányítás esetén a böngészőt a végleges URL-re irányítjuk.
     const fresh = new Request(request.url, {
       method: 'GET',
       redirect: 'follow',
@@ -57,15 +56,7 @@ async function handleNavigation(request) {
     });
     const response = await fetch(fresh);
     if (response.redirected) {
-      const body = await response.blob();
-      return new Response(body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: {
-          'Content-Type': response.headers.get('Content-Type') || 'text/html; charset=UTF-8',
-          'Cache-Control': 'no-store'
-        }
-      });
+      return Response.redirect(response.url, 302);
     }
     return response;
   } catch (error) {
@@ -104,8 +95,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) {
     return;
   }
-  // A phpMyAdmin és az ACME kihívások érintetlenül mennek a hálózatra.
-  if (url.pathname.startsWith('/phpmyadmin') || url.pathname.startsWith('/.well-known/')) {
+  // A phpMyAdmin, az SSO belépő és az ACME kihívások érintetlenül mennek a hálózatra.
+  if (url.pathname === '/pma-sso' || url.pathname.startsWith('/phpmyadmin') || url.pathname.startsWith('/.well-known/')) {
     return;
   }
 

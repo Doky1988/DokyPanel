@@ -20,6 +20,8 @@ class PhpMyAdminIsolationTest extends TestCase
         $this->assertStringContainsString('; A phpMyAdmin signon sessionnek', $panel);
         $this->assertStringNotContainsString('# A phpMyAdmin signon sessionnek', $panel);
         $this->assertStringContainsString('restore_fpm_pools', $panel);
+        $this->assertStringContainsString('SignonCookieParams', $panel);
+        $this->assertStringContainsString("'path' => '/phpmyadmin'", $panel);
         $this->assertStringContainsString("GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost';", $panel);
         $this->assertStringNotContainsString("'dokypanel_pma'@'localhost' WITH GRANT OPTION", $panel);
     }

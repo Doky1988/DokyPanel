@@ -382,6 +382,14 @@ declare(strict_types=1);
 \$cfg['Servers'][\$i]['SignonSession'] = 'dokypanel_pma';
 \$cfg['Servers'][\$i]['SignonURL'] = 'https://${PANEL_HOST}/login';
 \$cfg['Servers'][\$i]['LogoutURL'] = 'https://${PANEL_HOST}/';
+\$cfg['Servers'][\$i]['SignonCookieParams'] = [
+    'lifetime' => 0,
+    'path' => '/phpmyadmin',
+    'domain' => '',
+    'secure' => true,
+    'httponly' => true,
+    'samesite' => 'Lax',
+];
 \$cfg['Servers'][\$i]['AllowNoPassword'] = false;
 \$cfg['Servers'][\$i]['compress'] = false;
 \$cfg['Servers'][\$i]['AllowRoot'] = false;
