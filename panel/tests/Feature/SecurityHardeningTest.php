@@ -108,12 +108,14 @@ class SecurityHardeningTest extends TestCase
         $web = file_get_contents(base_path('../installer/lib/web.sh'));
 
         foreach ([
-            '/etc/apache2/conf-available/dokypanel-security.conf', 'ServerTokens Prod',
-            'ServerSignature Off', 'TraceEnable Off', 'a2enconf dokypanel-security',
-            'ensure_php_security_baseline', 'harden_llmnr',
+            '/etc/apache2/conf-available/zz-dokypanel-security.conf', 'ServerTokens Prod',
+            'ServerSignature Off', 'TraceEnable Off', 'a2enconf zz-dokypanel-security',
+            'a2disconf dokypanel-security', 'ensure_php_security_baseline', 'harden_llmnr',
         ] as $needle) {
             $this->assertStringContainsString($needle, $web);
         }
+        // A Debian security.conf-ja után kell betöltődnie, különben felülírja a ServerTokens-t.
+        $this->assertGreaterThan(0, strcmp('zz-dokypanel-security.conf', 'security.conf'));
         $this->assertStringContainsString('harden_llmnr', $base);
         foreach ([
             'session.use_strict_mode=1', 'session.use_only_cookies=1',

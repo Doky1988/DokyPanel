@@ -10,13 +10,17 @@ stage_web() {
     chmod 0755 "$ACME_WEBROOT" "$ACME_WEBROOT/.well-known" "$ACME_WEBROOT/.well-known/acme-challenge"
 
     log "Apache, PHP és LLMNR biztonsági alapbeállítások"
-    write_conf /etc/apache2/conf-available/dokypanel-security.conf 0644 root:root <<'EOF'
+    # A Debian security.conf-ja később töltődik be, ezért a saját nevünknek
+    # betűrendben utána kell jönnie (zz-), különben felülírja a ServerTokens-t.
+    write_conf /etc/apache2/conf-available/zz-dokypanel-security.conf 0644 root:root <<'EOF'
 # DokyPanel – globális Apache biztonsági alapok
 ServerTokens Prod
 ServerSignature Off
 TraceEnable Off
 EOF
-    a2enconf dokypanel-security >>"$LOG_FILE" 2>&1 || warn "Az Apache dokypanel-security konfiguráció engedélyezése sikertelen"
+    a2enconf zz-dokypanel-security >>"$LOG_FILE" 2>&1 || warn "Az Apache zz-dokypanel-security konfiguráció engedélyezése sikertelen"
+    a2disconf dokypanel-security >>"$LOG_FILE" 2>&1 || true
+    rm -f /etc/apache2/conf-enabled/dokypanel-security.conf /etc/apache2/conf-available/dokypanel-security.conf
     ensure_php_security_baseline
     harden_llmnr
 
