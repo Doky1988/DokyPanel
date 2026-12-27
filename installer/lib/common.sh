@@ -4,16 +4,20 @@
 LOG_FILE="${LOG_FILE:-/var/log/dokypanel/install.log}"
 
 # Colors are used only on an interactive terminal (NO_COLOR / --no-color respected).
+# 256-color palette keeps the contrast consistent across terminal themes.
 if [[ -t 1 && -z "${NO_COLOR:-}" && "${DOKYPANEL_NO_COLOR:-0}" != "1" ]]; then
     C_RESET=$'\033[0m'
     C_BOLD=$'\033[1m'
     C_DIM=$'\033[2m'
-    C_CYAN=$'\033[36m'
+    C_CYAN=$'\033[38;5;45m'
     # A C_GREEN-t a dokypanel-install.sh használja.
     # shellcheck disable=SC2034
-    C_GREEN=$'\033[32m'
-    C_YELLOW=$'\033[33m'
-    C_RED=$'\033[31m'
+    C_GREEN=$'\033[38;5;42m'
+    C_YELLOW=$'\033[38;5;214m'
+    C_RED=$'\033[38;5;203m'
+    C_WHITE=$'\033[38;5;255m'
+    C_LIGHT=$'\033[38;5;250m'
+    C_GRAY=$'\033[38;5;245m'
 else
     C_RESET=""
     C_BOLD=""
@@ -23,6 +27,9 @@ else
     C_GREEN=""
     C_YELLOW=""
     C_RED=""
+    C_WHITE=""
+    C_LIGHT=""
+    C_GRAY=""
 fi
 
 WARNINGS=()
@@ -55,15 +62,16 @@ dokypanel_banner() {
         version_line="v${version} · ${os_label}"
     fi
 
-    local r="$C_RESET" d="$C_DIM" cy="$C_CYAN" b="$C_BOLD"
-    printf '  %s%s%s   %s│%s  %sDokyPanel%s\n' "${cy}${b}" '██████╗  ██████╗' "$r" "$d" "$r" "$b" "$r"
-    printf '  %s%s%s  %s│%s  %sSzerverkezelő panel%s\n' "${cy}${b}" '██╔══██╗ ██╔══██╗' "$r" "$d" "$r" "$d" "$r"
-    printf '  %s%s%s  %s│%s  %s%s%s\n' "${cy}${b}" '██║  ██║ ██████╔╝' "$r" "$d" "$r" "$d" "$version_line" "$r"
-    printf '  %s%s%s   %s│%s\n' "${cy}${b}" '██║  ██║ ██╔═══╝' "$r" "$d" "$r"
-    printf '  %s%s%s       %s│%s  %sMinden, amire egy szerverhez szükséged van%s\n' "${cy}${b}" '██████╔╝ ██║' "$r" "$d" "$r" "$cy" "$r"
-    printf '  %s%s%s       %s│%s\n' "${cy}${b}" '╚═════╝  ╚═╝' "$r" "$d" "$r"
-    printf '  %s%s%s\n' "$d" '────────────────────────────────────────────────────────────────' "$r"
-    printf '  %sKészítette: Orosz Zsolt · info@zsolti.hu · https://www.zsolti.hu%s\n\n' "$d" "$r"
+    local r="$C_RESET" cy="$C_CYAN" b="$C_BOLD" w="$C_WHITE" l="$C_LIGHT" g="$C_GRAY"
+    printf '\n'
+    printf '  %s%s%s   %s│%s  %sDokyPanel%s\n' "${cy}${b}" '██████╗  ██████╗' "$r" "$g" "$r" "${w}${b}" "$r"
+    printf '  %s%s%s  %s│%s  %sSzerverkezelő panel%s\n' "${cy}${b}" '██╔══██╗ ██╔══██╗' "$r" "$g" "$r" "$l" "$r"
+    printf '  %s%s%s  %s│%s  %s%s%s\n' "${cy}${b}" '██║  ██║ ██████╔╝' "$r" "$g" "$r" "$g" "$version_line" "$r"
+    printf '  %s%s%s   %s│%s\n' "${cy}${b}" '██║  ██║ ██╔═══╝' "$r" "$g" "$r"
+    printf '  %s%s%s       %s│%s  %sMinden, amire egy szerverhez szükséged van%s\n' "${cy}${b}" '██████╔╝ ██║' "$r" "$g" "$r" "$cy" "$r"
+    printf '  %s%s%s       %s│%s\n' "${cy}${b}" '╚═════╝  ╚═╝' "$r" "$g" "$r"
+    printf '\n  %s%s%s\n' "$g" '────────────────────────────────────────────────────────────────' "$r"
+    printf '  %sKészítette: Orosz Zsolt · info@zsolti.hu · https://www.zsolti.hu%s\n\n' "$g" "$r"
 }
 
 apply_defaults() {
