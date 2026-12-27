@@ -13,7 +13,7 @@
 <div class="alert info">
     <svg class="ic"><use href="#i-lock"></use></svg>
     <div>
-        A tűzfal a panelről nem kapcsolható ki, és az SSH portját (<strong>{{ $sshPort }}/tcp</strong>) mindenhonnan engedélyező szabály nem törölhető és nem szerkeszthető, illetve az SSH portjára nem vehető fel tiltó szabály – így nem lehet kizárni magunkat a szerverről. A fogaskerék gombbal a szabály szerkeszthető; a szerkesztés és a törlés az IPv4/IPv6 párt együtt kezeli. A táblázatban a párok egy sorban jelennek meg.
+        A tűzfal a panelről nem kapcsolható ki, és az SSH portját (<strong>{{ $sshPort }}/tcp</strong>) mindenhonnan engedélyező szabály nem törölhető és nem szerkeszthető, illetve az SSH portjára nem vehető fel tiltó szabály – így nem lehet kizárni magunkat a szerverről. A fogaskerék gombbal a szabály szerkeszthető, és ott a szolgáltatás neve is átírható; a szerkesztés és a törlés az IPv4/IPv6 párt együtt kezeli. A táblázatban a párok egy sorban jelennek meg.
     </div>
 </div>
 
@@ -124,6 +124,14 @@
                     <label for="from">Forrás (opcionális)</label>
                     <input id="from" name="from" type="text" class="input mono" value="{{ old('from') }}" placeholder="pl. 203.0.113.7 vagy 203.0.113.0/24 (üresen: mindenhonnan)" maxlength="100" spellcheck="false">
                     @error('from') <span class="error-text">{{ $message }}</span> @enderror
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="field">
+                    <label for="name">Szolgáltatás neve (opcionális)</label>
+                    <input id="name" name="name" type="text" class="input" value="{{ old('name') }}" placeholder="pl. Saját portál – üresen: automatikus név" maxlength="80">
+                    <span class="note">Ez jelenik meg a táblázat Szolgáltatás oszlopában; később a szerkesztő oldalon is átírható.</span>
+                    @error('name') <span class="error-text">{{ $message }}</span> @enderror
                 </div>
             </div>
             <div class="form-actions">

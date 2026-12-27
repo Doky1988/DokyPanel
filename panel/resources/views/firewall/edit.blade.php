@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Szabály szerkesztése')
-@section('subtitle', 'Tűzfal · #'.$rule['number'].' · '.$service['name'].' · '.$rule['action'].' · '.$rule['from'])
+@section('subtitle', 'Tűzfal · #'.$rule['number'].' · '.($customName ?: $service['name']).' · '.$rule['action'].' · '.$rule['from'])
 
 @section('content')
 <div class="alert info">
@@ -16,7 +16,13 @@
         <div>
             <div class="card-title">Szabály szerkesztése</div>
             <div class="card-sub">#{{ $rule['number'] }} – {{ $rule['to'] }} ({{ $rule['action'] }}, {{ $rule['from'] }})</div>
-            <div class="card-sub"><strong>{{ $service['name'] }}</strong> – {{ $service['desc'] }}</div>
+            <div class="card-sub">
+                @if ($customName)
+                    <strong>{{ $customName }}</strong> – saját megnevezés (automatikus: {{ $service['name'] }})
+                @else
+                    <strong>{{ $service['name'] }}</strong> – {{ $service['desc'] }}
+                @endif
+            </div>
         </div>
         <span class="icon-chip teal"><svg class="ic"><use href="#i-gear"></use></svg></span>
     </div>
@@ -54,6 +60,14 @@
                     <label for="from">Forrás (opcionális)</label>
                     <input id="from" name="from" type="text" class="input mono" value="{{ old('from', $rule['source'] ?? '') }}" placeholder="pl. 203.0.113.7 vagy 203.0.113.0/24 (üresen: mindenhonnan)" maxlength="100" spellcheck="false">
                     @error('from') <span class="error-text">{{ $message }}</span> @enderror
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="field">
+                    <label for="name">Szolgáltatás neve</label>
+                    <input id="name" name="name" type="text" class="input" value="{{ old('name', $customName ?: $service['name']) }}" placeholder="pl. Saját portál" maxlength="80">
+                    <span class="note">Ez a név jelenik meg a Tűzfal táblázatában. Az automatikus felirat: {{ $service['name'] }} – {{ $service['desc'] }}. Ha üresen hagyod vagy visszaírod az automatikus nevet, az automatikus felirat tér vissza; a név módosítása nem változtatja meg az UFW-szabályt.</span>
+                    @error('name') <span class="error-text">{{ $message }}</span> @enderror
                 </div>
             </div>
             <div class="form-actions">

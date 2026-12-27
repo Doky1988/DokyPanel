@@ -226,6 +226,34 @@ class FakeAgent extends AgentClient
         }
         $this->calls[] = ['firewallAdd', $action, $port, $proto, $from];
 
+        $next = empty($this->fwRules) ? 1 : (max(array_column($this->fwRules, 'number')) + 1);
+        $baseTo = $port.'/'.$proto;
+        $baseFrom = $from !== '' ? $from : 'Anywhere';
+        $actionLabel = strtoupper($action).' IN';
+        $add = function (bool $v6) use (&$next, $baseTo, $baseFrom, $actionLabel, $action, $port, $proto, $from): void {
+            $this->fwRules[] = [
+                'number' => $next++,
+                'to' => $baseTo.($v6 ? ' (v6)' : ''),
+                'action' => $actionLabel,
+                'from' => $baseFrom.($v6 && $baseFrom === 'Anywhere' ? ' (v6)' : ''),
+                'protected' => false,
+                'editable' => true,
+                'ipv6' => $v6,
+                'mode' => $action,
+                'port' => $port,
+                'proto' => $proto,
+                'source' => $from,
+            ];
+        };
+        if ($from === '') {
+            $add(false);
+            $add(true);
+        } elseif (str_contains($from, ':')) {
+            $add(true);
+        } else {
+            $add(false);
+        }
+
         return ['ok' => true];
     }
 

@@ -102,9 +102,10 @@ class UpdateManagementTest extends TestCase
 
     public function test_finished_and_failed_jobs_are_reported_on_the_page(): void
     {
+        $ts = fn (int $secondsAgo): string => now()->subSeconds($secondsAgo)->toIso8601String();
         $this->agent->job = [
             'id' => '20261227-101500-updates', 'kind' => 'updates', 'running' => false,
-            'started' => '2026-12-27T10:15:00+01:00', 'finished' => '2026-12-27T10:15:30+01:00', 'ok' => true,
+            'started' => $ts(60), 'finished' => $ts(30), 'ok' => true,
             'details' => [
                 'upgraded' => ['php8.4-fpm 8.4.29-1 → 8.4.30-1'], 'upgraded_count' => 1, 'added_count' => 0,
                 'health' => ['ok' => true, 'services_active' => 9, 'services_total' => 9, 'problems' => []],
@@ -133,7 +134,7 @@ class UpdateManagementTest extends TestCase
         // sikertelen frissítés
         $this->agent->job = [
             'id' => '20261227-102000-updates', 'kind' => 'updates', 'running' => false,
-            'started' => '2026-12-27T10:20:00+01:00', 'finished' => '2026-12-27T10:20:05+01:00', 'ok' => false,
+            'started' => $ts(20), 'finished' => $ts(15), 'ok' => false,
             'error' => 'az apt-get upgrade sikertelen: E: Unable to fetch', 'details' => ['output_tail' => 'E: Unable to fetch'],
         ];
 
@@ -144,7 +145,7 @@ class UpdateManagementTest extends TestCase
         // phpMyAdmin eredmény
         $this->agent->job = [
             'id' => '20261227-102500-phpmyadmin', 'kind' => 'phpmyadmin', 'running' => false,
-            'started' => '2026-12-27T10:25:00+01:00', 'finished' => '2026-12-27T10:25:10+01:00', 'ok' => true,
+            'started' => $ts(10), 'finished' => $ts(5), 'ok' => true,
             'details' => ['previous' => '5.2.3', 'installed' => '5.2.4', 'backup' => '/var/backups/dokypanel/phpmyadmin-5.2.3-20261227-102500.tar.gz'],
         ];
 
@@ -275,9 +276,10 @@ class UpdateManagementTest extends TestCase
 
     public function test_failed_and_health_flagged_jobs_are_audited_with_details(): void
     {
+        $ts = fn (int $secondsAgo): string => now()->subSeconds($secondsAgo)->toIso8601String();
         $this->agent->job = [
             'id' => '20261227-102000-updates', 'kind' => 'updates', 'running' => false,
-            'started' => '2026-12-27T10:20:00+01:00', 'finished' => '2026-12-27T10:20:05+01:00', 'ok' => false,
+            'started' => $ts(20), 'finished' => $ts(15), 'ok' => false,
             'error' => 'az apt-get upgrade sikertelen: E: Unable to fetch',
         ];
         $this->actingAs($this->user)->getJson('/rendszerallapot/frissites/allapot')->assertOk();
@@ -285,7 +287,7 @@ class UpdateManagementTest extends TestCase
 
         $this->agent->job = [
             'id' => '20261227-102100-updates', 'kind' => 'updates', 'running' => false,
-            'started' => '2026-12-27T10:21:00+01:00', 'finished' => '2026-12-27T10:21:20+01:00', 'ok' => true,
+            'started' => $ts(15), 'finished' => $ts(10), 'ok' => true,
             'details' => [
                 'upgraded_count' => 1, 'added_count' => 0,
                 'health' => ['ok' => false, 'problems' => ['nem aktív szolgáltatás: Apache (apache2)']],
@@ -297,7 +299,7 @@ class UpdateManagementTest extends TestCase
 
         $this->agent->job = [
             'id' => '20261227-102500-phpmyadmin', 'kind' => 'phpmyadmin', 'running' => false,
-            'started' => '2026-12-27T10:25:00+01:00', 'finished' => '2026-12-27T10:25:10+01:00', 'ok' => true,
+            'started' => $ts(10), 'finished' => $ts(5), 'ok' => true,
             'details' => ['previous' => '5.2.3', 'installed' => '5.2.4', 'backup' => '/var/backups/dokypanel/phpmyadmin-5.2.3-20261227-102500.tar.gz'],
         ];
         $this->actingAs($this->user)->getJson('/rendszerallapot/frissites/allapot')->assertOk();
