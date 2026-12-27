@@ -11,8 +11,8 @@ func TestSitePoolTemplateHasNextcloudFriendlyLimits(t *testing.T) {
 	}, 6)
 	for _, want := range []string{
 		"pm.max_children = 6",
-		"pm.start_servers = 2",
-		"pm.max_spare_servers = 3",
+		"pm.start_servers = 1",
+		"pm.max_spare_servers = 2",
 		"php_admin_value[memory_limit] = 1G",
 		"php_admin_value[upload_max_filesize] = 512M",
 		"php_admin_value[post_max_size] = 550M",

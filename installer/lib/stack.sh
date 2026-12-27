@@ -210,6 +210,7 @@ EOF
     run_quiet systemctl restart postfix
 
     # ---------- ClamAV ----------
+    apply_clamav_tuning
     if [[ -f /var/lib/clamav/main.cvd || -f /var/lib/clamav/daily.cvd ]]; then
         log "ClamAV démon engedélyezése (szignatúra-adatbázis megvan)"
         systemctl enable --now clamav-daemon >>"$LOG_FILE" 2>&1 || warn "clamav-daemon indítási probléma"

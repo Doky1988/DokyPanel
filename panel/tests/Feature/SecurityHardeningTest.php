@@ -197,9 +197,13 @@ class SecurityHardeningTest extends TestCase
         $stack = file_get_contents(base_path('../installer/lib/stack.sh'));
         $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
 
-        foreach (['system_total_mem_mb', 'swap_target_mb', 'db_buffer_pool_mb', 'apcu_shm_mb', 'SWAP_SIZE_MB="${SWAP_SIZE_MB:-auto}"'] as $needle) {
+        foreach (['system_total_mem_mb', 'swap_target_mb', 'db_buffer_pool_mb', 'apcu_shm_mb', 'SWAP_SIZE_MB="${SWAP_SIZE_MB:-auto}"', '(( pool > 2048 )) && pool=2048', 'apply_existing_memory_tuning', 'apply_clamav_tuning', 'ConcurrentDatabaseReload no'] as $needle) {
             $this->assertStringContainsString($needle, $common);
         }
+        $this->assertStringContainsString('apply_existing_memory_tuning', file_get_contents(base_path('../installer/lib/web.sh')));
+        $this->assertStringContainsString('apply_clamav_tuning', $stack);
+        // A víruskeresés nem kapcsolható ki a memóriatakarékos beállításokkal.
+        $this->assertStringNotContainsString('systemctl disable --now clamav-daemon', $common);
         foreach (['swap_target_mb', 'reserve_mb=$(( total_mb / 10 ))', '91-dokypanel-tuning.conf', 'vm.swappiness = 10', 'tcp_bbr', 'net.ipv4.tcp_congestion_control = bbr', 'modprobe tcp_bbr'] as $needle) {
             $this->assertStringContainsString($needle, $base);
         }

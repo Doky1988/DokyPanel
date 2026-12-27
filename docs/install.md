@@ -100,21 +100,27 @@ swaphoz nem nyúl, és a szabad lemezterületet is figyeli):
 | ≤ 2 GB | 2 GB | 256–512 MB | 3 | 64 MB |
 | 2–4 GB | 4 GB | 512 MB–1 GB | 5 | 64 MB |
 | 4–8 GB | 4 GB | 1–2 GB | 6 | 64 MB |
-| 8–16 GB | 8 GB | 2–4 GB | 8 | 128 MB |
-| > 16 GB | 8 GB | 4–8 GB (plafon) | 10 | 128 MB |
+| 8–16 GB | 8 GB | 2 GB (plafon) | 8 | 64 MB |
+| > 16 GB | 8 GB | 2 GB (plafon) | 10 | 64 MB |
 
 - A swap csak akkor készül, ha nincs aktív swap és nincs `/swapfile`; létrehozás előtt legalább
   a lemez 10%-a (minimum 10 GB) szabad helyet hagy. Ha kevés a hely, a méret csökken, végső
   esetben a swap kimarad figyelmeztetéssel.
-- A PHP OPcache (128 MB, 10000 fájl, `save_comments=1`), a realpath cache és az APCu minden
+- A PHP OPcache (128 MB, 10000 fájl, `save_comments=1`), a realpath cache és az APCu (64 MB) minden
   telepített PHP verzióhoz beáll; az `apc.enable_cli=1` a CLI-ben (Nextcloud `occ`/cron) is él.
+- A PHP-FPM poolok kevés tétlen workert tartanak (`start_servers=1`, `max_spare_servers=2`, a
+  phpMyAdmin poolnál 1), így több weboldal esetén sem híznak feleslegesen a tétlen folyamatok.
+- A ClamAV víruskeresés aktív marad; a `ConcurrentDatabaseReload no` beállítással a frissítéskor
+  nem töltődik be egyszerre két teljes vírusadatbázis memóriába.
 - Az Apache rövid KeepAlive időt (`3s`) használ; a weboldalak limitjei Nextcloud/WordPress-barátok
   (`memory_limit=1G`, `upload_max_filesize=512M`, `post_max_size=550M`, `max_execution_time=300`).
 - Kernel tuning (`/etc/sysctl.d/91-dokypanel-tuning.conf`): hálózati párhuzamosság, `vm.swappiness=10`,
   lemez-írás simítás; BBR congestion control csak akkor, ha a kernel `tcp_bbr` modulja elérhető.
 - A rendszerszintű beállítások a `base` és `stack` szakasz újrafuttatásával frissíthetők
   (pl. RAM-bővítés után); a meglévő weboldalak PHP-FPM poolja a panelen történő újramentéskor
-  kapja meg az új RAM-arányos `pm.max_children` értéket.
+  kapja meg az új RAM-arányos `pm.max_children` értéket. A DokyPanel panel önfrissítése a
+  `web` szakaszban automatikusan alkalmazza a memória-beállításokat a meglévő szervereken is
+  (MariaDB buffer pool plafon, ClamAV reload, PHP-FPM/APCu értékek).
 
 ### Ha a DNS még nem a szerverre mutat (vagy teszttelepítés)
 

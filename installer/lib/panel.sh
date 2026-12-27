@@ -462,9 +462,9 @@ listen.mode = 0660
 
 pm = dynamic
 pm.max_children = 8
-pm.start_servers = 2
+pm.start_servers = 1
 pm.min_spare_servers = 1
-pm.max_spare_servers = 4
+pm.max_spare_servers = 2
 pm.max_requests = 500
 
 chdir = ${PANEL_DIR}
@@ -499,7 +499,7 @@ pm = dynamic
 pm.max_children = 4
 pm.start_servers = 1
 pm.min_spare_servers = 1
-pm.max_spare_servers = 2
+pm.max_spare_servers = 1
 pm.max_requests = 500
 
 chdir = /usr/share/phpmyadmin

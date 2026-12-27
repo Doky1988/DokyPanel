@@ -365,10 +365,7 @@ func phpMaxChildrenForRAM(memMB int) int {
 func sitePoolTemplate(p SitePayload, maxChildren int) string {
 	docroot := filepath.Join(p.Home, "public")
 	socket := siteSocketPath(p.ID, p.PHPVersion)
-	startServers, maxSpare := 2, 3
-	if maxChildren <= 3 {
-		startServers, maxSpare = 1, 2
-	}
+	startServers, maxSpare := 1, 2
 	return fmt.Sprintf(`; DokyPanel által kezelt PHP-FPM pool – ne szerkeszd kézzel.
 [dokypanel-site-%d]
 user = %s

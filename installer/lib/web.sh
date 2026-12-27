@@ -2,6 +2,7 @@
 # Stage: web – Apache vhost for the panel and its Let's Encrypt certificate.
 
 stage_web() {
+    apply_existing_memory_tuning
     local cert_dir="/etc/letsencrypt/live/${PANEL_HOST}"
     local vhost="/etc/apache2/sites-available/dokypanel.conf"
     local cert_full="${cert_dir}/fullchain.pem" cert_key="${cert_dir}/privkey.pem"

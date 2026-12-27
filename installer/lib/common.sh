@@ -200,23 +200,114 @@ swap_target_mb() {
     fi
 }
 
-# MariaDB InnoDB buffer pool: a RAM ~25%-a, 256 MB alsó és 8 GB felső korláttal.
+# MariaDB InnoDB buffer pool: a RAM ~25%-a, 256 MB alsó és 2 GB felső korláttal.
 db_buffer_pool_mb() {
     local mem_mb="${1:-1024}" pool
     pool=$(( mem_mb / 4 ))
     (( pool < 256 )) && pool=256
-    (( pool > 8192 )) && pool=8192
+    (( pool > 2048 )) && pool=2048
     printf '%d\n' "$pool"
 }
 
-# APCu shared memory PHP-verziónként: 64 MB kis szerveren, 128 MB nagyon.
+# APCu shared memory PHP-verziónként: 64 MB (memóriatakarékos alapértelmezés).
 apcu_shm_mb() {
-    local mem_mb="${1:-1024}"
-    if (( mem_mb <= 4096 )); then
-        printf '64\n'
-    else
-        printf '128\n'
+    printf '64\n'
+}
+
+# ClamAV: a víruskeresés aktív marad, de frissítéskor ne töltsön be egyszerre
+# két teljes vírusadatbázist memóriába.
+apply_clamav_tuning() {
+    local conf="/etc/clamav/clamd.conf"
+    [[ -f "$conf" ]] || return 0
+    local tmp
+    tmp="$(mktemp)"
+    grep -vE '^[[:space:]]*ConcurrentDatabaseReload([[:space:]]|$)' "$conf" >"$tmp" || true
+    printf '\n# DokyPanel: ne töltse be egyszerre a régi és az új vírusadatbázist\nConcurrentDatabaseReload no\n' >>"$tmp"
+    if ! cmp -s "$tmp" "$conf"; then
+        cat "$tmp" >"$conf"
+        if systemctl is-active --quiet clamav-daemon 2>/dev/null; then
+            run_quiet systemctl restart clamav-daemon || warn "A ClamAV újraindítása sikertelen a memória-beállítás után"
+        fi
     fi
+    rm -f "$tmp"
+}
+
+# Meglévő szerverek memória-beállításainak frissítése panel-önfrissítéskor.
+apply_existing_memory_tuning() {
+    local mem_mb db_pool_mb apcu_mb conf tmp
+    mem_mb="$(system_total_mem_mb)"
+    db_pool_mb="$(db_buffer_pool_mb "$mem_mb")"
+    apcu_mb="$(apcu_shm_mb "$mem_mb")"
+
+    if [[ -d /etc/mysql/mariadb.conf.d ]]; then
+        conf="/etc/mysql/mariadb.conf.d/60-dokypanel.cnf"
+        tmp="$(mktemp)"
+        cat >"$tmp" <<EOF
+# DokyPanel MariaDB beállítások
+[mysqld]
+bind-address = 127.0.0.1
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+# RAM-arányos InnoDB buffer pool (${mem_mb} MB RAM)
+innodb_buffer_pool_size = ${db_pool_mb}M
+EOF
+        if [[ ! -f "$conf" ]] || ! cmp -s "$tmp" "$conf"; then
+            mkdir -p "$(dirname "$conf")"
+            cat "$tmp" >"$conf"
+            chmod 0644 "$conf"
+            chown root:root "$conf"
+            if systemctl is-active --quiet mariadb 2>/dev/null; then
+                run_quiet systemctl restart mariadb || warn "A MariaDB újraindítása sikertelen a memória-beállítás után"
+            fi
+        fi
+        rm -f "$tmp"
+    fi
+
+    local vdir v name f before after changed
+    for vdir in /etc/php/*/fpm; do
+        [[ -d "$vdir" ]] || continue
+        v="$(basename "$(dirname "$vdir")")"
+        changed=0
+        for name in dokypanel.conf dokypanel-pma.conf dokypanel-webmail.conf; do
+            f="$vdir/pool.d/$name"
+            [[ -f "$f" ]] || continue
+            before="$(sha256sum "$f" | awk '{print $1}')"
+            case "$name" in
+                dokypanel.conf)
+                    sed -i -E 's/^pm\.start_servers = 2$/pm.start_servers = 1/; s/^pm\.max_spare_servers = 4$/pm.max_spare_servers = 2/' "$f"
+                    ;;
+                dokypanel-pma.conf)
+                    sed -i -E 's/^pm\.max_spare_servers = 2$/pm.max_spare_servers = 1/' "$f"
+                    ;;
+                dokypanel-webmail.conf)
+                    sed -i -E 's/^pm\.start_servers = 2$/pm.start_servers = 1/; s/^pm\.max_spare_servers = 3$/pm.max_spare_servers = 2/' "$f"
+                    ;;
+            esac
+            after="$(sha256sum "$f" | awk '{print $1}')"
+            [[ "$before" != "$after" ]] && changed=1
+        done
+        for f in "$vdir"/pool.d/dokypanel-site-*.conf; do
+            [[ -f "$f" ]] || continue
+            before="$(sha256sum "$f" | awk '{print $1}')"
+            sed -i -E 's/^pm\.start_servers = 2$/pm.start_servers = 1/; s/^pm\.max_spare_servers = 3$/pm.max_spare_servers = 2/' "$f"
+            after="$(sha256sum "$f" | awk '{print $1}')"
+            [[ "$before" != "$after" ]] && changed=1
+        done
+        f="$vdir/conf.d/99-dokypanel-php.ini"
+        if [[ -f "$f" ]] && grep -qE '^apc\.shm_size=' "$f" && ! grep -qE "^apc\.shm_size=${apcu_mb}M$" "$f"; then
+            sed -i -E "s/^apc\.shm_size=.*/apc.shm_size=${apcu_mb}M/" "$f"
+            changed=1
+        fi
+        if [[ "$changed" == "1" ]] && systemctl is-active --quiet "php${v}-fpm" 2>/dev/null; then
+            if "/usr/sbin/php-fpm${v}" -t >>"$LOG_FILE" 2>&1; then
+                run_quiet systemctl reload "php${v}-fpm" || warn "A php${v}-fpm újratöltése sikertelen a memória-beállítás után"
+            else
+                warn "A php${v}-fpm konfiguráció tesztje sikertelen a memória-beállítás után"
+            fi
+        fi
+    done
+
+    apply_clamav_tuning
 }
 
 # ensure_selfsigned_cert HOST – create /etc/ssl/dokypanel/<host>.{crt,key} when missing.
