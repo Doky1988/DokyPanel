@@ -100,12 +100,12 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('dnsutils', $bootstrap);
     }
 
-    public function test_installer_avoids_useradd_home_warning(): void
+    public function test_installer_keeps_useradd_home_creation(): void
     {
         $common = file_get_contents(base_path('../installer/lib/common.sh'));
 
-        $this->assertStringContainsString('useradd --system --no-create-home --home-dir "$STATE_DIR"', $common);
-        $this->assertStringNotContainsString('useradd --system --create-home --home-dir "$STATE_DIR"', $common);
+        $this->assertStringContainsString('useradd --system --create-home --home-dir "$STATE_DIR"', $common);
+        $this->assertStringNotContainsString('useradd --system --no-create-home --home-dir "$STATE_DIR"', $common);
     }
 
     public function test_installer_has_ram_aware_tuning_and_smart_swap(): void

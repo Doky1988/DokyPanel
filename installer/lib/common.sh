@@ -358,9 +358,7 @@ EOF
 
 ensure_dokypanel_user() {
     if ! id dokypanel >/dev/null 2>&1; then
-        # A $STATE_DIR könyvtárat az ensure_layout már létrehozta, ezért nem kérünk
-        # még egy home létrehozást (eltünteti a useradd "directory already exists" figyelmeztetését).
-        useradd --system --no-create-home --home-dir "$STATE_DIR" --shell /usr/sbin/nologin --user-group dokypanel
+        useradd --system --create-home --home-dir "$STATE_DIR" --shell /usr/sbin/nologin --user-group dokypanel
     fi
 }
 
