@@ -66,14 +66,14 @@ class FtpController extends Controller
             'active' => true,
             'uid' => $uid,
             'gid' => $gid,
-            'homedir' => $site->home(),
+            'homedir' => $site->docroot(),
             'shell' => '/usr/sbin/nologin',
         ]);
 
         AuditLogger::log('ftp.create', $username, 'weboldal: '.$site->domain);
 
         return redirect()->route('ftp.index')->with('success',
-            "Az FTP fiók létrejött. Felhasználó: {$username} · Jelszó: {$password} · Weboldal: {$site->domain} – jegyezd fel most, mert a jelszó többé nem jelenik meg. Kapcsolódás: FTPS (explicit AUTH TLS), 21-es port; a fiók a weboldal könyvtárába van zárva.");
+            "Az FTP fiók létrejött. Felhasználó: {$username} · Jelszó: {$password} · Weboldal: {$site->domain} – jegyezd fel most, mert a jelszó többé nem jelenik meg. Kapcsolódás: FTPS (explicit AUTH TLS), 21-es port; a fiók közvetlenül a weboldal public/ mappájába van zárva.");
     }
 
     public function update(Request $request, FtpUser $ftp): RedirectResponse

@@ -19,7 +19,7 @@ apply_defaults() {
     CONF_DIR="${CONF_DIR:-/etc/dokypanel}"
     STATE_DIR="${STATE_DIR:-/var/lib/dokypanel}"
     LOG_DIR="${LOG_DIR:-/var/log/dokypanel}"
-    ACME_WEBROOT="${ACME_WEBROOT:-/var/www/acme}"
+    ACME_WEBROOT="${ACME_WEBROOT:-/var/lib/acme}"
     SKIP_ACME="${SKIP_ACME:-no}"
 }
 

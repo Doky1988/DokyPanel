@@ -75,7 +75,7 @@ func (a *Agent) handleCerts(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleCertIssue requests (or renews) a Let's Encrypt certificate using the
-// HTTP-01 webroot challenge served from /var/www/acme.
+// HTTP-01 webroot challenge served from /var/lib/acme.
 func (a *Agent) handleCertIssue(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")

@@ -27,7 +27,7 @@ class Site extends Model
 
     public function home(): string
     {
-        return '/var/www/vhosts/'.$this->domain;
+        return rtrim((string) config('dokypanel.sites_base', '/var/www'), '/').'/'.$this->domain;
     }
 
     public function docroot(): string

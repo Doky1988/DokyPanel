@@ -113,5 +113,5 @@
     </div>
 </div>
 
-<p class="note">A mentés tartalma: <strong>adatbázisok</strong> (minden MariaDB adatbázis, rutinokkal és triggerekkel), <strong>weboldalak</strong> (/var/www/vhosts), <strong>levelezés</strong> (/var/vmail) és <strong>konfigurációk</strong> (/etc Apache, BIND, PHP, Postfix, Dovecot, Rspamd, Roundcube, ProFTPD, Let’s Encrypt, DokyPanel, fail2ban beállításai). A mentések a szerver lemezén, csak root számára olvashatóan tárolódnak. Külső (offsite) másolat később rclone/restic alapon adható hozzá.</p>
+<p class="note">A mentés tartalma: <strong>adatbázisok</strong> (minden MariaDB adatbázis, rutinokkal és triggerekkel), <strong>weboldalak</strong> (/var/www), <strong>levelezés</strong> (/var/vmail) és <strong>konfigurációk</strong> (/etc Apache, BIND, PHP, Postfix, Dovecot, Rspamd, Roundcube, ProFTPD, Let’s Encrypt, DokyPanel, fail2ban beállításai). A mentések a szerver lemezén, csak root számára olvashatóan tárolódnak. Külső (offsite) másolat később rclone/restic alapon adható hozzá.</p>
 @endsection

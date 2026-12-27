@@ -92,10 +92,10 @@ func runBackupLocked() (*BackupManifest, error) {
 	m.Sizes["databases"] = fileSize(sqlPath)
 	m.Parts = append(m.Parts, "databases")
 
-	// 2) Websites
-	if _, err := os.Stat("/var/www/vhosts"); err == nil {
+	// 2) Websites: /var/www/<domain> (az Apache alap html mappa és az esetleges régi acme kihagyva)
+	if _, err := os.Stat("/var/www"); err == nil {
 		wwwPath := filepath.Join(dir, "www.tar.gz")
-		if err := runShellToFile(wwwPath, 60*time.Minute, `tar --ignore-failed-read -czf "$1" -C / var/www/vhosts`, wwwPath); err != nil {
+		if err := runShellToFile(wwwPath, 60*time.Minute, `tar --ignore-failed-read --exclude=var/www/html --exclude=var/www/acme -czf "$1" -C / var/www`, wwwPath); err != nil {
 			return fail(fmt.Errorf("weboldalak mentése: %v", err))
 		}
 		m.Sizes["www"] = fileSize(wwwPath)

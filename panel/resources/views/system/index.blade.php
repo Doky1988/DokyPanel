@@ -424,6 +424,31 @@
                 </div>
             </div>
         </div>
+
+        @php($sitesBase = rtrim((string) config('dokypanel.sites_base', '/var/www'), '/'))
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title">Fájlrendszer és útvonalak</div>
+                    <div class="card-sub">Fontosabb mappák, ahol a fájlokat találod</div>
+                </div>
+                <span class="icon-chip blue"><svg class="ic"><use href="#i-folder"></use></svg></span>
+            </div>
+            <div class="card-body tight">
+                <div class="kv"><span class="k">Weboldal tartalma</span><span class="v mono break">{{ $sitesBase }}/&lt;domain&gt;/public</span></div>
+                <div class="kv"><span class="k">Weboldal naplói</span><span class="v mono break">{{ $sitesBase }}/&lt;domain&gt;/logs</span></div>
+                <div class="kv"><span class="k">Weboldal FTP</span><span class="v">közvetlenül a <span class="mono">public/</span> mappába lép be</span></div>
+                <div class="kv"><span class="k">Panel beállításai</span><span class="v mono break">/etc/dokypanel</span></div>
+                <div class="kv"><span class="k">Panel és agent naplói</span><span class="v mono break">/var/log/dokypanel</span></div>
+                <div class="kv"><span class="k">Webmail</span><span class="v mono break">/opt/roundcube</span></div>
+                <div class="kv"><span class="k">Levelezés</span><span class="v mono break">/var/vmail/&lt;domain&gt;/&lt;postafiók&gt;</span></div>
+                <div class="kv"><span class="k">Biztonsági mentések</span><span class="v mono break">/var/backups/dokypanel</span></div>
+                <div class="kv"><span class="k">Tanúsítványok</span><span class="v mono break">/etc/letsencrypt/live/&lt;domain&gt;</span></div>
+                <div class="kv"><span class="k">ACME kihívások</span><span class="v mono break">/var/lib/acme</span></div>
+                <div class="kv"><span class="k">Apache vhostok</span><span class="v mono break">/etc/apache2/sites-available/dokypanel-*.conf</span></div>
+                <p class="note mt-2 mb-0">A <span class="mono">/var/www/html</span> az Apache alapértelmezett mappája, weboldalakhoz nem tartozik.</p>
+            </div>
+        </div>
     </div>
 </div>
 @endif

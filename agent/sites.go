@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-const sitesBase = "/var/www/vhosts"
-const acmeWebroot = "/var/www/acme"
+const sitesBase = "/var/www"
+const acmeWebroot = "/var/lib/acme"
 
 var supportedPHPVersions = map[string]bool{"8.4": true, "8.5": true}
 
@@ -93,7 +93,7 @@ func ensureSiteUser(username, home string) error {
 			return fmt.Errorf("a felhasználó létrehozása sikertelen: %s", out)
 		}
 	} else {
-		_, _ = runCmd(10*time.Second, "usermod", "--home-dir", home, "--shell", "/usr/sbin/nologin", username)
+		_, _ = runCmd(10*time.Second, "usermod", "-d", home, "-s", "/usr/sbin/nologin", username)
 	}
 	if out, err := runCmd(10*time.Second, "usermod", "-aG", username, "www-data"); err != nil {
 		return fmt.Errorf("a www-data csoportba rendezés sikertelen: %s", out)

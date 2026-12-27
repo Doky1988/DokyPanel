@@ -249,6 +249,22 @@ class UpdateManagementTest extends TestCase
             ->assertSee('A Roundcube állapota nem kérdezhető le');
     }
 
+    public function test_system_page_shows_filesystem_paths_card(): void
+    {
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Fájlrendszer és útvonalak')
+            ->assertSee('/var/www/&lt;domain&gt;/public', false)
+            ->assertSee('/var/www/&lt;domain&gt;/logs', false)
+            ->assertSee('/etc/dokypanel')
+            ->assertSee('/var/log/dokypanel')
+            ->assertSee('/opt/roundcube')
+            ->assertSee('/var/vmail/&lt;domain&gt;/&lt;postafiók&gt;', false)
+            ->assertSee('/var/backups/dokypanel')
+            ->assertSee('/etc/letsencrypt/live/&lt;domain&gt;', false)
+            ->assertSee('/var/lib/acme')
+            ->assertSee('/var/www/html');
+    }
+
     // ---------- phpMyAdmin frissítés ----------
 
     public function test_phpmyadmin_update_starts_the_job_and_is_audited(): void

@@ -62,7 +62,7 @@ class HostingTest extends TestCase
         $this->assertSame(1001, $site->uid);
         $this->assertFalse($site->ssl);
         $this->assertSame('applySite', $this->agent->calls[0][0]);
-        $this->assertSame('/var/www/vhosts/pelda.hu', $this->agent->calls[0][1]['home']);
+        $this->assertSame('/var/www/pelda.hu', $this->agent->calls[0][1]['home']);
 
         // duplicate domain (also as alias of the existing site) is rejected
         $this->actingAs($this->user)->from('/weboldalak/uj')
@@ -216,7 +216,7 @@ class HostingTest extends TestCase
         $ftp = FtpUser::firstOrFail();
         $this->assertSame('pelda_ftp', $ftp->username);
         $this->assertSame(1001, $ftp->uid);
-        $this->assertSame('/var/www/vhosts/pelda.hu', $ftp->homedir);
+        $this->assertSame('/var/www/pelda.hu/public', $ftp->homedir);
         $this->assertStringStartsWith('$6$rounds=5000$', $ftp->password);
         $this->assertTrue($ftp->active);
 

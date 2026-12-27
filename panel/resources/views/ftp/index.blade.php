@@ -67,7 +67,7 @@
         <div class="card-head">
             <div>
                 <div class="card-title">Új FTP fiók</div>
-                <div class="card-sub">A fiók a kiválasztott weboldal könyvtárába zárva (chroot)</div>
+                <div class="card-sub">A fiók közvetlenül a kiválasztott weboldal <span class="mono">public/</span> mappájába van zárva (chroot)</div>
             </div>
             <span class="icon-chip teal"><svg class="ic"><use href="#i-folder"></use></svg></span>
         </div>
@@ -118,7 +118,7 @@
         <div class="kv"><span class="k">Port</span><span class="v mono">21 (FTPS, AUTH TLS)</span></div>
         <div class="kv"><span class="k">Passzív portok</span><span class="v mono">40110–40210</span></div>
         <div class="kv"><span class="k">Titkosítás</span><span class="v">Kötelező (TLS 1.2 / 1.3)</span></div>
-        <div class="kv"><span class="k">Könyvtár</span><span class="v">a weboldal gyökere (<span class="mono">/var/www/vhosts/&lt;domain&gt;</span>), a webes tartalom a <span class="mono">public/</span> mappában</span></div>
+        <div class="kv"><span class="k">Könyvtár</span><span class="v">az FTP fiók közvetlenül a weboldal <span class="mono">public/</span> mappájába lép be (<span class="mono">/var/www/&lt;domain&gt;/public</span>); a <span class="mono">logs/</span> mappa FTP-ről nem érhető el</span></div>
     </div>
 </div>
 @endsection
