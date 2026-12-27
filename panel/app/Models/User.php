@@ -35,6 +35,7 @@ class User extends Authenticatable
             'recovery_codes' => 'encrypted:array',
             'totp_enabled_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'audit_last_seen_id' => 'integer',
         ];
     }
 

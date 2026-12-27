@@ -17,6 +17,8 @@
     $user = auth()->user();
     $initial = mb_strtoupper(mb_substr($user->name ?? 'A', 0, 1));
     $badge = fn (int $n) => $n > 0 ? $n : null;
+    $unreadAudit = (int) ($unreadAudit ?? 0);
+    $unreadAuditLabel = $unreadAudit > 99 ? '99+' : (string) $unreadAudit;
     $agentOk = $topbar['agent_ok'] ?? false;
     $allActive = $agentOk && ($topbar['total'] ?? 0) > 0 && ($topbar['active'] ?? 0) === ($topbar['total'] ?? 0);
     $statusTitle = $agentOk
@@ -85,6 +87,7 @@
             </a>
             <a class="nav-item {{ request()->routeIs('audit.index') ? 'active' : '' }}" href="{{ route('audit.index') }}" title="Naplók">
                 <svg class="ic"><use href="#i-file"></use></svg><span class="nav-text">Naplók</span>
+                @if ($unreadAudit > 0)<span class="nav-badge unread" title="{{ $unreadAudit }} olvasatlan naplóbejegyzés">{{ $unreadAuditLabel }}</span>@endif
             </a>
             <a class="nav-item {{ request()->routeIs('settings.index') ? 'active' : '' }}" href="{{ route('settings.index') }}" title="Beállítások">
                 <svg class="ic"><use href="#i-sliders"></use></svg><span class="nav-text">Beállítások</span>
@@ -119,8 +122,11 @@
                 @else
                     <div class="pill danger" title="{{ $statusTitle }}"><span class="status-dot down"></span><span class="pill-text">Agent offline</span></div>
                 @endif
-                <a class="icon-btn topbar-bell" href="{{ route('audit.index') }}" title="Műveletek naplója" aria-label="Műveletek naplója">
+                <a class="icon-btn topbar-bell{{ $unreadAudit > 0 ? ' has-unread' : '' }}" href="{{ route('audit.index') }}" title="Műveletek naplója{{ $unreadAudit > 0 ? ' – '.$unreadAudit.' új bejegyzés' : '' }}" aria-label="Műveletek naplója{{ $unreadAudit > 0 ? ', '.$unreadAudit.' olvasatlan bejegyzés' : '' }}">
                     <svg class="ic"><use href="#i-bell"></use></svg>
+                    @if ($unreadAudit > 0)
+                        <span class="notif-badge" aria-hidden="true">{{ $unreadAuditLabel }}</span>
+                    @endif
                 </a>
                 <div class="user-chip">
                     <div class="avatar">{{ $initial }}</div>

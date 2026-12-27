@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\AuditLog;
 use App\Models\Database;
 use App\Models\DnsZone;
 use App\Models\FtpUser;
@@ -58,7 +59,15 @@ class AppServiceProvider extends ServiceProvider
                 'mailboxes' => MailMailbox::count(),
             ];
 
-            $view->with('topbar', $topbar)->with('nav', $nav);
+            $unreadAudit = 0;
+            if ($authUser = auth()->user()) {
+                $unreadAudit = AuditLog::query()
+                    ->where('id', '>', (int) ($authUser->audit_last_seen_id ?? 0))
+                    ->whereNotIn('action', ['login.success', 'logout'])
+                    ->count();
+            }
+
+            $view->with('topbar', $topbar)->with('nav', $nav)->with('unreadAudit', $unreadAudit);
         });
     }
 }

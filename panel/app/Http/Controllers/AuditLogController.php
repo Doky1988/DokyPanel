@@ -10,6 +10,14 @@ class AuditLogController extends Controller
 {
     public function index(Request $request): View
     {
+        if ($user = $request->user()) {
+            $latestId = (int) AuditLog::max('id');
+            if ($latestId > (int) ($user->audit_last_seen_id ?? 0)) {
+                $user->audit_last_seen_id = $latestId;
+                $user->saveQuietly();
+            }
+        }
+
         $query = AuditLog::with('user')->latest('id');
 
         $search = trim((string) $request->query('q', ''));
