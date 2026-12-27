@@ -128,6 +128,7 @@ DOKYPANEL_AGENT_SOCKET=/run/dokypanel/agent.sock
 DOKYPANEL_PMA_ENV=${CONF_DIR}/pma.env
 DOKYPANEL_PMA_SESSION_PATH=${pma_session_dir}
 DOKYPANEL_AGENT_TOKEN_FILE=${CONF_DIR}/agent.token
+DOKYPANEL_AUTH_LOG=${LOG_DIR}/auth.log
 EOF
 
     log "Jogosultságok beállítása"
@@ -303,9 +304,28 @@ EOF
     proftpd -t >>"$LOG_FILE" 2>&1 || die "proftpd konfiguráció teszt sikertelen"
     run_quiet systemctl restart proftpd
 
-    if command -v fail2ban-client >/dev/null 2>&1; then
-        log "fail2ban jail a ProFTPD-hez"
-        write_conf /etc/fail2ban/jail.d/dokypanel-proftpd.conf 0644 root:root <<'EOF'
+    log "fail2ban hardening, ProFTPD és panel auth jail"
+    install -d -m 0750 -o dokypanel -g dokypanel "$LOG_DIR"
+    touch "$LOG_DIR/auth.log"
+    chown dokypanel:dokypanel "$LOG_DIR/auth.log"
+    chmod 0640 "$LOG_DIR/auth.log"
+    configure_fail2ban_hardening
+    write_conf /etc/fail2ban/filter.d/dokypanel-auth.conf 0644 root:root <<'EOF'
+[Definition]
+failregex = ^\s*auth\.(?:failed|2fa_failed) ip=<HOST> email=
+ignoreregex =
+EOF
+    write_conf /etc/fail2ban/jail.d/dokypanel-auth.conf 0644 root:root <<'EOF'
+[dokypanel-auth]
+enabled = true
+filter = dokypanel-auth
+backend = auto
+logpath = /var/log/dokypanel/auth.log
+port = http,https
+maxretry = 10
+findtime = 10m
+EOF
+    write_conf /etc/fail2ban/jail.d/dokypanel-proftpd.conf 0644 root:root <<'EOF'
 [proftpd]
 enabled = true
 filter = proftpd
@@ -313,10 +333,21 @@ logpath = /var/log/proftpd/proftpd.log
 backend = auto
 maxretry = 5
 findtime = 10m
-bantime = 1h
 EOF
+    write_conf /etc/logrotate.d/dokypanel-auth 0644 root:root <<'EOF'
+/var/log/dokypanel/auth.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+    create 0640 dokypanel dokypanel
+}
+EOF
+    if command -v fail2ban-client >/dev/null 2>&1; then
         if ! systemctl restart fail2ban >>"$LOG_FILE" 2>&1; then
-            warn "A fail2ban újratöltése sikertelen"
+            warn "A fail2ban újraindítása sikertelen"
         fi
     fi
 

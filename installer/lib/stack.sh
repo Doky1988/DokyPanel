@@ -58,6 +58,15 @@ realpath_cache_size=4096k
 realpath_cache_ttl=600
 apc.shm_size=${apcu_mb}M
 apc.enable_cli=1
+
+; DokyPanel – PHP biztonsági alapok
+expose_php=Off
+display_errors=Off
+log_errors=On
+session.use_strict_mode=1
+session.use_only_cookies=1
+session.cookie_httponly=1
+session.cookie_samesite=Lax
 EOF
             if ! systemctl restart "php${v}-fpm" >>"$LOG_FILE" 2>&1; then
                 warn "A php${v}-fpm újraindítása sikertelen a DokyPanel alapbeállítások után"

@@ -76,6 +76,67 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('maxretry = 5', $panel);
     }
 
+    public function test_fail2ban_hardening_and_panel_auth_jail_are_installed(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $base = file_get_contents(base_path('../installer/lib/base.sh'));
+        $panel = file_get_contents(base_path('../installer/lib/panel.sh'));
+
+        foreach ([
+            'configure_fail2ban_hardening', 'bantime.increment = true', 'bantime.factor = 2',
+            'bantime.maxtime = 1w', '[sshd]', '[recidive]', 'logpath = /var/log/fail2ban.log',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $common);
+        }
+        $this->assertStringContainsString('configure_fail2ban_hardening', $base);
+        $this->assertStringContainsString('configure_fail2ban_hardening', $panel);
+        $this->assertStringContainsString('/etc/fail2ban/filter.d/dokypanel-auth.conf', $panel);
+        $this->assertStringContainsString('/etc/fail2ban/jail.d/dokypanel-auth.conf', $panel);
+        $this->assertStringContainsString('logpath = /var/log/dokypanel/auth.log', $panel);
+        $this->assertStringContainsString('auth\.(?:failed|2fa_failed) ip=<HOST> email=', $panel);
+        $this->assertStringContainsString('port = http,https', $panel);
+        $this->assertStringContainsString('maxretry = 10', $panel);
+        $this->assertStringContainsString('/etc/logrotate.d/dokypanel-auth', $panel);
+        $this->assertStringContainsString('DOKYPANEL_AUTH_LOG=${LOG_DIR}/auth.log', $panel);
+    }
+
+    public function test_web_php_apache_and_llmnr_hardening_are_installed(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $base = file_get_contents(base_path('../installer/lib/base.sh'));
+        $stack = file_get_contents(base_path('../installer/lib/stack.sh'));
+        $web = file_get_contents(base_path('../installer/lib/web.sh'));
+
+        foreach ([
+            '/etc/apache2/conf-available/dokypanel-security.conf', 'ServerTokens Prod',
+            'ServerSignature Off', 'TraceEnable Off', 'a2enconf dokypanel-security',
+            'ensure_php_security_baseline', 'harden_llmnr',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $web);
+        }
+        $this->assertStringContainsString('harden_llmnr', $base);
+        foreach ([
+            'session.use_strict_mode=1', 'session.use_only_cookies=1',
+            'session.cookie_httponly=1', 'session.cookie_samesite=Lax',
+            'expose_php=Off', 'display_errors=Off',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $stack);
+            $this->assertStringContainsString($needle, $common);
+        }
+        $this->assertStringContainsString('/etc/systemd/resolved.conf.d/dokypanel.conf', $common);
+        $this->assertStringContainsString('LLMNR=no', $common);
+    }
+
+    public function test_installer_does_not_modify_ssh_configuration(): void
+    {
+        foreach (['common.sh', 'base.sh', 'stack.sh', 'agent.sh', 'panel.sh', 'web.sh', 'mail.sh'] as $file) {
+            $contents = file_get_contents(base_path('../installer/lib/'.$file));
+            $this->assertStringNotContainsString('sshd_config', $contents, $file.' must not touch SSH configuration');
+            $this->assertStringNotContainsString('PermitRootLogin', $contents, $file.' must not change SSH login policy');
+            $this->assertStringNotContainsString('PasswordAuthentication', $contents, $file.' must not change SSH authentication');
+        }
+    }
+
     public function test_installer_ptr_check_uses_real_dns_not_etc_hosts(): void
     {
         $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));

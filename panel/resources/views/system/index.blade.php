@@ -167,6 +167,13 @@
                     </div>
                 </div>
                 <div class="check-row">
+                    <svg class="ic {{ $twoFactorEnabled ? 'check-ok' : 'check-warn' }}"><use href="#i-{{ $twoFactorEnabled ? 'check' : 'alert' }}"></use></svg>
+                    <div class="grow">
+                        <div class="check-title">Kétfaktoros hitelesítés (2FA): {{ $twoFactorEnabled ? 'be van kapcsolva' : 'nincs bekapcsolva' }}</div>
+                        <div class="check-desc">{{ $twoFactorEnabled ? 'A panelbejelentkezés kétfaktoros védelemmel működik.' : 'Ajánlott bekapcsolni a panel védelméhez.' }} @unless ($twoFactorEnabled)<a class="link" href="{{ route('settings.index') }}">Beállítások</a>@endunless</div>
+                    </div>
+                </div>
+                <div class="check-row">
                     <svg class="ic {{ $rootLogin === 'yes' ? 'check-warn' : 'check-ok' }}"><use href="#i-{{ $rootLogin === 'yes' ? 'alert' : 'check' }}"></use></svg>
                     <div class="grow">
                         <div class="check-title">SSH root belépés: {{ $rootLogin === 'yes' ? 'engedélyezve' : ($rootLogin ?: 'ismeretlen') }}</div>

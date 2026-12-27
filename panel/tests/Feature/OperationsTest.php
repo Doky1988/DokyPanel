@@ -220,10 +220,20 @@ class OperationsTest extends TestCase
         $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
             ->assertSee('Biztonsági átvizsgálás')
             ->assertSee('Tűzfal (UFW) aktív')
+            ->assertSee('Kétfaktoros hitelesítés (2FA): nincs bekapcsolva')
             ->assertSee('SSH root belépés: engedélyezve')
             ->assertSee('fail2ban')
             ->assertSee('linux-image')
             ->assertSee('Utolsó mentés');
+
+        $this->user->forceFill([
+            'totp_secret' => \App\Support\Totp::generateSecret(),
+            'totp_enabled_at' => now(),
+        ])->save();
+
+        $this->actingAs($this->user)->withSession(['2fa_passed' => true])
+            ->get('/rendszerallapot')->assertOk()
+            ->assertSee('Kétfaktoros hitelesítés (2FA): be van kapcsolva');
     }
 
     public function test_system_log_viewer_fetches_the_selected_source(): void

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\AuthLog;
 use App\Support\Totp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,7 @@ class TwoFactorController extends Controller
 
         if (! $valid) {
             RateLimiter::hit($key, 60);
+            AuthLog::twoFactorFailed($request, $user->email);
             AuditLogger::log('login.2fa_failed', $user->email);
             throw ValidationException::withMessages([
                 'code' => 'Hibás hitelesítő kód.',

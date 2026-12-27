@@ -380,6 +380,87 @@ EOF
     REDIS_CHANGED="$changed"
 }
 
+# configure_fail2ban_hardening writes the shared fail2ban base configuration:
+# incremental bans and the recidive jail that catches repeat offenders.
+configure_fail2ban_hardening() {
+    install -d -m 0755 /etc/fail2ban/jail.d
+    touch /var/log/fail2ban.log
+    chmod 0640 /var/log/fail2ban.log 2>/dev/null || true
+    write_conf /etc/fail2ban/jail.d/dokypanel.conf 0644 root:root <<'EOF'
+[DEFAULT]
+banaction = iptables-multiport
+banaction_allports = iptables-allports
+backend = systemd
+bantime = 1h
+bantime.increment = true
+bantime.factor = 2
+bantime.maxtime = 1w
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true
+
+[recidive]
+enabled = true
+filter = recidive
+backend = auto
+logpath = /var/log/fail2ban.log
+banaction = iptables-allports
+maxretry = 3
+findtime = 1d
+bantime = 1w
+EOF
+}
+
+# harden_llmnr disables LLMNR (UDP/TCP 5355) on a public server where local
+# multicast name resolution is unnecessary and only adds attack surface.
+harden_llmnr() {
+    local conf_file="/etc/systemd/resolved.conf.d/dokypanel.conf" changed=0
+    if [[ ! -f "$conf_file" ]] || ! grep -qE '^[[:space:]]*LLMNR=no[[:space:]]*$' "$conf_file"; then
+        write_conf "$conf_file" 0644 root:root <<'EOF'
+# DokyPanel – LLMNR kikapcsolása (nincs szükség helyi multicast névfeloldásra)
+[Resolve]
+LLMNR=no
+EOF
+        changed=1
+    fi
+    if [[ "$changed" == "1" ]] && command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet systemd-resolved 2>/dev/null; then
+        systemctl restart systemd-resolved >>"$LOG_FILE" 2>&1 || warn "A systemd-resolved újraindítása sikertelen (LLMNR kikapcsolás)"
+    fi
+}
+
+# ensure_php_security_baseline appends safe PHP defaults to the DokyPanel
+# per-version FPM config on existing installations as well (stack stage only
+# runs on fresh installs).
+ensure_php_security_baseline() {
+    local f version
+    for f in /etc/php/*/fpm/conf.d/99-dokypanel-php.ini; do
+        [[ -f "$f" ]] || continue
+        if grep -q '^; DokyPanel – PHP biztonsági alapok' "$f"; then
+            continue
+        fi
+        cat >>"$f" <<'EOF'
+
+; DokyPanel – PHP biztonsági alapok
+expose_php=Off
+display_errors=Off
+log_errors=On
+session.use_strict_mode=1
+session.use_only_cookies=1
+session.cookie_httponly=1
+session.cookie_samesite=Lax
+EOF
+        chown root:root "$f"
+        chmod 0644 "$f"
+        version="${f#/etc/php/}"
+        version="${version%%/*}"
+        if [[ -n "$version" ]] && systemctl is-active --quiet "php${version}-fpm" 2>/dev/null; then
+            systemctl reload "php${version}-fpm" >>"$LOG_FILE" 2>&1 || warn "A php${version}-fpm újratöltése sikertelen a PHP biztonsági alapok után"
+        fi
+    done
+}
+
 ensure_dokypanel_user() {
     if ! id dokypanel >/dev/null 2>&1; then
         useradd --system --create-home --home-dir "$STATE_DIR" --shell /usr/sbin/nologin --user-group dokypanel

@@ -135,11 +135,11 @@ ProFTPD-hez.
 
 | Szakasz | Mit telepít / állít be |
 |---|---|
-| `base` | alaprendszer: csomagok, időzóna, RAM-arányos swap, biztonsági és tuning sysctl (BBR ha támogatott), unattended-upgrades, fail2ban, UFW (22/80/443), `dokypanel` user, könyvtárak, napi mentés timere (02:00) |
+| `base` | alaprendszer: csomagok, időzóna, RAM-arányos swap, biztonsági és tuning sysctl (BBR ha támogatott), LLMNR kikapcsolás, unattended-upgrades, fail2ban hardening (növekvő bantime, recidive), UFW (22/80/443), `dokypanel` user, könyvtárak, napi mentés timere (02:00) |
 | `stack` | sury PHP 8.4/8.5, Apache + modulok + KeepAlive tuning, BIND, MariaDB (RAM-arányos buffer pool), ProFTPD, Postfix, Dovecot, Rspamd, ClamAV, Redis, Roundcube, certbot; UFW: FTP és DNS portok |
 | `agent` | `dokypanel-agent` (Go) fordítása és systemd szolgáltatásként indítása, agent token |
-| `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, admin fiók (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, PHP-FPM pool, cron |
-| `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), ProFTPD FTPS Let's Encrypt tanúsítvány és megújítási hook, phpMyAdmin alias |
+| `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, admin fiók (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, fail2ban `dokypanel-auth` jail, PHP-FPM pool, cron |
+| `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), ProFTPD FTPS Let's Encrypt tanúsítvány és megújítási hook, Apache/PHP biztonsági alapok, phpMyAdmin alias |
 | `mail` | Postfix/Dovecot/Rspamd/Roundcube beállítás, mail tanúsítvány, webmail vhost, UFW levelező portok, fail2ban jail-ek |
 
 A szakaszok **idempotensek**: bármelyik újrafuttatható. A `panel` szakasz megőrzi az `APP_KEY`-t, az

@@ -102,6 +102,7 @@ class SystemController extends Controller
             'panelError' => $panelError,
             'maint' => $maint,
             'nextMaintRun' => $nextMaintRun,
+            'twoFactorEnabled' => (bool) auth()->user()?->hasTwoFactor(),
         ]);
     }
 

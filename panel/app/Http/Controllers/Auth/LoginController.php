@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\AuthLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,12 @@ use Illuminate\View\View;
 
 class LoginController extends Controller
 {
+    private const LOGIN_ATTEMPTS_PER_EMAIL = 5;
+
+    private const LOGIN_ATTEMPTS_PER_IP = 20;
+
+    private const LOGIN_DECAY_SECONDS = 60;
+
     public function show(): View|RedirectResponse
     {
         if (Auth::check()) {
@@ -34,8 +41,14 @@ class LoginController extends Controller
         ]);
 
         $throttleKey = 'login:'.Str::lower($data['email']).'|'.$request->ip();
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
+        $ipThrottleKey = 'login-ip:'.$request->ip();
+        $emailBlocked = RateLimiter::tooManyAttempts($throttleKey, self::LOGIN_ATTEMPTS_PER_EMAIL);
+        $ipBlocked = RateLimiter::tooManyAttempts($ipThrottleKey, self::LOGIN_ATTEMPTS_PER_IP);
+        if ($emailBlocked || $ipBlocked) {
+            $seconds = max(
+                $emailBlocked ? RateLimiter::availableIn($throttleKey) : 0,
+                $ipBlocked ? RateLimiter::availableIn($ipThrottleKey) : 0,
+            );
 
             throw ValidationException::withMessages([
                 'email' => "Túl sok sikertelen próbálkozás. Próbáld újra {$seconds} másodperc múlva.",
@@ -45,7 +58,9 @@ class LoginController extends Controller
         $user = User::where('email', $data['email'])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
-            RateLimiter::hit($throttleKey, 60);
+            RateLimiter::hit($throttleKey, self::LOGIN_DECAY_SECONDS);
+            RateLimiter::hit($ipThrottleKey, self::LOGIN_DECAY_SECONDS);
+            AuthLog::loginFailed($request, $data['email']);
             AuditLogger::log('login.failed', $data['email']);
             throw ValidationException::withMessages([
                 'email' => 'Hibás e-mail cím vagy jelszó.',
@@ -53,6 +68,7 @@ class LoginController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
+        RateLimiter::clear($ipThrottleKey);
         $remember = (bool) ($data['remember'] ?? false);
 
         if ($user->hasTwoFactor()) {

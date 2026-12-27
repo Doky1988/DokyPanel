@@ -136,6 +136,9 @@ EOF
     fi
     sysctl --system >>"$LOG_FILE" 2>&1 || warn "sysctl --system részben sikertelen"
 
+    log "LLMNR kikapcsolása"
+    harden_llmnr
+
     log "Automatikus biztonsági frissítések"
     write_conf /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
@@ -160,19 +163,8 @@ Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
 EOF
     run_quiet systemctl enable --now unattended-upgrades
 
-    log "fail2ban engedélyezése"
-    write_conf /etc/fail2ban/jail.d/dokypanel.conf <<'EOF'
-[DEFAULT]
-banaction = iptables-multiport
-banaction_allports = iptables-allports
-backend = systemd
-
-[sshd]
-enabled = true
-maxretry = 5
-findtime = 10m
-bantime = 1h
-EOF
+    log "fail2ban engedélyezése és hardening"
+    configure_fail2ban_hardening
     run_quiet systemctl enable --now fail2ban
     run_quiet systemctl restart fail2ban
 

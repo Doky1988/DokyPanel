@@ -13,5 +13,9 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->app->instance(AgentClient::class, new FakeAgent);
+
+        $authLog = storage_path('framework/testing/auth.log');
+        @unlink($authLog);
+        config(['dokypanel.auth_log' => $authLog]);
     }
 }
