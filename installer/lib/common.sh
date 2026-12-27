@@ -4,32 +4,72 @@
 LOG_FILE="${LOG_FILE:-/var/log/dokypanel/install.log}"
 
 # Colors are used only on an interactive terminal (NO_COLOR / --no-color respected).
-# 256-color palette keeps the contrast consistent across terminal themes.
+# Truecolor terminals get the exact DokyPanel brand palette; others fall back to 256 colors.
 if [[ -t 1 && -z "${NO_COLOR:-}" && "${DOKYPANEL_NO_COLOR:-0}" != "1" ]]; then
     C_RESET=$'\033[0m'
     C_BOLD=$'\033[1m'
     C_DIM=$'\033[2m'
-    C_CYAN=$'\033[38;5;45m'
-    # A C_GREEN-t a dokypanel-install.sh használja.
-    # shellcheck disable=SC2034
-    C_GREEN=$'\033[38;5;42m'
-    C_YELLOW=$'\033[38;5;214m'
-    C_RED=$'\033[38;5;203m'
-    C_WHITE=$'\033[38;5;255m'
-    C_LIGHT=$'\033[38;5;250m'
-    C_GRAY=$'\033[38;5;245m'
+    if [[ "${COLORTERM:-}" == "truecolor" || "${COLORTERM:-}" == "24bit" ]]; then
+        C_DP1=$'\033[38;2;15;148;136m'   # #0f9488
+        C_DP2=$'\033[38;2;19;161;157m'   # #13a19d
+        C_DP3=$'\033[38;2;23;173;177m'   # #17adb1
+        C_DP4=$'\033[38;2;26;186;197m'   # #1abac5
+        C_DP5=$'\033[38;2;30;198;217m'   # #1ec6d9
+        C_DP6=$'\033[38;2;34;211;238m'   # #22d3ee
+        C_CYAN=$'\033[38;2;34;211;238m'  # #22d3ee
+        C_TEAL_L=$'\033[38;2;45;212;191m' # #2dd4bf
+        C_WHITE=$'\033[38;2;248;250;252m' # #f8fafc
+        C_LIGHT=$'\033[38;2;203;213;225m' # #cbd5e1
+        C_MUTED=$'\033[38;2;148;163;184m' # #94a3b8
+        C_SLATE=$'\033[38;2;100;116;139m' # #64748b
+        C_RULE=$'\033[38;2;71;85;105m'    # #475569
+        # A C_GREEN-t a dokypanel-install.sh is használja.
+        # shellcheck disable=SC2034
+        C_GREEN=$'\033[38;2;52;211;153m'  # #34d399
+        C_YELLOW=$'\033[38;2;251;191;36m' # #fbbf24
+        C_RED=$'\033[38;2;248;113;113m'   # #f87171
+    else
+        C_DP1=$'\033[38;5;30m'
+        C_DP2=$'\033[38;5;30m'
+        C_DP3=$'\033[38;5;37m'
+        C_DP4=$'\033[38;5;43m'
+        C_DP5=$'\033[38;5;45m'
+        C_DP6=$'\033[38;5;45m'
+        C_CYAN=$'\033[38;5;45m'
+        C_TEAL_L=$'\033[38;5;43m'
+        C_WHITE=$'\033[38;5;231m'
+        C_LIGHT=$'\033[38;5;252m'
+        C_MUTED=$'\033[38;5;247m'
+        C_SLATE=$'\033[38;5;243m'
+        C_RULE=$'\033[38;5;240m'
+        # shellcheck disable=SC2034
+        C_GREEN=$'\033[38;5;78m'
+        C_YELLOW=$'\033[38;5;214m'
+        C_RED=$'\033[38;5;203m'
+    fi
 else
     C_RESET=""
     C_BOLD=""
     C_DIM=""
+    C_DP1=""
+    C_DP2=""
+    C_DP3=""
+    C_DP4=""
+    C_DP5=""
+    C_DP6=""
+    # A C_CYAN-t a dokypanel-install.sh használja.
+    # shellcheck disable=SC2034
     C_CYAN=""
+    C_TEAL_L=""
+    C_WHITE=""
+    C_LIGHT=""
+    C_MUTED=""
+    C_SLATE=""
+    C_RULE=""
     # shellcheck disable=SC2034
     C_GREEN=""
     C_YELLOW=""
     C_RED=""
-    C_WHITE=""
-    C_LIGHT=""
-    C_GRAY=""
 fi
 
 WARNINGS=()
@@ -62,16 +102,16 @@ dokypanel_banner() {
         version_line="v${version} · ${os_label}"
     fi
 
-    local r="$C_RESET" cy="$C_CYAN" b="$C_BOLD" w="$C_WHITE" l="$C_LIGHT" g="$C_GRAY"
+    local r="$C_RESET" b="$C_BOLD" w="$C_WHITE" l="$C_LIGHT" m="$C_MUTED" s="$C_SLATE" tag="$C_TEAL_L"
     printf '\n'
-    printf '  %s%s%s   %s│%s  %sDokyPanel%s\n' "${cy}${b}" '██████╗  ██████╗' "$r" "$g" "$r" "${w}${b}" "$r"
-    printf '  %s%s%s  %s│%s  %sSzerverkezelő panel%s\n' "${cy}${b}" '██╔══██╗ ██╔══██╗' "$r" "$g" "$r" "$l" "$r"
-    printf '  %s%s%s  %s│%s  %s%s%s\n' "${cy}${b}" '██║  ██║ ██████╔╝' "$r" "$g" "$r" "$g" "$version_line" "$r"
-    printf '  %s%s%s   %s│%s\n' "${cy}${b}" '██║  ██║ ██╔═══╝' "$r" "$g" "$r"
-    printf '  %s%s%s       %s│%s  %sMinden, amire egy szerverhez szükséged van%s\n' "${cy}${b}" '██████╔╝ ██║' "$r" "$g" "$r" "$cy" "$r"
-    printf '  %s%s%s       %s│%s\n' "${cy}${b}" '╚═════╝  ╚═╝' "$r" "$g" "$r"
-    printf '\n  %s%s%s\n' "$g" '────────────────────────────────────────────────────────────────' "$r"
-    printf '  %sKészítette: Orosz Zsolt · info@zsolti.hu · https://www.zsolti.hu%s\n\n' "$g" "$r"
+    printf '  %s%s%s   %s│%s  %sDokyPanel%s\n' "${C_DP1}${b}" '██████╗  ██████╗' "$r" "$s" "$r" "${w}${b}" "$r"
+    printf '  %s%s%s  %s│%s  %sSzerverkezelő panel%s\n' "${C_DP2}${b}" '██╔══██╗ ██╔══██╗' "$r" "$s" "$r" "$l" "$r"
+    printf '  %s%s%s  %s│%s  %s%s%s\n' "${C_DP3}${b}" '██║  ██║ ██████╔╝' "$r" "$s" "$r" "$m" "$version_line" "$r"
+    printf '  %s%s%s   %s│%s\n' "${C_DP4}${b}" '██║  ██║ ██╔═══╝' "$r" "$s" "$r"
+    printf '  %s%s%s       %s│%s  %sMinden, amire egy szerverhez szükséged van%s\n' "${C_DP5}${b}" '██████╔╝ ██║' "$r" "$s" "$r" "$tag" "$r"
+    printf '  %s%s%s       %s│%s\n' "${C_DP6}${b}" '╚═════╝  ╚═╝' "$r" "$s" "$r"
+    printf '\n  %s%s%s\n' "$C_RULE" '────────────────────────────────────────────────────────────────' "$r"
+    printf '  %sKészítette: Orosz Zsolt · info@zsolti.hu · https://www.zsolti.hu%s\n\n' "$m" "$r"
 }
 
 apply_defaults() {

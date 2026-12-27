@@ -20,17 +20,23 @@ done
 
 if [[ -t 1 && -z "${NO_COLOR:-}" && "${DOKYPANEL_NO_COLOR:-0}" != "1" ]]; then
     B_RESET=$'\033[0m'
-    B_LIGHT=$'\033[38;5;250m'
-    B_GRAY=$'\033[38;5;245m'
-    B_RED=$'\033[38;5;203m'
+    if [[ "${COLORTERM:-}" == "truecolor" || "${COLORTERM:-}" == "24bit" ]]; then
+        B_TEAL=$'\033[38;2;45;212;191m'   # #2dd4bf
+        B_LIGHT=$'\033[38;2;203;213;225m' # #cbd5e1
+        B_RED=$'\033[38;2;248;113;113m'   # #f87171
+    else
+        B_TEAL=$'\033[38;5;43m'
+        B_LIGHT=$'\033[38;5;252m'
+        B_RED=$'\033[38;5;203m'
+    fi
 else
     B_RESET=""
+    B_TEAL=""
     B_LIGHT=""
-    B_GRAY=""
     B_RED=""
 fi
 
-msg() { printf '  %s·%s %s%s%s\n' "$B_GRAY" "$B_RESET" "$B_LIGHT" "$*" "$B_RESET"; }
+msg() { printf '  %s·%s %s%s%s\n' "$B_TEAL" "$B_RESET" "$B_LIGHT" "$*" "$B_RESET"; }
 err() { printf '  %s✗ %s%s\n' "$B_RED" "$*" "$B_RESET" >&2; }
 
 install -d -m 0750 /var/log/dokypanel
