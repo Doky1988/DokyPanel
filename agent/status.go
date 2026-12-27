@@ -319,8 +319,28 @@ func readNet() NetInfo {
 	return n
 }
 
+// displayHostname a panelben megjelenítendő teljes hosztnevet adja: elsődlegesen
+// a telepítéskor beállított DOKYPANEL_SERVER_HOSTNAME (pl. example.com), különben
+// a hostname -f FQDN-je, végül a kernel rövid hosztneve.
+func displayHostname() string {
+	if srv := serverHostname(); srv != "" {
+		return srv
+	}
+	name, _ := os.Hostname()
+	if strings.Contains(name, ".") {
+		return name
+	}
+	if out, err := runCmd(2*time.Second, "hostname", "-f"); err == nil {
+		out = strings.TrimSpace(out)
+		if out != "" && strings.Contains(out, ".") && !strings.EqualFold(out, "localhost") {
+			return out
+		}
+	}
+	return name
+}
+
 func (a *Agent) collectStatus() SystemStatus {
-	hostname, _ := os.Hostname()
+	hostname := displayHostname()
 	cpus := 0
 	if b, err := os.ReadFile("/proc/cpuinfo"); err == nil {
 		cpus = strings.Count(string(b), "processor\t")

@@ -49,6 +49,7 @@ class SettingsAgentStatusTest extends TestCase
             ->assertSee('Agent állapota')
             ->assertSee('Nem érhető el')
             ->assertSee('Agent offline')
+            ->assertSee('server.example.com')
             ->assertDontSee('Elérhető');
     }
 }

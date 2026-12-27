@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Áttekintés')
-@section('subtitle', ($status['host']['hostname'] ?? gethostname()).' · '.($status['host']['os'] ?? 'DokyPanel'))
+@section('subtitle', ($status['host']['hostname'] ?? config('dokypanel.server_hostname')).' · '.($status['host']['os'] ?? 'DokyPanel'))
 
 @php
     use App\Support\Format;

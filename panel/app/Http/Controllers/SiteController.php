@@ -7,6 +7,7 @@ use App\Services\AgentClient;
 use App\Services\AgentException;
 use App\Services\AuditLogger;
 use App\Support\DomainRules;
+use App\Support\PublicDns;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -204,12 +205,19 @@ class SiteController extends Controller
 
         $names = array_merge([$site->domain], $site->aliases ?? []);
         $notReady = [];
+        $lookupFailed = [];
         foreach ($names as $name) {
-            $records = @dns_get_record($name, DNS_A) ?: [];
-            $ips = array_column($records, 'ip');
+            $ips = PublicDns::aRecords($name);
+            if ($ips === null) {
+                $lookupFailed[] = $name;
+                continue;
+            }
             if ($ip === '' || ! in_array($ip, $ips, true)) {
                 $notReady[] = $name;
             }
+        }
+        if ($lookupFailed) {
+            return [false, 'A nyilvános DNS-lekérdezés nem érhető el ('.implode(', ', $lookupFailed).'), ezért a Let\'s Encrypt tanúsítvány most nem ellenőrizhető. Próbáld újra később.'];
         }
         if ($notReady) {
             return [false, 'A DNS még nem mutat erre a szerverre ('.implode(', ', $notReady).'), ezért a Let\'s Encrypt tanúsítvány nem kérhető. Ha a DNS már átállt, a weboldal szerkesztőjében igényeld újra.'];

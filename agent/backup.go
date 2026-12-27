@@ -75,8 +75,7 @@ func runBackupLocked() (*BackupManifest, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	hostname, _ := os.Hostname()
-	m := &BackupManifest{ID: id, CreatedAt: now.Format(time.RFC3339), Hostname: hostname, Sizes: map[string]int64{}}
+	m := &BackupManifest{ID: id, CreatedAt: now.Format(time.RFC3339), Hostname: displayHostname(), Sizes: map[string]int64{}}
 
 	fail := func(err error) (*BackupManifest, error) {
 		_ = os.RemoveAll(dir)

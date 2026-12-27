@@ -415,7 +415,7 @@
             <div class="card-head">
                 <div>
                     <div class="card-title">Szerver</div>
-                    <div class="card-sub">{{ $status['host']['hostname'] ?? '' }} · {{ $status['host']['os'] ?? '' }}</div>
+                    <div class="card-sub">{{ $status['host']['hostname'] ?? config('dokypanel.server_hostname') }} · {{ $status['host']['os'] ?? '' }}</div>
                 </div>
                 <span class="icon-chip teal"><svg class="ic"><use href="#i-server"></use></svg></span>
             </div>

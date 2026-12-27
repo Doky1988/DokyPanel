@@ -35,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
                         'agent_ok' => true,
                         'active' => count(array_filter($services, fn ($s) => ! empty($s['active']))),
                         'total' => count($services),
-                        'hostname' => $status['host']['hostname'] ?? gethostname(),
+                        'hostname' => $status['host']['hostname'] ?? config('dokypanel.server_hostname'),
                         'certs' => $certCount,
                     ];
                 } catch (AgentException $e) {
@@ -43,7 +43,7 @@ class AppServiceProvider extends ServiceProvider
                         'agent_ok' => false,
                         'active' => 0,
                         'total' => 0,
-                        'hostname' => gethostname(),
+                        'hostname' => config('dokypanel.server_hostname') ?: gethostname(),
                         'certs' => 0,
                     ];
                 }

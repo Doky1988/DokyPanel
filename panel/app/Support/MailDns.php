@@ -4,17 +4,9 @@ namespace App\Support;
 
 use App\Models\MailDomain;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Process;
 
 class MailDns
 {
-    /**
-     * Public resolvers used instead of the local systemd-resolved stub. The stub answers
-     * authoritatively for the server's own hostname (synthetic A + empty MX/TXT), so apex
-     * records of the server's own domain would otherwise look missing.
-     */
-    private const PUBLIC_RESOLVERS = ['1.1.1.1', '9.9.9.9'];
-
     /**
      * DNS records a mail domain needs on the public DNS provider.
      *
@@ -55,18 +47,9 @@ class MailDns
 
         // MX: the domain's MX target points to our mail host.
         $mxOk = false;
-        $mxLines = self::dig($d->domain, 'MX');
-        if ($mxLines !== null) {
-            foreach (self::parseMxLines($mxLines) as $target) {
-                if ($target === $mailHost) {
-                    $mxOk = true;
-                }
-            }
-        } else {
-            foreach (@dns_get_record($d->domain, DNS_MX) ?: [] as $r) {
-                if (strtolower(rtrim((string) ($r['target'] ?? ''), '.')) === $mailHost) {
-                    $mxOk = true;
-                }
+        foreach (self::parseMxLines(self::dig($d->domain, 'MX') ?? []) as $target) {
+            if ($target === $mailHost) {
+                $mxOk = true;
             }
         }
 
@@ -108,25 +91,27 @@ class MailDns
     }
 
     /**
-     * Reverse lookup of an IPv4 address via public DNS, with gethostbyaddr fallback.
+     * Reverse lookup of an IPv4 address via public DNS. No local fallback, so a
+     * missing dig answer is reported as unknown instead of a loopback guess.
      */
     private static function reverseName(string $ip): string
     {
         $ip = trim($ip);
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            $arpa = implode('.', array_reverse(explode('.', $ip))).'.in-addr.arpa';
-            $lines = self::dig($arpa, 'PTR');
-            if ($lines !== null) {
-                return strtolower(rtrim(trim((string) ($lines[0] ?? '')), '.'));
-            }
+        if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return '';
+        }
+        $arpa = implode('.', array_reverse(explode('.', $ip))).'.in-addr.arpa';
+        $lines = self::dig($arpa, 'PTR');
+        if ($lines === null) {
+            return '';
         }
 
-        return strtolower(rtrim((string) @gethostbyaddr($ip), '.'));
+        return strtolower(rtrim(trim((string) ($lines[0] ?? '')), '.'));
     }
 
     /**
      * Public nameservers of a domain (sorted, lowercase, without trailing dot).
-     * Returns null when the lookup failed.
+     * Returns null when the public lookup failed.
      *
      * @return list<string>|null
      */
@@ -134,18 +119,7 @@ class MailDns
     {
         $lines = self::dig($domain, 'NS');
         if ($lines === null) {
-            $lines = [];
-            $failed = false;
-            $res = @dns_get_record($domain, DNS_NS);
-            if ($res === false) {
-                $failed = true;
-            }
-            foreach ($res ?: [] as $r) {
-                $lines[] = (string) ($r['target'] ?? '');
-            }
-            if ($failed) {
-                return null;
-            }
+            return null;
         }
 
         $out = [];
@@ -162,37 +136,14 @@ class MailDns
     }
 
     /**
-     * Run `dig +short` against a public resolver. Returns the output lines, or null when
-     * dig could not be executed/answered (callers then fall back to dns_get_record()).
+     * Run `dig +short` against public resolvers. Returns the output lines, or
+     * null when dig could not be executed/answered by any resolver.
      *
      * @return list<string>|null
      */
     public static function dig(string $name, string $type): ?array
     {
-        $type = strtoupper($type);
-        if (! in_array($type, ['MX', 'TXT', 'NS', 'A', 'AAAA', 'CNAME', 'PTR'], true) || ! preg_match('/^[A-Za-z0-9._-]+$/', $name)) {
-            return null;
-        }
-
-        $anySuccess = false;
-        foreach (self::PUBLIC_RESOLVERS as $resolver) {
-            try {
-                $res = Process::timeout(6)->run(['dig', '+short', '+time=3', '+tries=1', '@'.$resolver, $name, $type]);
-            } catch (\Throwable $e) {
-                continue; // dig nem érhető el vagy időtúllépés – próbáljuk a következő resolvert
-            }
-            if (! $res->successful()) {
-                continue;
-            }
-            $anySuccess = true;
-            $lines = preg_split('/\R/', $res->output()) ?: [];
-            $lines = array_values(array_filter(array_map('trim', $lines), fn ($line) => $line !== ''));
-            if ($lines !== []) {
-                return $lines;
-            }
-        }
-
-        return $anySuccess ? [] : null;
+        return PublicDns::dig($name, $type);
     }
 
     /**
@@ -242,22 +193,12 @@ class MailDns
     }
 
     /**
-     * TXT records of a name via public DNS (dig), with a dns_get_record fallback.
+     * TXT records of a name via public DNS (dig). No local fallback.
      *
      * @return list<string>
      */
     private static function txt(string $name): array
     {
-        $lines = self::dig($name, 'TXT');
-        if ($lines !== null) {
-            return self::parseTxtLines($lines);
-        }
-
-        $out = [];
-        foreach (@dns_get_record($name, DNS_TXT) ?: [] as $r) {
-            $out[] = (string) ($r['txt'] ?? '');
-        }
-
-        return $out;
+        return self::parseTxtLines(self::dig($name, 'TXT') ?? []);
     }
 }
