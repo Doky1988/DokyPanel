@@ -30,7 +30,8 @@ class DashboardAppsTest extends TestCase
 
     public function test_dashboard_replaces_the_services_card_with_the_applications_card(): void
     {
-        $html = $this->actingAs($this->user)->get('/')->assertOk()
+        $response = $this->actingAs($this->user)->get('/');
+        $html = $response->assertOk()
             ->assertSee('Alkalmazások')
             ->assertSee('A szerveren lévő szoftverek aktuális verziói')
             ->assertSee('<details class="card app-details" open>', false)
@@ -63,6 +64,28 @@ class DashboardAppsTest extends TestCase
             ->assertDontSee('rclone')
             ->assertDontSee('Rclone')
             ->getContent();
+
+        // a sorok a KeyHelp-példa szerinti sorrendben jelennek meg
+        $response->assertSeeInOrder([
+            'Debian GNU/Linux 13 (trixie) · 64-bit',
+            'DokyPanel '.config('dokypanel.version'),
+            '6.12.122',
+            'Apache 2.4.72',
+            'BIND 9.20.30',
+            'PHP 8.4.29 · PHP 8.5.14',
+            'MariaDB 11.8.9',
+            'ProFTPD 1.3.8c',
+            'Postfix 3.10.13',
+            'Dovecot 2.4.1',
+            'Rspamd 4.3.4',
+            'ClamAV 1.4.6',
+            'phpMyAdmin 5.2.3',
+            'Roundcube 1.7.7',
+            'OpenSSL 3.5.10',
+            'curl 8.14.1',
+            'Certbot 4.0.0',
+            'Redis 8.0.2',
+        ]);
 
         // a régi dashboard Szolgáltatások kártya (svc lista) eltűnt
         $this->assertStringNotContainsString('Nincs elérhető szolgáltatáslista.', $html);

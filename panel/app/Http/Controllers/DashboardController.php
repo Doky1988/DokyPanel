@@ -101,8 +101,11 @@ class DashboardController extends Controller
             }
         }
 
+        // A sorrend a KeyHelp-példa felépítését követi (OS, panel, kernel, webszerver, ...),
+        // a nálunk nem létező restic/rclone kimarad, a Certbot a curl után kerül.
         $rows = [
             ['icon' => 'i-server', 'role' => 'Operációs rendszer', 'value' => $os],
+            ['icon' => 'i-gear', 'role' => 'DokyPanel panel', 'value' => 'DokyPanel '.config('dokypanel.version')],
             ['icon' => 'i-cpu', 'role' => 'Mag (Kernel)', 'value' => $v('kernel')],
             ['icon' => 'i-globe', 'role' => 'Webszerver', 'value' => $line('Apache', 'apache')],
             ['icon' => 'i-dns', 'role' => 'DNS-kiszolgáló', 'value' => $line('BIND', 'bind')],
@@ -110,16 +113,15 @@ class DashboardController extends Controller
             ['icon' => 'i-database', 'role' => 'Adatbázis-kiszolgáló', 'value' => $line('MariaDB', 'mariadb')],
             ['icon' => 'i-folder', 'role' => 'FTP-kiszolgáló', 'value' => $line('ProFTPD', 'proftpd')],
             ['icon' => 'i-mail', 'role' => 'Levéltovábbító ügynök (MTA)', 'value' => $line('Postfix', 'postfix')],
-            ['icon' => 'i-archive', 'role' => 'Levélkézbesítő ügynök (MDA)', 'value' => $line('Dovecot', 'dovecot')],
+            ['icon' => 'i-archive', 'role' => 'Levélkézbesítési ügynök (MDA)', 'value' => $line('Dovecot', 'dovecot')],
             ['icon' => 'i-shield', 'role' => 'E-mail biztonsági platform', 'value' => $line('Rspamd', 'rspamd')],
             ['icon' => 'i-shield-check', 'role' => 'Víruskereső', 'value' => $line('ClamAV', 'clamav')],
             ['icon' => 'i-database', 'role' => 'Adatbázis-adminisztráció', 'value' => $line('phpMyAdmin', 'phpmyadmin')],
             ['icon' => 'i-mail', 'role' => 'Webmail', 'value' => $line('Roundcube', 'roundcube')],
             ['icon' => 'i-lock', 'role' => 'Kriptográfia', 'value' => $line('OpenSSL', 'openssl')],
             ['icon' => 'i-external', 'role' => 'Adatátvitel', 'value' => $line('curl', 'curl')],
-            ['icon' => 'i-zap', 'role' => 'Memóriában lévő adatbázis-kiszolgáló', 'value' => $line('Redis', 'redis')],
             ['icon' => 'i-lock', 'role' => 'Tanúsítványkezelés', 'value' => $line('Certbot', 'certbot')],
-            ['icon' => 'i-gear', 'role' => 'DokyPanel panel', 'value' => 'DokyPanel '.config('dokypanel.version')],
+            ['icon' => 'i-zap', 'role' => 'Memóriában lévő adatbázis-kiszolgáló', 'value' => $line('Redis', 'redis')],
         ];
 
         return array_values(array_filter($rows, fn (array $r): bool => $r['value'] !== ''));
