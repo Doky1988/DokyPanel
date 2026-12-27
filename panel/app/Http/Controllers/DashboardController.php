@@ -96,13 +96,18 @@ class DashboardController extends Controller
         $osName = trim((string) preg_replace('/\s*\([^)]*\)/', '', $v('os')));
         $osName = trim((string) preg_replace('/^Debian GNU\/Linux\s*/', 'Debian ', $osName));
         $os = trim($osName.($arch !== '' ? ' · '.$arch : ''));
-        $php = [];
-        foreach ((array) ($info['php'] ?? []) as $ver) {
-            $ver = trim((string) $ver);
-            if ($ver !== '') {
-                $php[] = 'PHP '.$ver;
+        $phpVer = $v('default_php');
+        if ($phpVer === '') {
+            // Régebbi agent válasza esetén az első PHP-verziót mutatjuk.
+            foreach ((array) ($info['php'] ?? []) as $ver) {
+                $ver = trim((string) $ver);
+                if ($ver !== '') {
+                    $phpVer = $ver;
+                    break;
+                }
             }
         }
+        $phpValue = $phpVer !== '' ? 'PHP '.$phpVer : '';
 
         // A sorrend a KeyHelp-példa felépítését követi (OS, panel, kernel, webszerver, ...),
         // a nálunk nem létező restic/rclone kimarad, a Certbot a curl után kerül.
@@ -112,7 +117,7 @@ class DashboardController extends Controller
             ['icon' => 'i-cpu', 'role' => 'Mag (Kernel)', 'value' => $v('kernel')],
             ['icon' => 'i-globe', 'role' => 'Webszerver', 'value' => $line('Apache', 'apache')],
             ['icon' => 'i-dns', 'role' => 'DNS-kiszolgáló', 'value' => $line('BIND', 'bind')],
-            ['icon' => 'i-terminal', 'role' => 'PHP', 'value' => implode(' · ', $php)],
+            ['icon' => 'i-terminal', 'role' => 'PHP', 'value' => $phpValue],
             ['icon' => 'i-database', 'role' => 'Adatbázis-kiszolgáló', 'value' => $line('MariaDB', 'mariadb')],
             ['icon' => 'i-folder', 'role' => 'FTP-kiszolgáló', 'value' => $line('ProFTPD', 'proftpd')],
             ['icon' => 'i-mail', 'role' => 'Levéltovábbító ügynök (MTA)', 'value' => $line('Postfix', 'postfix')],

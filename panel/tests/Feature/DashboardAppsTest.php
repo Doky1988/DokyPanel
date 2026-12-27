@@ -42,7 +42,7 @@ class DashboardAppsTest extends TestCase
             ->assertSee('6.12.122')
             ->assertSee('Apache 2.4.72')
             ->assertSee('BIND 9.20.30')
-            ->assertSee('PHP 8.4.29 · PHP 8.5.14')
+            ->assertSee('PHP 8.4.29')
             ->assertSee('MariaDB 11.8.9')
             ->assertSee('ProFTPD 1.3.8c')
             ->assertSee('Postfix 3.10.13')
@@ -72,7 +72,7 @@ class DashboardAppsTest extends TestCase
             '6.12.122',
             'Apache 2.4.72',
             'BIND 9.20.30',
-            'PHP 8.4.29 · PHP 8.5.14',
+            'PHP 8.4.29',
             'MariaDB 11.8.9',
             'ProFTPD 1.3.8c',
             'Postfix 3.10.13',
@@ -98,6 +98,7 @@ class DashboardAppsTest extends TestCase
         $this->assertStringNotContainsString('Webmail megnyitása', $card);
         $this->assertStringNotContainsString('phpMyAdmin megnyitása', $card);
         $this->assertStringNotContainsString('Megnyitás', $card);
+        $this->assertStringNotContainsString('8.5.14', $card);
         $this->assertStringNotContainsString('(trixie)', $card);
         $this->assertStringNotContainsString('GNU/Linux', $card);
         $this->assertStringNotContainsString('Rendszer-szolgáltatások', $card);

@@ -55,6 +55,7 @@ class FakeAgent extends AgentClient
         'os' => 'Debian GNU/Linux 13 (trixie)', 'arch' => 'amd64', 'kernel' => '6.12.122',
         'apache' => '2.4.72', 'bind' => '9.20.30',
         'php' => ['8.4' => '8.4.29', '8.5' => '8.5.14'],
+        'default_php' => '8.4.29',
         'mariadb' => '11.8.9', 'proftpd' => '1.3.8c', 'postfix' => '3.10.13', 'dovecot' => '2.4.1',
         'rspamd' => '4.3.4', 'clamav' => '1.4.6', 'phpmyadmin' => '5.2.3', 'roundcube' => '1.7.7',
         'openssl' => '3.5.10', 'curl' => '8.14.1', 'redis' => '8.0.2', 'certbot' => '4.0.0',

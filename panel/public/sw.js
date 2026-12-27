@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const VERSION = '0.9.5';
+const VERSION = '0.9.6';
 const CACHE = 'dokypanel-static-v' + VERSION;
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [

@@ -3,8 +3,10 @@ package main
 import (
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 )
@@ -15,6 +17,8 @@ var appBootstrapFile = "/opt/roundcube/program/lib/Roundcube/bootstrap.php"
 
 var roundcubeVersionRe = regexp.MustCompile(`define\('RCUBE_VERSION',\s*'([^']+)'\)`)
 var trailingLetterVersionRe = regexp.MustCompile(`^(\d+(?:\.\d+)+)\.([a-z])$`)
+var phpBinaryTargetRe = regexp.MustCompile(`^php(\d+\.\d+)$`)
+var defaultPHPBinary = "/usr/bin/php"
 
 // normalizeAppVersion turns a Debian package version into a short display version:
 //
@@ -71,6 +75,44 @@ func appPackageVersion(pkg string) string {
 	return normalizeAppVersion(out)
 }
 
+// defaultPHPFromTarget derives the default PHP version from the resolved
+// /usr/bin/php symlink target (e.g. php8.4) and the available version map.
+func defaultPHPFromTarget(target string, versions map[string]string) string {
+	m := phpBinaryTargetRe.FindStringSubmatch(filepath.Base(target))
+	if m == nil {
+		return ""
+	}
+	return normalizeAppVersion(versions[m[1]])
+}
+
+func defaultPHPVersion(a *Agent) string {
+	versions := map[string]string{}
+	if a != nil && a.cache != nil {
+		versions = a.cache.phpVersions()
+	}
+	if target, err := filepath.EvalSymlinks(defaultPHPBinary); err == nil {
+		if v := defaultPHPFromTarget(target, versions); v != "" {
+			return v
+		}
+	}
+	if out, err := runCmd(5*time.Second, "php", "-r", "echo PHP_VERSION;"); err == nil {
+		if v := normalizeAppVersion(strings.TrimSpace(out)); v != "" {
+			return v
+		}
+	}
+	keys := make([]string, 0, len(versions))
+	for k := range versions {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if v := normalizeAppVersion(versions[k]); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 type AppInfo struct {
 	OS         string            `json:"os"`
 	Arch       string            `json:"arch"`
@@ -78,6 +120,7 @@ type AppInfo struct {
 	Apache     string            `json:"apache"`
 	Bind       string            `json:"bind"`
 	PHP        map[string]string `json:"php"`
+	DefaultPHP string            `json:"default_php"`
 	MariaDB    string            `json:"mariadb"`
 	ProFTPD    string            `json:"proftpd"`
 	Postfix    string            `json:"postfix"`
@@ -109,6 +152,7 @@ func collectAppInfo(a *Agent) AppInfo {
 		Apache:     appPackageVersion("apache2"),
 		Bind:       appPackageVersion("bind9"),
 		PHP:        php,
+		DefaultPHP: defaultPHPVersion(a),
 		MariaDB:    appPackageVersion("mariadb-server"),
 		ProFTPD:    appPackageVersion("proftpd-core"),
 		Postfix:    appPackageVersion("postfix"),

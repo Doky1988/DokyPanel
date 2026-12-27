@@ -57,3 +57,16 @@ func TestRoundcubeVersionFrom(t *testing.T) {
 		t.Errorf("invalid file should return empty, got %q", got)
 	}
 }
+
+func TestDefaultPHPFromTarget(t *testing.T) {
+	versions := map[string]string{"8.4": "8.4.29", "8.5": "8.5.14"}
+	if got := defaultPHPFromTarget("/usr/bin/php8.4", versions); got != "8.4.29" {
+		t.Errorf("default PHP = %q, want 8.4.29", got)
+	}
+	if got := defaultPHPFromTarget("/usr/bin/php8.5", versions); got != "8.5.14" {
+		t.Errorf("default PHP = %q, want 8.5.14", got)
+	}
+	if got := defaultPHPFromTarget("/usr/bin/php-fpm", versions); got != "" {
+		t.Errorf("unexpected target should be empty, got %q", got)
+	}
+}
