@@ -48,6 +48,7 @@ Configuration file variables (all optional):
   ADMIN_NAME           display name of the admin (default: Admin)
   TIMEZONE             server timezone (default: Europe/Budapest)
   PHP_VERSIONS         PHP versions to install (default: "8.4 8.5")
+  PHP_EXTS_EXTRA       Extra PHP extensions to install, space separated (e.g. "pgsql ssh2")
   DEFAULT_PHP          default PHP CLI version (default: 8.4)
   LETSENCRYPT_EMAIL    e-mail for Let's Encrypt expiry notices (optional)
   SWAP_SIZE_MB         swap file size in MB, 0 disables (default: 2048)
@@ -261,6 +262,7 @@ ADMIN_NAME=${ADMIN_NAME}
 ADMIN_EMAIL=${ADMIN_EMAIL}
 TIMEZONE=${TIMEZONE}
 PHP_VERSIONS="${PHP_VERSIONS}"
+PHP_EXTS_EXTRA="${PHP_EXTS_EXTRA}"
 DEFAULT_PHP=${DEFAULT_PHP}
 LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
 SWAP_SIZE_MB=${SWAP_SIZE_MB}

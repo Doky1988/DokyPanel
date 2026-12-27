@@ -86,6 +86,18 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringNotContainsString('getent hosts "$pub_ip"', $installer);
     }
 
+    public function test_installer_installs_keyhelp_extensions_and_opcache_defaults(): void
+    {
+        $stack = file_get_contents(base_path('../installer/lib/stack.sh'));
+
+        foreach (['apcu', 'bz2', 'gmp', 'imagick', 'ldap', 'mailparse', 'memcached', 'soap', 'tidy', 'xsl', 'PHP_EXTS_EXTRA'] as $needle) {
+            $this->assertStringContainsString($needle, $stack);
+        }
+        $this->assertStringContainsString('opcache.memory_consumption=128', $stack);
+        $this->assertStringContainsString('opcache.save_comments=1', $stack);
+        $this->assertStringContainsString('realpath_cache_size=4096k', $stack);
+    }
+
     public function test_installer_has_banner_and_quiet_bootstrap(): void
     {
         $common = file_get_contents(base_path('../installer/lib/common.sh'));

@@ -273,10 +273,12 @@ php_admin_value[session.save_path] = /tmp
 php_admin_value[error_log] = %s
 php_admin_flag[log_errors] = on
 php_admin_flag[display_errors] = off
-php_admin_value[memory_limit] = 256M
-php_admin_value[upload_max_filesize] = 64M
-php_admin_value[post_max_size] = 64M
-php_admin_value[max_execution_time] = 120
+php_admin_value[memory_limit] = 1G
+php_admin_value[upload_max_filesize] = 512M
+php_admin_value[post_max_size] = 550M
+php_admin_value[max_execution_time] = 300
+php_admin_value[max_input_time] = 300
+php_admin_value[max_input_vars] = 5000
 php_admin_flag[expose_php] = off
 `, p.ID, p.User, p.User, socket, p.User, docroot, p.Home, filepath.Join(p.Home, "logs", "php-error.log"))
 }

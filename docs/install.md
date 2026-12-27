@@ -82,6 +82,7 @@ A `/etc/dokypanel/install.conf` egy bash-változókat tartalmazó fájl; a lenti
 | `ADMIN_NAME` | admin megjelenített neve | `Admin` |
 | `TIMEZONE` | időzóna | `Europe/Budapest` |
 | `PHP_VERSIONS` | telepítendő PHP verziók | `"8.4 8.5"` |
+| `PHP_EXTS_EXTRA` | további PHP kiterjesztések szóközzel elválasztva (pl. `"pgsql ssh2"`) | üres |
 | `DEFAULT_PHP` | alapértelmezett PHP CLI | `8.4` |
 | `LETSENCRYPT_EMAIL` | e-mail a Let's Encrypt értesítésekhez | üres (e-mail nélküli regisztráció) |
 | `SWAP_SIZE_MB` | swap fájl mérete MB-ban, 0 = nincs | `2048` |

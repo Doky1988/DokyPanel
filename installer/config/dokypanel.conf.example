@@ -21,6 +21,8 @@ TIMEZONE=Europe/Budapest
 
 # PHP versions to install (space separated, from the sury.org repository).
 PHP_VERSIONS="8.4 8.5"
+# Optional extra PHP extensions (space separated), e.g. "pgsql ssh2"
+#PHP_EXTS_EXTRA="pgsql ssh2"
 DEFAULT_PHP=8.4
 
 # E-mail address for Let's Encrypt expiry notices. Empty = no e-mail.

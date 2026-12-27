@@ -27,7 +27,8 @@ stage_stack() {
 
     log "PHP verziók telepítése: $PHP_VERSIONS (alapértelmezett: $DEFAULT_PHP)"
     local pkgs=() v ext
-    local exts="cli fpm common mysql mbstring xml curl zip intl gd bcmath imap sqlite3 opcache redis readline"
+    local exts="cli fpm common mysql mbstring xml curl zip intl gd bcmath imap sqlite3 opcache redis readline apcu bz2 gmp imagick ldap mailparse memcached soap tidy xsl"
+    exts="$exts ${PHP_EXTS_EXTRA:-}"
     for v in $PHP_VERSIONS; do
         for ext in $exts; do
             if apt-cache show "php${v}-${ext}" >/dev/null 2>&1; then
@@ -36,6 +37,26 @@ stage_stack() {
         done
     done
     apt_install -q "${pkgs[@]}"
+
+    # DokyPanel alapértelmezett OPcache és realpath beállítások minden PHP verzióhoz.
+    for v in $PHP_VERSIONS; do
+        if [[ -d "/etc/php/${v}/fpm/conf.d" ]]; then
+            write_conf "/etc/php/${v}/fpm/conf.d/99-dokypanel-php.ini" 0644 root:root <<'EOF'
+; DokyPanel – OPcache és realpath alapbeállítások
+opcache.enable=1
+opcache.memory_consumption=128
+opcache.interned_strings_buffer=16
+opcache.max_accelerated_files=10000
+opcache.save_comments=1
+opcache.revalidate_freq=2
+realpath_cache_size=4096k
+realpath_cache_ttl=600
+EOF
+            if ! systemctl restart "php${v}-fpm" >>"$LOG_FILE" 2>&1; then
+                warn "A php${v}-fpm újraindítása sikertelen a DokyPanel alapbeállítások után"
+            fi
+        fi
+    done
 
     log "Szolgáltatások telepítése"
     apt_install \
