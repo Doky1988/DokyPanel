@@ -12,7 +12,7 @@
 <div class="card">
     <div class="card-head">
         <div>
-            <div class="card-title">DNS ellenőrzés</div>
+            <div class="card-title"><svg class="ic"><use href="#i-shield-check"></use></svg>DNS ellenőrzés</div>
             <div class="card-sub">A nyilvános DNS-ből ellenőrizve · a levélkézbesítéshez (Gmail, Outlook) ezeknek rendben kell lenniük</div>
         </div>
         <span class="badge {{ $allOk ? 'green' : 'amber' }}"><span class="dot"></span>{{ $allOk ? 'Minden rendben' : 'Hiányzó rekordok' }}</span>
@@ -73,7 +73,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Postafiókok</div>
+            <div class="card-title"><svg class="ic"><use href="#i-user"></use></svg>Postafiókok</div>
             <div class="card-sub">Bejelentkezés: IMAP/POP3 vagy a webmail · SMTP hitelesítés ugyanezzel a jelszóval</div>
         </div>
         <div class="grow"></div>
@@ -223,7 +223,7 @@
 <div class="card danger-zone">
     <div class="card-head">
         <div>
-            <div class="card-title">Levelezési domain törlése</div>
+            <div class="card-title"><svg class="ic"><use href="#i-alert"></use></svg>Levelezési domain törlése</div>
             <div class="card-sub">Törli a DKIM kulcsot, a Rspamd bejegyzést és a domain teljes levéltárát. Csak akkor lehetséges, ha már nincs postafiók.</div>
         </div>
     </div>

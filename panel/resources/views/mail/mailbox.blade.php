@@ -10,7 +10,7 @@
 <div class="card cap-lg">
     <div class="card-head">
         <div>
-            <div class="card-title">{{ $mailbox->email }}</div>
+            <div class="card-title"><svg class="ic"><use href="#i-user"></use></svg>{{ $mailbox->email }}</div>
             <div class="card-sub">Kvóta, jelszó, állapot és automatikus válasz</div>
         </div>
         <span class="badge {{ $mailbox->active ? 'green' : 'amber' }}"><span class="dot"></span>{{ $mailbox->active ? 'Aktív' : 'Letiltva' }}</span>
@@ -74,7 +74,7 @@
 <div class="card danger-zone cap-lg">
     <div class="card-head">
         <div>
-            <div class="card-title">Postafiók törlése</div>
+            <div class="card-title"><svg class="ic"><use href="#i-stop"></use></svg>Postafiók törlése</div>
             <div class="card-sub">Törli a postafiókot az adatbázisból és a leveleit a lemezről ({{ '/var/vmail/'.$domain->domain.'/'.$mailbox->local_part }}).</div>
         </div>
     </div>

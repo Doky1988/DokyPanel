@@ -36,7 +36,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Rekordok</div>
+            <div class="card-title"><svg class="ic"><use href="#i-dns"></use></svg>Rekordok</div>
             <div class="card-sub">Minden módosítás előtt a zóna átmegy a BIND saját ellenőrzésén (named-checkzone, named-checkconf)</div>
         </div>
     </div>
@@ -131,7 +131,7 @@
 <div class="card danger-zone">
     <div class="card-head">
         <div>
-            <div class="card-title">Zóna törlése</div>
+            <div class="card-title"><svg class="ic"><use href="#i-alert"></use></svg>Zóna törlése</div>
             <div class="card-sub">Törli a zónafájlt és a BIND konfigurációból is eltávolítja a zónát.</div>
         </div>
     </div>

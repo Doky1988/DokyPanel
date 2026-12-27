@@ -7,7 +7,7 @@
     <div class="card table-card">
         <div class="toolbar">
             <div>
-                <div class="card-title">FTP fiókok</div>
+                <div class="card-title"><svg class="ic"><use href="#i-folder"></use></svg>FTP fiókok</div>
                 <div class="card-sub">Virtuális felhasználók a weboldalak könyvtárába zárva (chroot), FTPS-sel</div>
             </div>
         </div>

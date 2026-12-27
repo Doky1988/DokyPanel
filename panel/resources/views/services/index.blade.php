@@ -24,7 +24,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Szolgáltatások</div>
+            <div class="card-title"><svg class="ic"><use href="#i-server"></use></svg>Szolgáltatások</div>
             <div class="card-sub">Indítás, leállítás, újraindítás és konfiguráció-újratöltés</div>
         </div>
     </div>

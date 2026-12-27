@@ -42,7 +42,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Biztonsági mentések</div>
+            <div class="card-title"><svg class="ic"><use href="#i-archive"></use></svg>Biztonsági mentések</div>
             <div class="card-sub">Adatbázisok, weboldalak, levelezés és a szolgáltatások konfigurációi · csak root olvashatja</div>
         </div>
         <div class="grow"></div>

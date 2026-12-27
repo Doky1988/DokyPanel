@@ -41,7 +41,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Weboldalak</div>
+            <div class="card-title"><svg class="ic"><use href="#i-globe"></use></svg>Weboldalak</div>
             <div class="card-sub">Minden weboldal saját rendszerfelhasználóval, PHP-FPM pool-lal és Apache virtuális hoszttal fut</div>
         </div>
         <div class="grow"></div>

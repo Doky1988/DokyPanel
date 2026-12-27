@@ -13,7 +13,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Tanúsítványok</div>
+            <div class="card-title"><svg class="ic"><use href="#i-shield-check"></use></svg>Tanúsítványok</div>
             <div class="card-sub">A panel és a weboldalak tanúsítványai a certbot kezelésében; a megújításról a certbot.timer gondoskodik</div>
         </div>
         <div class="grow"></div>

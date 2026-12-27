@@ -73,7 +73,7 @@
         <div class="card danger-zone">
             <div class="card-head">
                 <div>
-                    <div class="card-title">Weboldal törlése</div>
+                    <div class="card-title"><svg class="ic"><use href="#i-alert"></use></svg>Weboldal törlése</div>
                     <div class="card-sub">Törli a vhostot, a PHP-FPM poolt, a rendszerfelhasználót, a könyvtárat ({{ $site->home() }}), az FTP fiókokat és a tanúsítványt.</div>
                 </div>
             </div>
@@ -110,7 +110,7 @@
         <div class="card">
             <div class="card-head">
                 <div>
-                    <div class="card-title">HTTPS / Let’s Encrypt</div>
+                    <div class="card-title"><svg class="ic"><use href="#i-shield-check"></use></svg>HTTPS / Let’s Encrypt</div>
                     <div class="card-sub">{{ $site->ssl ? 'A tanúsítvány aktív, automatikusan megújul' : 'A weboldal jelenleg csak HTTP-n érhető el' }}</div>
                 </div>
                 <span class="badge {{ $site->ssl ? 'green' : 'gray' }}"><span class="dot"></span>{{ $site->ssl ? 'HTTPS aktív' : 'Nincs SSL' }}</span>

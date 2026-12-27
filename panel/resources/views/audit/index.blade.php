@@ -10,7 +10,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Műveletek naplója</div>
+            <div class="card-title"><svg class="ic"><use href="#i-file"></use></svg>Műveletek naplója</div>
             <div class="card-sub">Bejelentkezések, szolgáltatás-műveletek és beállításváltozások</div>
         </div>
         <div class="grow"></div>

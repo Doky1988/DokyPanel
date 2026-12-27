@@ -7,7 +7,7 @@
     <div class="card">
         <div class="card-head">
             <div>
-                <div class="card-title">Helyreállítási kódok</div>
+                <div class="card-title"><svg class="ic"><use href="#i-key"></use></svg>Helyreállítási kódok</div>
                 <div class="card-sub">Minden kód csak egyszer használható. Most jegyezd fel őket – később már nem jelennek meg újra.</div>
             </div>
         </div>
@@ -103,7 +103,7 @@
         <div class="card">
             <div class="card-head">
                 <div>
-                    <div class="card-title">Kétfaktoros hitelesítés (2FA)</div>
+                    <div class="card-title"><svg class="ic"><use href="#i-lock"></use></svg>Kétfaktoros hitelesítés (2FA)</div>
                     <div class="card-sub">Hitelesítő alkalmazás (TOTP), pl. Google Authenticator, Aegis, Bitwarden</div>
                 </div>
                 <span class="badge {{ $user->hasTwoFactor() ? 'green' : 'gray' }}"><span class="dot"></span>{{ $user->hasTwoFactor() ? 'Bekapcsolva' : 'Kikapcsolva' }}</span>

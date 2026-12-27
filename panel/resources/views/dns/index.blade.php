@@ -29,7 +29,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">DNS zónák</div>
+            <div class="card-title"><svg class="ic"><use href="#i-dns"></use></svg>DNS zónák</div>
             <div class="card-sub">Minden zóna saját fájlként él a BIND-ben; a módosítások azonnal érvénybe lépnek</div>
         </div>
         <div class="grow"></div>

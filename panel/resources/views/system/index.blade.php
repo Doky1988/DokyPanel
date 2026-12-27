@@ -340,7 +340,7 @@
         <div class="card">
             <div class="card-head">
                 <div>
-                    <div class="card-title">Szolgáltatások</div>
+                    <div class="card-title"><svg class="ic"><use href="#i-server"></use></svg>Szolgáltatások</div>
                     <div class="card-sub">{{ $activeCount }} / {{ count($services) }} aktív</div>
                 </div>
                 <a class="link" href="{{ route('services.index') }}">Kezelés</a>

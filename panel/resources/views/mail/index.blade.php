@@ -29,7 +29,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Levelezési domainek</div>
+            <div class="card-title"><svg class="ic"><use href="#i-mail"></use></svg>Levelezési domainek</div>
             <div class="card-sub">Minden domain saját DKIM kulccsal; a postafiókok és aliasok a panel adatbázisából élnek</div>
         </div>
         <div class="grow"></div>

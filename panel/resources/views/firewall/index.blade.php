@@ -20,7 +20,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Tűzfalszabályok</div>
+            <div class="card-title"><svg class="ic"><use href="#i-firewall"></use></svg>Tűzfalszabályok</div>
             <div class="card-sub">Bejövő forgalom szabályai (UFW, alapértelmezés: bejövő tiltva, kimenő engedélyezve)</div>
         </div>
         <div class="grow"></div>

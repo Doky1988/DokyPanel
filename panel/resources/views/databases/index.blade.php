@@ -29,7 +29,7 @@
 <div class="card table-card">
     <div class="toolbar">
         <div>
-            <div class="card-title">Adatbázisok</div>
+            <div class="card-title"><svg class="ic"><use href="#i-database"></use></svg>Adatbázisok</div>
             <div class="card-sub">Adatbázis + saját felhasználó, teljes jogosultsággal a saját adatbázisra</div>
         </div>
         <div class="grow"></div>
