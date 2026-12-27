@@ -115,6 +115,23 @@ class DashboardAppsTest extends TestCase
             ->assertDontSee('Rendszer-szolgáltatások');
     }
 
+    public function test_update_available_badge_is_shown_for_phpmyadmin_and_roundcube(): void
+    {
+        $this->agent->pmaInfo = array_merge($this->agent->pmaInfo, [
+            'latest' => '5.2.4', 'update_available' => true, 'can_update' => true,
+        ]);
+        $this->agent->rcInfo = array_merge($this->agent->rcInfo, [
+            'latest' => '1.7.8', 'update_available' => true, 'can_update' => true,
+        ]);
+
+        $html = $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee('Frissíthető')
+            ->getContent();
+        $this->assertSame(2, substr_count($html, 'Frissíthető</span>'));
+        $this->assertMatchesRegularExpression('/phpMyAdmin 5\.2\.3 <span class="badge amber"[^>]*>Frissíthető<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/Roundcube 1\.7\.7 <span class="badge amber"[^>]*>Frissíthető<\/span>/', $html);
+    }
+
     public function test_dashboard_card_titles_carry_icons(): void
     {
         $this->actingAs($this->user)->get('/')->assertOk()

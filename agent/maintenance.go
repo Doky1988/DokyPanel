@@ -39,6 +39,8 @@ var (
 	maintUpgrade   = runPackageUpdates
 	maintPMAStatus = phpMyAdminStatus
 	maintPMAUpdate = func() (map[string]any, error) { return runPmaUpdate(false, "") }
+	maintRCStatus  = roundcubeStatus
+	maintRCUpdate  = func() (map[string]any, error) { return runRoundcubeUpdate(false, "") }
 	maintHealth    = collectHealth
 	maintSendMail  = sendLocalMail
 )
@@ -49,6 +51,7 @@ type MaintenanceConfig struct {
 	Enabled        bool   `json:"enabled"`
 	Time           string `json:"time"`
 	PhpMyAdminAuto bool   `json:"phpmyadmin_auto"`
+	RoundcubeAuto  bool   `json:"roundcube_auto"`
 	NotifyEmail    string `json:"notify_email"`
 	NotifyMode     string `json:"notify_mode"` // changes | always
 }
@@ -56,7 +59,7 @@ type MaintenanceConfig struct {
 var maintTimeRe = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
 func defaultMaintenanceConfig() MaintenanceConfig {
-	return MaintenanceConfig{Enabled: true, Time: "03:30", PhpMyAdminAuto: true, NotifyMode: "changes"}
+	return MaintenanceConfig{Enabled: true, Time: "03:30", PhpMyAdminAuto: true, RoundcubeAuto: true, NotifyMode: "changes"}
 }
 
 func validMaintenanceConfig(cfg MaintenanceConfig) error {
@@ -98,6 +101,8 @@ func loadMaintenanceConfig() MaintenanceConfig {
 			cfg.Time = v
 		case "phpmyadmin_auto":
 			cfg.PhpMyAdminAuto = v == "yes" || v == "true" || v == "1"
+		case "roundcube_auto":
+			cfg.RoundcubeAuto = v == "yes" || v == "true" || v == "1"
 		case "notify_email":
 			cfg.NotifyEmail = v
 		case "notify_mode":
@@ -125,8 +130,8 @@ func writeMaintenanceConfig(cfg MaintenanceConfig) error {
 		return err
 	}
 	content := fmt.Sprintf("# DokyPanel – automatikus karbantartás beállításai (a panel írja)\n"+
-		"enabled=%s\ntime=%s\nphpmyadmin_auto=%s\nnotify_email=%s\nnotify_mode=%s\n",
-		boolYes(cfg.Enabled), cfg.Time, boolYes(cfg.PhpMyAdminAuto), cfg.NotifyEmail, cfg.NotifyMode)
+		"enabled=%s\ntime=%s\nphpmyadmin_auto=%s\nroundcube_auto=%s\nnotify_email=%s\nnotify_mode=%s\n",
+		boolYes(cfg.Enabled), cfg.Time, boolYes(cfg.PhpMyAdminAuto), boolYes(cfg.RoundcubeAuto), cfg.NotifyEmail, cfg.NotifyMode)
 	return atomicWrite(updatesConfFile, []byte(content), 0600)
 }
 
@@ -200,6 +205,9 @@ type MaintenancePMA struct {
 	Backup     string `json:"backup,omitempty"`
 }
 
+// MaintenanceRC is the automatic Roundcube update result in a maintenance run.
+type MaintenanceRC = MaintenancePMA
+
 type MaintenanceResult struct {
 	ID             string          `json:"id"`
 	Started        string          `json:"started"`
@@ -215,6 +223,7 @@ type MaintenanceResult struct {
 	UpgradedCount  int             `json:"upgraded_count"`
 	AddedCount     int             `json:"added_count"`
 	PMA            *MaintenancePMA `json:"phpmyadmin,omitempty"`
+	RC             *MaintenanceRC  `json:"roundcube,omitempty"`
 	HeldBack       []string        `json:"held_back"`
 	RebootRequired bool            `json:"reboot_required"`
 	Health         *HealthReport   `json:"health,omitempty"`
@@ -300,11 +309,12 @@ func shouldNotify(cfg MaintenanceConfig, res *MaintenanceResult) bool {
 	}
 	healthBad := res.Health != nil && !res.Health.OK
 	return !res.OK || healthBad || len(res.Problems) > 0 || res.RebootRequired ||
-		res.UpgradedCount > 0 || (res.PMA != nil && (res.PMA.Changed || res.PMA.Error != ""))
+		res.UpgradedCount > 0 || (res.PMA != nil && (res.PMA.Changed || res.PMA.Error != "")) ||
+		(res.RC != nil && (res.RC.Changed || res.RC.Error != ""))
 }
 
 func buildMaintenanceEmail(res *MaintenanceResult, panelURL string) (subject, body string) {
-	changed := res.UpgradedCount > 0 || (res.PMA != nil && res.PMA.Changed)
+	changed := res.UpgradedCount > 0 || (res.PMA != nil && res.PMA.Changed) || (res.RC != nil && res.RC.Changed)
 	healthBad := res.Health != nil && !res.Health.OK
 	warn := res.OK && !healthBad && len(res.Problems) == 0
 
@@ -322,6 +332,9 @@ func buildMaintenanceEmail(res *MaintenanceResult, panelURL string) (subject, bo
 		}
 		if res.PMA != nil && res.PMA.Changed {
 			parts = append(parts, "phpMyAdmin "+res.PMA.Installed)
+		}
+		if res.RC != nil && res.RC.Changed {
+			parts = append(parts, "Roundcube "+res.RC.Installed)
 		}
 		subject = "DokyPanel karbantartás: kész – " + strings.Join(parts, ", ")
 	default:
@@ -375,6 +388,16 @@ func buildMaintenanceEmail(res *MaintenanceResult, panelURL string) (subject, bo
 			fmt.Fprintf(&b, "phpMyAdmin: a frissítés sikertelen – %s\n", res.PMA.Error)
 		case res.PMA.Changed:
 			fmt.Fprintf(&b, "phpMyAdmin: %s → %s\n", res.PMA.Previous, res.PMA.Installed)
+		}
+	}
+	if res.RC != nil {
+		switch {
+		case res.RC.Error != "" && res.RC.RolledBack:
+			fmt.Fprintf(&b, "Roundcube: a frissítés sikertelen, a korábbi verzió (%s) visszaállítva – %s\n", res.RC.Previous, res.RC.Error)
+		case res.RC.Error != "":
+			fmt.Fprintf(&b, "Roundcube: a frissítés sikertelen – %s\n", res.RC.Error)
+		case res.RC.Changed:
+			fmt.Fprintf(&b, "Roundcube: %s → %s\n", res.RC.Previous, res.RC.Installed)
 		}
 	}
 	if res.Health != nil {
@@ -516,8 +539,8 @@ func maintenanceRun(cfg MaintenanceConfig, trigger string) (map[string]any, erro
 		fmt.Fprintf(&logBuf, format+"\n", args...)
 	}
 	logf("== DokyPanel karbantartás (%s, %s) ==", res.ID, trigger)
-	logf("beállítások: enabled=%v time=%s phpmyadmin_auto=%v notify_mode=%s notify_email=%s",
-		cfg.Enabled, cfg.Time, cfg.PhpMyAdminAuto, cfg.NotifyMode, cfg.NotifyEmail)
+	logf("beállítások: enabled=%v time=%s phpmyadmin_auto=%v roundcube_auto=%v notify_mode=%s notify_email=%s",
+		cfg.Enabled, cfg.Time, cfg.PhpMyAdminAuto, cfg.RoundcubeAuto, cfg.NotifyMode, cfg.NotifyEmail)
 	_ = os.MkdirAll(updateLogDir, 0750)
 	res.LogPath = filepath.Join(updateLogDir, res.ID+"-maintenance.log")
 
@@ -552,8 +575,22 @@ func maintenanceRun(cfg MaintenanceConfig, trigger string) (map[string]any, erro
 		res.Notices = append(res.Notices, fmt.Sprintf("phpMyAdmin frissítés érhető el (%v → %v), de az automatikus phpMyAdmin-frissítés ki van kapcsolva.", pmaInstalled, pmaInfo["latest"]))
 	}
 
+	// 3b) Roundcube állapota
+	rcInfo := maintRCStatus()
+	rcCanUpdate, _ := rcInfo["can_update"].(bool)
+	rcMajor, _ := rcInfo["major_update"].(bool)
+	rcInstalled := fmt.Sprint(rcInfo["installed"])
+	doRC := cfg.RoundcubeAuto && rcCanUpdate
+	if cfg.RoundcubeAuto {
+		if rcMajor {
+			res.Notices = append(res.Notices, fmt.Sprintf("A Roundcube újabb főverziója (%v) érhető el – csak kézi frissítéssel telepíthető.", rcInfo["latest"]))
+		}
+	} else if rcCanUpdate {
+		res.Notices = append(res.Notices, fmt.Sprintf("Roundcube frissítés érhető el (%v → %v), de az automatikus Roundcube-frissítés ki van kapcsolva.", rcInstalled, rcInfo["latest"]))
+	}
+
 	// 4) biztonsági mentés, ha bármi változni fog
-	needBackup := sim.Total > 0 || doPMA
+	needBackup := sim.Total > 0 || doPMA || doRC
 	backupOK := true
 	if needBackup {
 		logf("== biztonsági mentés a frissítés előtt")
@@ -610,6 +647,33 @@ func maintenanceRun(cfg MaintenanceConfig, trigger string) (map[string]any, erro
 			logf("phpMyAdmin: %s → %s", p.Previous, p.Installed)
 		}
 		res.PMA = p
+	}
+
+	// 6b) Roundcube frissítés (csak azonos ágon, pl. 1.7.x)
+	if backupOK && doRC {
+		logf("== Roundcube frissítés (%v → %v)", rcInstalled, rcInfo["latest"])
+		r := &MaintenanceRC{Previous: rcInstalled, Installed: rcInstalled}
+		details, err := maintRCUpdate()
+		if details != nil {
+			if b, ok := details["backup"].(string); ok {
+				r.Backup = b
+			}
+			if rb, ok := details["rolled_back"].(bool); ok {
+				r.RolledBack = rb
+			}
+			if inst, ok := details["installed"].(string); ok && inst != "" {
+				r.Installed = inst
+			}
+		}
+		if err != nil {
+			r.Error = err.Error()
+			res.Problems = append(res.Problems, "Roundcube: "+err.Error())
+			logf("HIBA: %s", err.Error())
+		} else {
+			r.Changed = r.Installed != r.Previous
+			logf("Roundcube: %s → %s", r.Previous, r.Installed)
+		}
+		res.RC = r
 	}
 
 	// 7) friss állapot és visszatartott csomagok

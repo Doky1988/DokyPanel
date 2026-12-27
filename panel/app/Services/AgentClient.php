@@ -263,6 +263,16 @@ class AgentClient
         return $this->request('POST', '/v1/system/phpmyadmin/update', [], 30);
     }
 
+    public function roundcubeInfo(): array
+    {
+        return $this->request('GET', '/v1/system/roundcube', [], 40);
+    }
+
+    public function roundcubeUpdateStart(): array
+    {
+        return $this->request('POST', '/v1/system/roundcube/update', [], 30);
+    }
+
     // ---------- M6: automatic maintenance ----------
 
     public function systemMaintenance(): array

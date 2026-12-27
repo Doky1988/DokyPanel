@@ -123,6 +123,7 @@ Route::middleware(['auth', '2fa'])->group(function () {
     Route::post('/rendszerallapot/frissites', [SystemController::class, 'applyUpdates'])->name('system.updates.apply');
     Route::get('/rendszerallapot/frissites/allapot', [SystemController::class, 'updatesStatus'])->name('system.updates.status');
     Route::post('/rendszerallapot/phpmyadmin/frissites', [SystemController::class, 'phpMyAdminUpdate'])->name('system.phpmyadmin.update');
+    Route::post('/rendszerallapot/roundcube/frissites', [SystemController::class, 'roundcubeUpdate'])->name('system.roundcube.update');
     Route::post('/rendszerallapot/ujrainditas', [SystemController::class, 'reboot'])->name('system.reboot');
 
     // Automatic maintenance (M6)

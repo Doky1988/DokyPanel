@@ -36,14 +36,26 @@ class DashboardController extends Controller
         }
 
         $appInfo = [];
+        $pmaUpdate = false;
+        $rcUpdate = false;
         if ($agentError === null) {
             try {
                 $appInfo = $agent->appInfo()['info'] ?? [];
             } catch (AgentException $e) {
                 $appInfo = [];
             }
+            try {
+                $pmaUpdate = ! empty($agent->phpMyAdminInfo()['can_update']);
+            } catch (AgentException $e) {
+                $pmaUpdate = false;
+            }
+            try {
+                $rcUpdate = ! empty($agent->roundcubeInfo()['can_update']);
+            } catch (AgentException $e) {
+                $rcUpdate = false;
+            }
         }
-        $appRows = $this->buildAppRows(is_array($appInfo) ? $appInfo : []);
+        $appRows = $this->buildAppRows(is_array($appInfo) ? $appInfo : [], $pmaUpdate, $rcUpdate);
 
         $activities = AuditLog::with('user')->latest('id')->limit(5)->get();
         $chart = $this->buildTrafficChart();
@@ -75,7 +87,7 @@ class DashboardController extends Controller
      * @param  array<string, mixed>  $info
      * @return list<array{icon: string, role: string, value: string}>
      */
-    private function buildAppRows(array $info): array
+    private function buildAppRows(array $info, bool $pmaUpdate = false, bool $rcUpdate = false): array
     {
         if ($info === []) {
             return [];
@@ -124,8 +136,8 @@ class DashboardController extends Controller
             ['icon' => 'i-archive', 'role' => 'Levélkézbesítési ügynök (MDA)', 'value' => $line('Dovecot', 'dovecot')],
             ['icon' => 'i-shield', 'role' => 'E-mail biztonsági platform', 'value' => $line('Rspamd', 'rspamd')],
             ['icon' => 'i-shield-check', 'role' => 'Víruskereső', 'value' => $line('ClamAV', 'clamav')],
-            ['icon' => 'i-database', 'role' => 'Adatbázis-adminisztráció', 'value' => $line('phpMyAdmin', 'phpmyadmin')],
-            ['icon' => 'i-mail', 'role' => 'Webmail', 'value' => $line('Roundcube', 'roundcube')],
+            ['icon' => 'i-database', 'role' => 'Adatbázis-adminisztráció', 'value' => $line('phpMyAdmin', 'phpmyadmin'), 'update' => $pmaUpdate],
+            ['icon' => 'i-mail', 'role' => 'Webmail', 'value' => $line('Roundcube', 'roundcube'), 'update' => $rcUpdate],
             ['icon' => 'i-lock', 'role' => 'Kriptográfia', 'value' => $line('OpenSSL', 'openssl')],
             ['icon' => 'i-external', 'role' => 'Adatátvitel', 'value' => $line('curl', 'curl')],
             ['icon' => 'i-lock', 'role' => 'Tanúsítványkezelés', 'value' => $line('Certbot', 'certbot')],

@@ -42,7 +42,7 @@ class MaintenanceController extends Controller
         }
 
         $config = is_array($maint['config'] ?? null) ? $maint['config'] : [
-            'enabled' => true, 'time' => '03:30', 'phpmyadmin_auto' => true,
+            'enabled' => true, 'time' => '03:30', 'phpmyadmin_auto' => true, 'roundcube_auto' => true,
             'notify_email' => '', 'notify_mode' => 'changes',
         ];
         $nextRun = ! empty($config['enabled']) ? Format::nextDaily((string) ($config['time'] ?? '')) : null;
@@ -79,6 +79,7 @@ class MaintenanceController extends Controller
             'enabled' => $request->boolean('enabled'),
             'time' => $data['time'],
             'phpmyadmin_auto' => $request->boolean('phpmyadmin_auto'),
+            'roundcube_auto' => $request->boolean('roundcube_auto'),
             'notify_email' => (string) ($data['notify_email'] ?? ''),
             'notify_mode' => $data['notify_mode'],
         ];
@@ -92,10 +93,11 @@ class MaintenanceController extends Controller
         }
 
         AuditLogger::log('system.maintenance.config', 'Mentve', sprintf(
-            'automatikus=%s, időpont=%s, phpMyAdmin auto=%s, értesítés=%s (%s)',
+            'automatikus=%s, időpont=%s, phpMyAdmin auto=%s, Roundcube auto=%s, értesítés=%s (%s)',
             $payload['enabled'] ? 'be' : 'ki',
             $payload['time'],
             $payload['phpmyadmin_auto'] ? 'be' : 'ki',
+            $payload['roundcube_auto'] ? 'be' : 'ki',
             $payload['notify_mode'],
             $payload['notify_email'] !== '' ? $payload['notify_email'] : 'nincs cím'
         ));
@@ -123,7 +125,7 @@ class MaintenanceController extends Controller
         AuditLogger::log('system.maintenance.run', 'Elindítva', 'Kézi indítás a Karbantartás oldalról.');
 
         return redirect()->route('maintenance.index')->with('success',
-            'A karbantartás elindult (mentés → csomagfrissítés → phpMyAdmin → ellenőrzés). Az oldal automatikusan frissül, amikor elkészült.');
+            'A karbantartás elindult (mentés → csomagfrissítés → phpMyAdmin → Roundcube → ellenőrzés). Az oldal automatikusan frissül, amikor elkészült.');
     }
 
     public function testEmail(AgentClient $agent): RedirectResponse

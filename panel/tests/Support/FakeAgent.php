@@ -393,11 +393,20 @@ class FakeAgent extends AgentClient
 
     public bool $failPmaInfo = false;
 
+    public array $rcInfo = [
+        'installed' => '1.7.7', 'latest' => '1.7.7', 'date' => '2026-11-23',
+        'update_available' => false, 'can_update' => false, 'major_update' => false, 'reachable' => true,
+    ];
+
+    public bool $failRcInfo = false;
+
     public ?array $job = null;
 
     public bool $failUpdatesStart = false;
 
     public bool $failPmaUpdateStart = false;
+
+    public bool $failRcUpdateStart = false;
 
     public bool $failReboot = false;
 
@@ -453,8 +462,18 @@ class FakeAgent extends AgentClient
         return $this->pmaInfo;
     }
 
+    public function roundcubeInfo(): array
+    {
+        $this->calls[] = ['roundcubeInfo'];
+        if ($this->failRcInfo) {
+            throw new AgentException('a Roundcube kiadásai nem érhetők el');
+        }
+
+        return $this->rcInfo;
+    }
+
     public array $maintenance = [
-        'config' => ['enabled' => true, 'time' => '03:30', 'phpmyadmin_auto' => true, 'notify_email' => '', 'notify_mode' => 'changes'],
+        'config' => ['enabled' => true, 'time' => '03:30', 'phpmyadmin_auto' => true, 'roundcube_auto' => true, 'notify_email' => '', 'notify_mode' => 'changes'],
         'last' => null,
         'history' => [],
         'timer' => 'active',
@@ -529,6 +548,20 @@ class FakeAgent extends AgentClient
         $this->job = [
             'id' => '20261227-101600-phpmyadmin', 'kind' => 'phpmyadmin', 'running' => true,
             'started' => '2026-12-27T10:16:00+01:00', 'ok' => false,
+        ];
+
+        return ['ok' => true, 'job' => $this->job];
+    }
+
+    public function roundcubeUpdateStart(): array
+    {
+        $this->calls[] = ['roundcubeUpdateStart'];
+        if ($this->failRcUpdateStart) {
+            throw new AgentException('a Roundcube már naprakész (1.7.7)');
+        }
+        $this->job = [
+            'id' => '20261227-102000-roundcube', 'kind' => 'roundcube', 'running' => true,
+            'started' => '2026-12-27T10:20:00+01:00', 'ok' => false,
         ];
 
         return ['ok' => true, 'job' => $this->job];

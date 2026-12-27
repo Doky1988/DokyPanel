@@ -177,7 +177,7 @@
                         <div class="app-row">
                             <span class="app-role">{{ $row['role'] }}</span>
                             <span class="app-ic"><svg class="ic"><use href="#{{ $row['icon'] }}"></use></svg></span>
-                            <span class="app-val">{{ $row['value'] }}</span>
+                            <span class="app-val">{{ $row['value'] }}@if (! empty($row['update'])) <span class="badge amber" title="Új verzió érhető el – a Rendszerállapot oldalon frissíthető">Frissíthető</span>@endif</span>
                         </div>
                     @endforeach
                 </div>

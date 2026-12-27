@@ -22,6 +22,8 @@ class SystemController extends Controller
         $job = null;
         $pma = null;
         $pmaError = null;
+        $rc = null;
+        $rcError = null;
 
         try {
             // A feladat állapotát először kérdezzük le, hogy a lehető legfrissebb legyen.
@@ -67,6 +69,11 @@ class SystemController extends Controller
             } catch (AgentException $e) {
                 $pmaError = $e->getMessage();
             }
+            try {
+                $rc = $agent->roundcubeInfo();
+            } catch (AgentException $e) {
+                $rcError = $e->getMessage();
+            }
         }
 
         $enabled = $data['status']['services'] ?? [];
@@ -82,6 +89,8 @@ class SystemController extends Controller
             'job' => is_array($job) ? $job : null,
             'pma' => is_array($pma) ? $pma : null,
             'pmaError' => $pmaError,
+            'rc' => is_array($rc) ? $rc : null,
+            'rcError' => $rcError,
             'maint' => $maint,
             'nextMaintRun' => $nextMaintRun,
         ]);
@@ -167,6 +176,29 @@ class SystemController extends Controller
 
         return redirect()->route('system.index')->with('success',
             'A phpMyAdmin frissítése elindult. Az eredmény a Frissítések kártyán jelenik meg, az oldal automatikusan frissül.');
+    }
+
+    public function roundcubeUpdate(AgentClient $agent): RedirectResponse
+    {
+        $target = '';
+        try {
+            $target = (string) ($agent->roundcubeInfo()['latest'] ?? '');
+        } catch (AgentException $e) {
+            // az indítás hívása adja majd a pontos hibát
+        }
+
+        try {
+            $agent->roundcubeUpdateStart();
+        } catch (AgentException $e) {
+            AuditLogger::log('system.roundcube.update', 'Megszakítva', $e->getMessage());
+
+            return back()->with('error', 'A Roundcube frissítése nem indult el: '.$e->getMessage());
+        }
+
+        AuditLogger::log('system.roundcube.update', 'Elindítva', $target !== '' ? 'Célverzió: '.$target : '');
+
+        return redirect()->route('system.index')->with('success',
+            'A Roundcube frissítése elindult. Az eredmény a Frissítések kártyán jelenik meg, az oldal automatikusan frissül.');
     }
 
     /**

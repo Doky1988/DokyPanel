@@ -17,12 +17,14 @@ func preserveMaintenanceVars(t *testing.T) string {
 	oldPanelEnv := panelEnvFile
 	oldApt, oldSim, oldBackup, oldUpgrade := maintAptUpdate, maintSimulate, maintBackup, maintUpgrade
 	oldPMAStatus, oldPMAUpdate, oldHealth, oldMail := maintPMAStatus, maintPMAUpdate, maintHealth, maintSendMail
+	oldRCStatus, oldRCUpdate := maintRCStatus, maintRCUpdate
 	oldApply := maintenanceApplyTimer
 	t.Cleanup(func() {
 		maintenanceDir, updateLogDir, updatesConfFile, maintenanceLockPath = oldDir, oldLog, oldConf, oldLock
 		panelEnvFile = oldPanelEnv
 		maintAptUpdate, maintSimulate, maintBackup, maintUpgrade = oldApt, oldSim, oldBackup, oldUpgrade
 		maintPMAStatus, maintPMAUpdate, maintHealth, maintSendMail = oldPMAStatus, oldPMAUpdate, oldHealth, oldMail
+		maintRCStatus, maintRCUpdate = oldRCStatus, oldRCUpdate
 		maintenanceApplyTimer = oldApply
 	})
 	base := t.TempDir()
@@ -32,6 +34,13 @@ func preserveMaintenanceVars(t *testing.T) string {
 	maintenanceLockPath = filepath.Join(base, "maintenance.lock")
 	panelEnvFile = filepath.Join(base, "empty.env")
 	_ = os.WriteFile(panelEnvFile, nil, 0644)
+	// alapértelmezés: a Roundcube naprakész, így a tesztek nem hívják a GitHubot
+	maintRCStatus = func() map[string]any {
+		return map[string]any{"installed": "1.7.7", "latest": "1.7.7", "update_available": false, "can_update": false, "major_update": false, "reachable": true}
+	}
+	maintRCUpdate = func() (map[string]any, error) {
+		return map[string]any{"previous": "1.7.7", "installed": "1.7.7"}, nil
+	}
 	return base
 }
 
@@ -40,13 +49,14 @@ func TestMaintenanceConfigRoundTripAndValidation(t *testing.T) {
 
 	// hiányzó fájl -> alapértékek
 	cfg := loadMaintenanceConfig()
-	if !cfg.Enabled || cfg.Time != "03:30" || !cfg.PhpMyAdminAuto || cfg.NotifyMode != "changes" || cfg.NotifyEmail != "" {
+	if !cfg.Enabled || cfg.Time != "03:30" || !cfg.PhpMyAdminAuto || !cfg.RoundcubeAuto || cfg.NotifyMode != "changes" || cfg.NotifyEmail != "" {
 		t.Fatalf("unexpected defaults: %#v", cfg)
 	}
 
 	cfg.Enabled = false
 	cfg.Time = "04:15"
 	cfg.PhpMyAdminAuto = false
+	cfg.RoundcubeAuto = false
 	cfg.NotifyEmail = "admin@example.com"
 	cfg.NotifyMode = "always"
 	if err := writeMaintenanceConfig(cfg); err != nil {
@@ -441,6 +451,47 @@ func TestMaintenanceRunRespectsPhpMyAdminToggleAndNotices(t *testing.T) {
 	}
 }
 
+func TestMaintenanceRunUpdatesRoundcubeWithinBranch(t *testing.T) {
+	preserveMaintenanceVars(t)
+	rec := &maintFlowRecorder{}
+	maintenanceStubs(t, rec)
+	maintSimulate = func() (UpdateInfo, error) { return UpdateInfo{Total: 0, List: []string{}, HeldBack: []string{}}, nil }
+	maintPMAStatus = func() map[string]any {
+		return map[string]any{"installed": "5.2.3", "latest": "5.2.3", "update_available": false, "can_update": false, "major_update": false, "reachable": true}
+	}
+	maintRCStatus = func() map[string]any {
+		return map[string]any{"installed": "1.7.7", "latest": "1.7.8", "update_available": true, "can_update": true, "major_update": false, "reachable": true}
+	}
+	maintRCUpdate = func() (map[string]any, error) {
+		rec.order = append(rec.order, "rc-update")
+		return map[string]any{"previous": "1.7.7", "installed": "1.7.8", "backup": "/var/backups/dokypanel/roundcube-1.7.7-x.tar.gz", "db_backup": "/var/backups/dokypanel/roundcube-db-1.7.7-x.sql.gz", "verified": true}, nil
+	}
+
+	cfg := MaintenanceConfig{Enabled: true, Time: "03:30", PhpMyAdminAuto: true, RoundcubeAuto: true, NotifyEmail: "admin@example.com", NotifyMode: "changes"}
+	out, err := maintenanceRun(cfg, "automatic")
+	if err != nil {
+		t.Fatalf("maintenanceRun: %v", err)
+	}
+	if ok, _ := out["ok"].(bool); !ok {
+		t.Fatalf("result should be ok: %#v", out)
+	}
+	wantOrder := []string{"apt-update", "backup", "rc-update", "health", "mail"}
+	if strings.Join(rec.order, ",") != strings.Join(wantOrder, ",") {
+		t.Fatalf("order = %v, want %v", rec.order, wantOrder)
+	}
+	if !strings.Contains(rec.mailSub, "Roundcube 1.7.8") {
+		t.Fatalf("mail subject missing Roundcube: %q", rec.mailSub)
+	}
+	last, _ := loadMaintenanceState()
+	if last == nil || last.RC == nil || last.RC.Previous != "1.7.7" || last.RC.Installed != "1.7.8" || !last.RC.Changed {
+		t.Fatalf("roundcube result wrong: %#v", last)
+	}
+	_, body := buildMaintenanceEmail(last, "")
+	if !strings.Contains(body, "Roundcube: 1.7.7 → 1.7.8") {
+		t.Fatalf("email body missing Roundcube: %s", body)
+	}
+}
+
 func TestMaintenanceHTTPConfigEndpoint(t *testing.T) {
 	preserveMaintenanceVars(t)
 	applied := MaintenanceConfig{}
@@ -450,7 +501,7 @@ func TestMaintenanceHTTPConfigEndpoint(t *testing.T) {
 	}
 	a := &Agent{jobs: newJobRunner()}
 
-	body := `{"enabled":true,"time":"04:30","phpmyadmin_auto":false,"notify_email":"admin@example.com","notify_mode":"always"}`
+	body := `{"enabled":true,"time":"04:30","phpmyadmin_auto":false,"roundcube_auto":false,"notify_email":"admin@example.com","notify_mode":"always"}`
 	rec := httptest.NewRecorder()
 	a.handleMaintenanceConfig(rec, httptest.NewRequest(http.MethodPost, "/v1/system/maintenance/config", strings.NewReader(body)))
 	if rec.Code != http.StatusOK {
@@ -462,7 +513,7 @@ func TestMaintenanceHTTPConfigEndpoint(t *testing.T) {
 		t.Fatalf("response = %s", rec.Body.String())
 	}
 	saved := loadMaintenanceConfig()
-	if saved.Time != "04:30" || saved.PhpMyAdminAuto || saved.NotifyEmail != "admin@example.com" || saved.NotifyMode != "always" || !saved.Enabled {
+	if saved.Time != "04:30" || saved.PhpMyAdminAuto || saved.RoundcubeAuto || saved.NotifyEmail != "admin@example.com" || saved.NotifyMode != "always" || !saved.Enabled {
 		t.Fatalf("saved config wrong: %#v", saved)
 	}
 	if applied.Time != "04:30" {

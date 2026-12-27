@@ -143,13 +143,14 @@ class MaintenanceTest extends TestCase
             'enabled' => '1',
             'time' => '04:15',
             'phpmyadmin_auto' => '1',
+            'roundcube_auto' => '1',
             'notify_email' => 'admin@example.com',
             'notify_mode' => 'always',
         ]);
 
         $res->assertRedirect('/karbantartas')->assertSessionHas('success');
         $this->assertSame([
-            'enabled' => true, 'time' => '04:15', 'phpmyadmin_auto' => true,
+            'enabled' => true, 'time' => '04:15', 'phpmyadmin_auto' => true, 'roundcube_auto' => true,
             'notify_email' => 'admin@example.com', 'notify_mode' => 'always',
         ], $this->agent->savedMaintenanceConfig);
         $this->assertDatabaseHas('audit_logs', ['action' => 'system.maintenance.config', 'subject' => 'Mentve']);
@@ -159,7 +160,7 @@ class MaintenanceTest extends TestCase
             'time' => '02:45', 'notify_mode' => 'changes',
         ])->assertRedirect('/karbantartas')->assertSessionHas('success');
         $this->assertSame([
-            'enabled' => false, 'time' => '02:45', 'phpmyadmin_auto' => false,
+            'enabled' => false, 'time' => '02:45', 'phpmyadmin_auto' => false, 'roundcube_auto' => false,
             'notify_email' => '', 'notify_mode' => 'changes',
         ], $this->agent->savedMaintenanceConfig);
     }
@@ -281,6 +282,20 @@ class MaintenanceTest extends TestCase
         $this->actingAs($this->user)->getJson('/rendszerallapot/frissites/allapot')->assertOk();
         $log = AuditLog::where('action', 'system.maintenance.run')->where('subject', 'Hiba')->firstOrFail();
         $this->assertStringContainsString('az apt-get upgrade sikertelen', (string) $log->details);
+    }
+
+    public function test_maintenance_page_shows_roundcube_auto_option_and_history(): void
+    {
+        $last = $this->runResult([
+            'roundcube' => ['previous' => '1.7.7', 'installed' => '1.7.8', 'changed' => true],
+        ]);
+        $this->agent->maintenance['last'] = $last;
+        $this->agent->maintenance['history'] = [$last];
+
+        $this->actingAs($this->user)->get('/karbantartas')->assertOk()
+            ->assertSee('Roundcube automatikus frissítése (csak 1.7.x-en belül)')
+            ->assertSee('name="roundcube_auto"', false)
+            ->assertSee('Roundcube: 1.7.7 → 1.7.8');
     }
 
     public function test_maintenance_page_logs_finished_job_on_page_load(): void

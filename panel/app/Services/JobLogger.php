@@ -39,6 +39,22 @@ class JobLogger
             return;
         }
 
+        if ($kind === 'roundcube') {
+            if ($ok) {
+                AuditLogger::log('system.roundcube.update', 'Kész', sprintf(
+                    'Roundcube %s → %s (mentés: %s, adatbázis-mentés: %s)',
+                    (string) ($details['previous'] ?? '?'),
+                    (string) ($details['installed'] ?? '?'),
+                    basename((string) ($details['backup'] ?? '-')),
+                    basename((string) ($details['db_backup'] ?? '-'))
+                ));
+            } else {
+                AuditLogger::log('system.roundcube.update', 'Hiba', mb_substr((string) ($job['error'] ?? 'ismeretlen hiba'), 0, 500));
+            }
+
+            return;
+        }
+
         if ($kind === 'maintenance') {
             $runOk = ! empty($details['ok']);
             $problems = array_map('strval', (array) ($details['problems'] ?? []));
@@ -51,6 +67,9 @@ class JobLogger
                 $line .= ($line !== '' ? ' · ' : '').sprintf('%d csomag frissítve', (int) ($details['upgraded_count'] ?? 0));
                 if (! empty($details['phpmyadmin']['changed'])) {
                     $line .= sprintf(' · phpMyAdmin %s → %s', (string) ($details['phpmyadmin']['previous'] ?? '?'), (string) ($details['phpmyadmin']['installed'] ?? '?'));
+                }
+                if (! empty($details['roundcube']['changed'])) {
+                    $line .= sprintf(' · Roundcube %s → %s', (string) ($details['roundcube']['previous'] ?? '?'), (string) ($details['roundcube']['installed'] ?? '?'));
                 }
                 if ($problems) {
                     $line .= ' · probléma: '.implode('; ', $problems);

@@ -29,7 +29,11 @@
 @php
     $jobDetails = is_array($job['details'] ?? null) ? $job['details'] : [];
     $jobHealth = is_array($jobDetails['health'] ?? null) ? $jobDetails['health'] : [];
-    $jobKindLabel = ($job['kind'] ?? '') === 'phpmyadmin' ? 'phpMyAdmin frissítés' : 'Csomagfrissítés';
+    $jobKindLabel = match ($job['kind'] ?? '') {
+        'phpmyadmin' => 'phpMyAdmin frissítés',
+        'roundcube' => 'Roundcube frissítés',
+        default => 'Csomagfrissítés',
+    };
 @endphp
 @if ($job)
     @if (! empty($job['running']))
@@ -49,6 +53,14 @@
                     <strong>A phpMyAdmin frissítése elkészült.</strong>
                     {{ $jobDetails['previous'] ?? '?' }} → {{ $jobDetails['installed'] ?? '?' }}@if (! empty($jobDetails['backup'])) · mentés: <span class="mono">{{ basename((string) $jobDetails['backup']) }}</span>@endif
                     · <a class="link" href="{{ route('phpmyadmin.sso') }}" target="_blank" rel="noopener">phpMyAdmin megnyitása</a>
+                </div>
+            </div>
+        @elseif (($job['kind'] ?? '') === 'roundcube')
+            <div class="alert success" role="status">
+                <svg class="ic"><use href="#i-check"></use></svg>
+                <div>
+                    <strong>A Roundcube frissítése elkészült.</strong>
+                    {{ $jobDetails['previous'] ?? '?' }} → {{ $jobDetails['installed'] ?? '?' }}@if (! empty($jobDetails['backup'])) · mentés: <span class="mono">{{ basename((string) $jobDetails['backup']) }}</span>@endif @if (! empty($jobDetails['db_backup'])) · adatbázis-mentés: <span class="mono">{{ basename((string) $jobDetails['db_backup']) }}</span>@endif
                 </div>
             </div>
         @elseif (! empty($jobHealth['ok']))
@@ -280,7 +292,7 @@
                         </form>
                     </div>
                 @endif
-                <p class="note mt-2 mb-0">Az automatikus frissítés a Debian és a Sury PHP biztonsági javításait telepíti naponta; a PHP-FPM és más szolgáltatások közben újratöltődnek, a szerver nem indul újra. A kézi frissítés előtt biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat és a weboldalak elérhetőségét.</p>
+                <p class="note mt-2 mb-0">Az automatikus frissítés a Debian, a Sury PHP és a Rspamd tároló biztonsági javításait telepíti naponta; a PHP-FPM és más szolgáltatások közben újratöltődnek, a szerver nem indul újra. A kézi frissítés előtt biztonsági mentés készül, utána a panel ellenőrzi a szolgáltatásokat és a weboldalak elérhetőségét.</p>
                 <p class="note mt-2 mb-0"><a class="link" href="{{ route('maintenance.index') }}">Karbantartás beállításai és előzmények <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a></p>
 
                 <div class="divider"></div>
@@ -312,6 +324,37 @@
                     <p class="note mt-2 mb-0">A phpMyAdmin kézi telepítésű, ezért nem apt csomag: a frissítés csak azonos főverzión belül (5.x) érhető el, SHA256 ellenőrzéssel, a jelenlegi verzió mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez.</p>
                 @else
                     <p class="note mt-0">A phpMyAdmin állapota nem érhető el.</p>
+                @endif
+
+                <div class="divider"></div>
+                <div class="card-title mb-2">Roundcube</div>
+                @if ($rcError)
+                    <p class="note mt-0">A Roundcube állapota nem kérdezhető le: {{ $rcError }}</p>
+                @elseif ($rc)
+                    <div class="kv"><span class="k">Telepített verzió</span><span class="v mono">{{ ($rc['installed'] ?? '') !== '' ? $rc['installed'] : 'Nincs telepítve' }}</span></div>
+                    <div class="kv"><span class="k">Legújabb elérhető</span><span class="v mono">@if (empty($rc['reachable'])) nem ellenőrizhető @else {{ $rc['latest'] ?? '—' }} @if (! empty($rc['date'])) ({{ $rc['date'] }}) @endif @endif</span></div>
+                    <div class="kv"><span class="k">Állapot</span><span class="v">
+                        @if (! empty($rc['can_update']))
+                            <span class="badge amber">Új verzió érhető el: {{ $rc['latest'] }}</span>
+                        @elseif (! empty($rc['major_update']))
+                            <span class="badge amber">Újabb főverzió ({{ $rc['latest'] }}) – kézi frissítés</span>
+                        @elseif (! empty($rc['reachable']))
+                            <span class="badge green"><span class="dot"></span>Naprakész</span>
+                        @else
+                            <span class="badge gray">Nem ellenőrizhető</span>
+                        @endif
+                    </span></div>
+                    @if (! empty($rc['can_update']))
+                        <div class="btn-row">
+                            <form method="POST" action="{{ route('system.roundcube.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a Roundcube-t ({{ $rc['installed'] ?? '?' }} → {{ $rc['latest'] }})? A frissítés előtt fájl- és adatbázis-mentés készül; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
+                                @csrf
+                                <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Roundcube frissítése ({{ $rc['latest'] }})</button>
+                            </form>
+                        </div>
+                    @endif
+                    <p class="note mt-2 mb-0">A Roundcube a hivatalos GitHub-kiadásból települ: a frissítés csak azonos ágon (1.7.x) érhető el, SHA256 ellenőrzéssel, a fájlok és a webmail adatbázis mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez. Újabb főverzió (pl. 1.8) csak jelzés.</p>
+                @else
+                    <p class="note mt-0">A Roundcube állapota nem érhető el.</p>
                 @endif
             </div>
         </div>

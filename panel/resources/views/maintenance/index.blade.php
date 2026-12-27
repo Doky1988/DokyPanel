@@ -42,7 +42,7 @@
             <div class="card-head">
                 <div>
                     <div class="card-title">Automatikus karbantartás</div>
-                    <div class="card-sub">Naponta egyszer, a megadott időpontban: mentés → csomagfrissítés → phpMyAdmin → ellenőrzés → e-mail</div>
+                    <div class="card-sub">Naponta egyszer, a megadott időpontban: mentés → csomagfrissítés → phpMyAdmin → Roundcube → ellenőrzés → e-mail</div>
                 </div>
                 <span class="icon-chip teal"><svg class="ic"><use href="#i-wrench"></use></svg></span>
             </div>
@@ -79,6 +79,10 @@
                         <label class="check"><input type="checkbox" name="phpmyadmin_auto" value="1" @checked(old('phpmyadmin_auto', ! empty($config['phpmyadmin_auto'])))> phpMyAdmin automatikus frissítése (csak 5.x-en belül)</label>
                         <span class="hint">SHA256 ellenőrzéssel, a jelenlegi verzió mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez. Újabb főverzió (pl. 6.x) csak jelzés.</span>
                     </div>
+                    <div class="field">
+                        <label class="check"><input type="checkbox" name="roundcube_auto" value="1" @checked(old('roundcube_auto', ! empty($config['roundcube_auto'])))> Roundcube automatikus frissítése (csak 1.7.x-en belül)</label>
+                        <span class="hint">SHA256 ellenőrzéssel, a fájlok és a webmail adatbázis mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez. Újabb főverzió (pl. 1.8) csak jelzés.</span>
+                    </div>
                     <div class="form-actions">
                         <button type="submit" class="btn primary">Beállítások mentése</button>
                     </div>
@@ -86,7 +90,7 @@
 
                 <div class="divider"></div>
                 <div class="btn-row">
-                    <form method="POST" action="{{ route('maintenance.run') }}" class="inline-form" data-submit-once data-confirm="Biztosan lefuttatod most a karbantartást? Mentés → csomagfrissítés → phpMyAdmin → ellenőrzés. A rendszer nem indul újra magától.">
+                    <form method="POST" action="{{ route('maintenance.run') }}" class="inline-form" data-submit-once data-confirm="Biztosan lefuttatod most a karbantartást? Mentés → csomagfrissítés → phpMyAdmin → Roundcube → ellenőrzés. A rendszer nem indul újra magától.">
                         @csrf
                         <button type="submit" class="btn"><svg class="ic"><use href="#i-refresh"></use></svg>Karbantartás futtatása most</button>
                     </form>
@@ -124,6 +128,7 @@
                                     $rProblems = (array) ($run['problems'] ?? []);
                                     $rWarning = $rOk && count($rProblems) > 0;
                                     $rPma = is_array($run['phpmyadmin'] ?? null) ? $run['phpmyadmin'] : null;
+                                    $rRc = is_array($run['roundcube'] ?? null) ? $run['roundcube'] : null;
                                 @endphp
                                 <tr>
                                     <td class="cell-main">
@@ -157,6 +162,13 @@
                                                     <div>phpMyAdmin: {{ $rPma['previous'] ?? '?' }} → {{ $rPma['installed'] ?? '?' }}</div>
                                                 @elseif (! empty($rPma['error']))
                                                     <div class="trend-warn break">phpMyAdmin: {{ $rPma['error'] }}</div>
+                                                @endif
+                                            @endif
+                                            @if ($rRc)
+                                                @if (! empty($rRc['changed']))
+                                                    <div>Roundcube: {{ $rRc['previous'] ?? '?' }} → {{ $rRc['installed'] ?? '?' }}</div>
+                                                @elseif (! empty($rRc['error']))
+                                                    <div class="trend-warn break">Roundcube: {{ $rRc['error'] }}</div>
                                                 @endif
                                             @endif
                                             @foreach ((array) ($run['notices'] ?? []) as $notice)

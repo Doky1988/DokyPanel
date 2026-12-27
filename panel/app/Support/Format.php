@@ -119,6 +119,7 @@ class Format
             'settings.recovery_codes_regenerated' => 'Helyreállítási kódok újragenerálva',
             'system.updates.apply' => 'Csomagfrissítések telepítése',
             'system.phpmyadmin.update' => 'phpMyAdmin frissítése',
+            'system.roundcube.update' => 'Roundcube frissítése',
             'system.reboot' => 'Szerver újraindítása',
             'system.maintenance.config' => 'Karbantartási beállítások mentése',
             'system.maintenance.run' => 'Karbantartás futtatása',

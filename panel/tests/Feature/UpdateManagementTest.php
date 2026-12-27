@@ -35,6 +35,11 @@ class UpdateManagementTest extends TestCase
         return array_merge($this->agent->pmaInfo, $overrides);
     }
 
+    private function rcWith(array $overrides): array
+    {
+        return array_merge($this->agent->rcInfo, $overrides);
+    }
+
     // ---------- Rendszerállapot oldal ----------
 
     public function test_system_page_shows_update_button_and_phpmyadmin_block(): void
@@ -210,6 +215,40 @@ class UpdateManagementTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'system.updates.apply', 'subject' => 'Megszakítva']);
     }
 
+    public function test_system_page_shows_roundcube_block_and_update_button(): void
+    {
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Roundcube')
+            ->assertSee('1.7.7')
+            ->assertSee('Naprakész')
+            ->assertDontSee('Roundcube frissítése (');
+
+        $this->agent->rcInfo = $this->rcWith([
+            'latest' => '1.7.8', 'update_available' => true, 'can_update' => true,
+        ]);
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Új verzió érhető el: 1.7.8')
+            ->assertSee('Roundcube frissítése (1.7.8)')
+            ->assertSee(route('system.roundcube.update'), false);
+
+        // újabb főág (1.8) csak jelzés, nem automatikus frissítés
+        $this->agent->rcInfo = $this->rcWith([
+            'latest' => '1.8.0', 'update_available' => true, 'can_update' => false, 'major_update' => true,
+        ]);
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Újabb főverzió (1.8.0) – kézi frissítés')
+            ->assertDontSee('Roundcube frissítése (1.8.0)');
+
+        // elérhetetlen kiadáslista
+        $this->agent->rcInfo = $this->rcWith(['reachable' => false, 'latest' => '', 'date' => '']);
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('nem ellenőrizhető');
+
+        $this->agent->failRcInfo = true;
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('A Roundcube állapota nem kérdezhető le');
+    }
+
     // ---------- phpMyAdmin frissítés ----------
 
     public function test_phpmyadmin_update_starts_the_job_and_is_audited(): void
@@ -233,6 +272,63 @@ class UpdateManagementTest extends TestCase
         $res->assertSessionHas('error');
         $this->assertStringContainsString('naprakész', (string) session('error'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'system.phpmyadmin.update', 'subject' => 'Megszakítva']);
+    }
+
+    // ---------- Roundcube frissítés ----------
+
+    public function test_roundcube_update_starts_the_job_and_is_audited(): void
+    {
+        $this->agent->rcInfo = $this->rcWith(['latest' => '1.7.8', 'update_available' => true, 'can_update' => true]);
+
+        $res = $this->actingAs($this->user)->post('/rendszerallapot/roundcube/frissites');
+
+        $res->assertRedirect('/rendszerallapot')->assertSessionHas('success');
+        $this->assertContains('roundcubeUpdateStart', array_column($this->agent->calls, 0));
+        $this->assertSame('roundcube', $this->agent->job['kind']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.roundcube.update', 'subject' => 'Elindítva']);
+    }
+
+    public function test_roundcube_update_start_failure_is_reported(): void
+    {
+        $this->agent->failRcUpdateStart = true;
+
+        $res = $this->actingAs($this->user)->post('/rendszerallapot/roundcube/frissites');
+
+        $res->assertSessionHas('error');
+        $this->assertStringContainsString('naprakész', (string) session('error'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.roundcube.update', 'subject' => 'Megszakítva']);
+    }
+
+    public function test_finished_roundcube_job_is_displayed_and_audited(): void
+    {
+        $this->agent->job = [
+            'id' => '20261227-102000-roundcube', 'kind' => 'roundcube', 'running' => false,
+            'started' => now()->subSeconds(10)->toIso8601String(), 'finished' => now()->subSeconds(5)->toIso8601String(), 'ok' => true,
+            'details' => [
+                'previous' => '1.7.7', 'installed' => '1.7.8',
+                'backup' => '/var/backups/dokypanel/roundcube-1.7.7-20261227-102000.tar.gz',
+                'db_backup' => '/var/backups/dokypanel/roundcube-db-1.7.7-20261227-102000.sql.gz',
+            ],
+        ];
+
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('A Roundcube frissítése elkészült.')
+            ->assertSee('1.7.7 → 1.7.8')
+            ->assertSee('roundcube-1.7.7-20261227-102000.tar.gz')
+            ->assertSee('roundcube-db-1.7.7-20261227-102000.sql.gz');
+
+        $log = \App\Models\AuditLog::where('action', 'system.roundcube.update')->where('subject', 'Kész')->firstOrFail();
+        $this->assertStringContainsString('1.7.7 → 1.7.8', (string) $log->details);
+
+        $this->agent->job = [
+            'id' => '20261227-102100-roundcube', 'kind' => 'roundcube', 'running' => false,
+            'started' => now()->subSeconds(5)->toIso8601String(), 'finished' => now()->toIso8601String(), 'ok' => false,
+            'error' => 'SHA256 ellenőrzés sikertelen',
+        ];
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Roundcube frissítés – hiba:')
+            ->assertDontSee('A Roundcube frissítése elkészült.');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.roundcube.update', 'subject' => 'Hiba']);
     }
 
     // ---------- állapotlekérdezés és audit ----------
@@ -342,6 +438,7 @@ class UpdateManagementTest extends TestCase
     {
         $this->post('/rendszerallapot/frissites')->assertRedirect('/login');
         $this->post('/rendszerallapot/phpmyadmin/frissites')->assertRedirect('/login');
+        $this->post('/rendszerallapot/roundcube/frissites')->assertRedirect('/login');
         $this->post('/rendszerallapot/ujrainditas')->assertRedirect('/login');
         $this->getJson('/rendszerallapot/frissites/allapot')->assertUnauthorized();
         $this->assertSame([], $this->agent->calls);
@@ -351,6 +448,7 @@ class UpdateManagementTest extends TestCase
     {
         $this->assertSame('Csomagfrissítések telepítése', Format::actionLabel('system.updates.apply'));
         $this->assertSame('phpMyAdmin frissítése', Format::actionLabel('system.phpmyadmin.update'));
+        $this->assertSame('Roundcube frissítése', Format::actionLabel('system.roundcube.update'));
         $this->assertSame('Szerver újraindítása', Format::actionLabel('system.reboot'));
         $this->assertSame('i-refresh', Format::actionIcon('system.updates.apply'));
         $this->assertSame('amber', Format::actionTone('system.reboot'));

@@ -11,10 +11,6 @@ import (
 	"time"
 )
 
-// appBootstrapFile points to the upstream Roundcube bootstrap (the installer places
-// Roundcube under /opt/roundcube; the old Debian package files are not used).
-var appBootstrapFile = "/opt/roundcube/program/lib/Roundcube/bootstrap.php"
-
 var roundcubeVersionRe = regexp.MustCompile(`define\('RCUBE_VERSION',\s*'([^']+)'\)`)
 var trailingLetterVersionRe = regexp.MustCompile(`^(\d+(?:\.\d+)+)\.([a-z])$`)
 var phpBinaryTargetRe = regexp.MustCompile(`^php(\d+\.\d+)$`)
@@ -160,7 +156,7 @@ func collectAppInfo(a *Agent) AppInfo {
 		Rspamd:     appPackageVersion("rspamd"),
 		ClamAV:     appPackageVersion("clamav-daemon"),
 		PhpMyAdmin: pma,
-		Roundcube:  roundcubeVersionFrom(appBootstrapFile),
+		Roundcube:  roundcubeInstalledVersion(),
 		OpenSSL:    appPackageVersion("openssl"),
 		Curl:       appPackageVersion("curl"),
 		Redis:      appPackageVersion("redis-server"),
