@@ -103,11 +103,19 @@ class MailDomainController extends Controller
         $records = MailDns::requiredRecords($mailDomain);
         $zone = DnsZone::where('domain', $mailDomain->domain)->first();
 
+        // Csak akkor ajánljuk a BIND zóna frissítését a nyilvános DNS-re, ha a domain
+        // névkiszolgálói tényleg a szerver BIND-jére mutatnak (különben pl. Hetzner DNS).
+        $publicNs = MailDns::publicNameservers($mailDomain->domain) ?? [];
+        $bindNs = $zone ? array_map('strtolower', $zone->nameservers()) : [];
+        $useBind = $zone !== null && count($publicNs) > 0 && count(array_diff($publicNs, $bindNs)) === 0;
+
         return view('mail.show', [
             'domain' => $mailDomain,
             'checks' => $checks,
             'records' => $records,
             'zone' => $zone,
+            'useBind' => $useBind,
+            'publicNs' => $publicNs,
             'serverIp' => $serverIp,
             'webmailUrl' => 'https://'.config('dokypanel.server_hostname').'',
         ]);

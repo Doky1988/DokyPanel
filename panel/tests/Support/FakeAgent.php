@@ -25,6 +25,8 @@ class FakeAgent extends AgentClient
 
     public bool $failStatus = false;
 
+    public string $publicIpv4 = '203.0.113.10';
+
     public function status(): array
     {
         if ($this->failStatus) {
@@ -32,7 +34,7 @@ class FakeAgent extends AgentClient
         }
 
         return [
-            'host' => ['hostname' => 'server.example.com', 'public_ipv4' => '203.0.113.10'],
+            'host' => ['hostname' => 'server.example.com', 'public_ipv4' => $this->publicIpv4],
             'services' => [
                 ['name' => 'apache2', 'label' => 'Apache', 'role' => 'Webkiszolgáló', 'active' => true],
             ],

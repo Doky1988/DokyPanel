@@ -2,7 +2,7 @@
 
 return [
     'name' => 'DokyPanel',
-    'version' => '0.7.1',
+    'version' => '0.7.2',
     'panel_host' => env('DOKYPANEL_PANEL_HOST', 'panel.example.com'),
     'server_hostname' => env('DOKYPANEL_SERVER_HOSTNAME', gethostname() ?: 'localhost'),
     'agent_socket' => env('DOKYPANEL_AGENT_SOCKET', '/run/dokypanel/agent.sock'),

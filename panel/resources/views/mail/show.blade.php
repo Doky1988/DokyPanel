@@ -28,15 +28,21 @@
             </div>
             <div class="ns-box">
                 <span class="muted">Hova kell felvenni?</span>
-                @if ($zone)
-                    <span>Ez a domain a panel <strong>BIND zónájában</strong> van ({{ $zone->domain }}). A hiányzó rekordokat a „BIND zóna frissítése” gombbal egy kattintással beírhatod.</span>
+                @if ($useBind)
+                    <span>Ez a domain a panel <strong>BIND zónájában</strong> van ({{ $zone->domain }}), és a nyilvános névkiszolgálói is a szerverre mutatnak ({{ implode(', ', $publicNs) }}). A hiányzó rekordokat a „BIND zóna frissítése” gombbal egy kattintással beírhatod.</span>
                     <form method="POST" action="{{ route('mail.dns.sync', $domain) }}" class="mt-1" data-submit-once>
                         @csrf
                         <button type="submit" class="btn sm"><svg class="ic"><use href="#i-refresh"></use></svg>BIND zóna frissítése</button>
                     </form>
-                    <span class="note">A nyilvános DNS azonban csak akkor vált, ha a domain névkiszolgálói a saját BIND-re mutatnak. Amíg külső DNS-szolgáltatót (pl. Hetzner) használsz, a rekordokat ott is fel kell venni.</span>
+                @elseif ($zone)
+                    <span>Ez a domain <strong>külső DNS-szolgáltatónál</strong> van: a nyilvános névkiszolgálók {{ count($publicNs) ? implode(', ', $publicNs) : 'nem a szerverre mutatnak' }}. A szükséges rekordokat ott kell felvenned – a panel BIND zónája ({{ $zone->domain }}) ehhez nem elég, mert a nyilvános DNS-t nem ez szolgálja ki.</span>
+                    <form method="POST" action="{{ route('mail.dns.sync', $domain) }}" class="mt-1" data-submit-once>
+                        @csrf
+                        <button type="submit" class="btn sm"><svg class="ic"><use href="#i-refresh"></use></svg>BIND zóna frissítése</button>
+                    </form>
+                    <span class="note">A gomb csak a szerver helyi BIND zónáját frissíti (későbbi átálláshoz); a nyilvános DNS-t a külső szolgáltatónál kell módosítani.</span>
                 @else
-                    <span>Ez a domain <strong>külső DNS-szolgáltatónál</strong> van (pl. Hetzner DNS, Cloudflare). A jobb oldali táblázatban látható rekordokat ott kell felvenned – a BIND zóna ehhez nem kell.</span>
+                    <span>Ez a domain <strong>külső DNS-szolgáltatónál</strong> van ({{ count($publicNs) ? implode(', ', $publicNs) : 'pl. Hetzner DNS, Cloudflare' }}). A jobb oldali táblázatban látható rekordokat ott kell felvenned – a BIND zóna ehhez nem kell.</span>
                 @endif
             </div>
         </div>

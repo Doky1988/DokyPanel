@@ -158,6 +158,9 @@ EOF
 
     # ---------- Egyéb szolgáltatások ----------
     run_quiet systemctl enable --now redis-server rspamd clamav-freshclam
+    # A vírusadatbázist a clamav-freshclam daemon frissíti; a külön "once" timer
+    # ugyanazt a naplófájlt zárolná, ezért kikapcsoljuk (hibás systemd unitot okozna).
+    run_quiet systemctl disable --now clamav-freshclam-once.timer || true
     run_quiet systemctl restart rspamd
     run_quiet systemctl restart dovecot
 
