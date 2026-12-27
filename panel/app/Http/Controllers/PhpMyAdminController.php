@@ -65,16 +65,31 @@ class PhpMyAdminController extends Controller
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
-        session_id($sessionId);
-        if (! @session_start()) {
-            return redirect()->route('databases.index')->with('error', 'A phpMyAdmin egyszeri bejelentkezési session nem indítható.');
+
+        // A globális session.use_strict_mode=1 biztonsági alapbeállítás a PHP-ben
+        // csak a már létező session ID-ket fogadja el. Itt szerveroldalon generált,
+        // új signon sessiont hozunk létre, ezért erre a rövid műveletre kikapcsoljuk,
+        // majd garantáltan visszaállítjuk.
+        $previousStrictMode = ini_get('session.use_strict_mode');
+        if ($previousStrictMode !== false) {
+            ini_set('session.use_strict_mode', '0');
         }
-        $_SESSION = [
-            'PMA_single_signon_user' => $user,
-            'PMA_single_signon_password' => $pass,
-            'PMA_single_signon_host' => '127.0.0.1',
-        ];
-        session_write_close();
+        try {
+            session_id($sessionId);
+            if (! @session_start()) {
+                return redirect()->route('databases.index')->with('error', 'A phpMyAdmin egyszeri bejelentkezési session nem indítható.');
+            }
+            $_SESSION = [
+                'PMA_single_signon_user' => $user,
+                'PMA_single_signon_password' => $pass,
+                'PMA_single_signon_host' => '127.0.0.1',
+            ];
+            session_write_close();
+        } finally {
+            if ($previousStrictMode !== false) {
+                ini_set('session.use_strict_mode', (string) $previousStrictMode);
+            }
+        }
 
         if (! is_file($sessionFile)) {
             return redirect()->route('databases.index')->with('error', 'A phpMyAdmin egyszeri bejelentkezési session fájl nem jött létre a megosztott session könyvtárban ('.$sessionDir.').');

@@ -19,6 +19,9 @@ class PhpMyAdminSsoTest extends TestCase
         $this->assertNotFalse(mkdir($dir, 0770, true));
         $this->assertNotFalse(file_put_contents($envFile, "PMA_DB_USER=dokypanel_pma\nPMA_DB_PASS=secret-pass\n"));
 
+        $previousStrictMode = ini_get('session.use_strict_mode');
+        ini_set('session.use_strict_mode', '1');
+
         try {
             config([
                 'dokypanel.pma_env' => $envFile,
@@ -29,6 +32,7 @@ class PhpMyAdminSsoTest extends TestCase
 
             $user = User::factory()->create();
             $this->actingAs($user)->get('/pma-sso')->assertRedirect('/phpmyadmin/index.php');
+            $this->assertSame('1', (string) ini_get('session.use_strict_mode'));
 
             $files = glob($dir.'/sess_*') ?: [];
             $this->assertCount(1, $files);
@@ -47,7 +51,9 @@ class PhpMyAdminSsoTest extends TestCase
             $this->actingAs($user)->get('/pma-sso')
                 ->assertRedirect('/adatbazisok')
                 ->assertSessionHas('error');
+            $this->assertSame('1', (string) ini_get('session.use_strict_mode'));
         } finally {
+            ini_set('session.use_strict_mode', (string) $previousStrictMode);
             foreach (glob($dir.'/sess_*') ?: [] as $file) {
                 @unlink($file);
             }
