@@ -273,6 +273,16 @@ class AgentClient
         return $this->request('POST', '/v1/system/roundcube/update', [], 30);
     }
 
+    public function panelInfo(): array
+    {
+        return $this->request('GET', '/v1/system/panel', [], 40);
+    }
+
+    public function panelUpdateStart(): array
+    {
+        return $this->request('POST', '/v1/system/panel/update', [], 30);
+    }
+
     // ---------- M6: automatic maintenance ----------
 
     public function systemMaintenance(): array

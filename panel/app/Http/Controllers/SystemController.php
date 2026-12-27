@@ -24,6 +24,8 @@ class SystemController extends Controller
         $pmaError = null;
         $rc = null;
         $rcError = null;
+        $panel = null;
+        $panelError = null;
 
         try {
             // A feladat állapotát először kérdezzük le, hogy a lehető legfrissebb legyen.
@@ -74,6 +76,11 @@ class SystemController extends Controller
             } catch (AgentException $e) {
                 $rcError = $e->getMessage();
             }
+            try {
+                $panel = $agent->panelInfo();
+            } catch (AgentException $e) {
+                $panelError = $e->getMessage();
+            }
         }
 
         $enabled = $data['status']['services'] ?? [];
@@ -91,6 +98,8 @@ class SystemController extends Controller
             'pmaError' => $pmaError,
             'rc' => is_array($rc) ? $rc : null,
             'rcError' => $rcError,
+            'panel' => is_array($panel) ? $panel : null,
+            'panelError' => $panelError,
             'maint' => $maint,
             'nextMaintRun' => $nextMaintRun,
         ]);
@@ -199,6 +208,29 @@ class SystemController extends Controller
 
         return redirect()->route('system.index')->with('success',
             'A Roundcube frissítése elindult. Az eredmény a Frissítések kártyán jelenik meg, az oldal automatikusan frissül.');
+    }
+
+    public function panelUpdate(AgentClient $agent): RedirectResponse
+    {
+        $target = '';
+        try {
+            $target = (string) ($agent->panelInfo()['latest'] ?? '');
+        } catch (AgentException $e) {
+            // az indítás hívása adja majd a pontos hibát
+        }
+
+        try {
+            $agent->panelUpdateStart();
+        } catch (AgentException $e) {
+            AuditLogger::log('system.panel.update', 'Megszakítva', $e->getMessage());
+
+            return back()->with('error', 'A panel frissítése nem indult el: '.$e->getMessage());
+        }
+
+        AuditLogger::log('system.panel.update', 'Elindítva', $target !== '' ? 'Célverzió: v'.$target : '');
+
+        return redirect()->route('system.index')->with('success',
+            'A DokyPanel panel frissítése elindult. Az oldal automatikusan frissül, amikor elkészült.');
     }
 
     /**

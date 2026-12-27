@@ -117,6 +117,23 @@ esac
 require_root
 ensure_layout
 
+# A későbbi panel-önfrissítéshez (és az installer újrafuttatásához) mentsük el a
+# telepítési beállításokat, ha még nincs ilyen fájl.
+if [[ ! -f "$CONFIG_FILE" ]]; then
+    write_conf "$CONFIG_FILE" 0600 root:root <<EOF
+# DokyPanel telepítési beállítások (a telepítő hozta létre)
+PANEL_HOST=${PANEL_HOST}
+SERVER_HOSTNAME=${SERVER_HOSTNAME}
+ADMIN_NAME=${ADMIN_NAME}
+ADMIN_EMAIL=${ADMIN_EMAIL}
+TIMEZONE=${TIMEZONE}
+PHP_VERSIONS="${PHP_VERSIONS}"
+DEFAULT_PHP=${DEFAULT_PHP}
+LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
+SWAP_SIZE_MB=${SWAP_SIZE_MB}
+EOF
+fi
+
 # ---------- preflight checks ----------
 preflight() {
     if [[ -r /etc/os-release ]]; then

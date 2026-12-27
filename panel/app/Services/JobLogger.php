@@ -39,6 +39,21 @@ class JobLogger
             return;
         }
 
+        if ($kind === 'panel') {
+            if ($ok) {
+                AuditLogger::log('system.panel.update', 'Kész', sprintf(
+                    'DokyPanel v%s → v%s (mentés: %s)',
+                    (string) ($details['previous'] ?? '?'),
+                    (string) ($details['installed'] ?? '?'),
+                    basename((string) ($details['backup'] ?? '-'))
+                ));
+            } else {
+                AuditLogger::log('system.panel.update', 'Hiba', mb_substr((string) ($job['error'] ?? 'ismeretlen hiba'), 0, 500));
+            }
+
+            return;
+        }
+
         if ($kind === 'roundcube') {
             if ($ok) {
                 AuditLogger::log('system.roundcube.update', 'Kész', sprintf(

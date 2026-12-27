@@ -265,6 +265,75 @@ class UpdateManagementTest extends TestCase
             ->assertSee('/var/www/html');
     }
 
+    public function test_system_page_shows_panel_update_block_and_button(): void
+    {
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('DokyPanel panel')
+            ->assertSee('Telepített verzió')
+            ->assertSee('v0.15.0')
+            ->assertSee('Naprakész')
+            ->assertDontSee('Panel frissítése (');
+
+        $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
+            'latest' => '0.15.1', 'update_available' => true,
+        ]);
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Új verzió érhető el: v0.15.1')
+            ->assertSee('Panel frissítése (v0.15.1)')
+            ->assertSee(route('system.panel.update'), false);
+
+        $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
+            'running' => true, 'state' => ['error' => 'szimulált hiba', 'rolled_back' => true],
+        ]);
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertDontSee('Panel frissítése (v0.15.1)')
+            ->assertSee('A legutóbbi panel-frissítés sikertelen:')
+            ->assertSee('a korábbi verzió visszaállítva');
+
+        $this->agent->failPanelInfo = true;
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('A panel frissítési állapota nem kérdezhető le');
+    }
+
+    public function test_panel_update_starts_the_job_and_is_audited(): void
+    {
+        $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
+            'latest' => '0.15.1', 'update_available' => true,
+        ]);
+
+        $res = $this->actingAs($this->user)->post('/rendszerallapot/panel/frissites');
+
+        $res->assertRedirect('/rendszerallapot')->assertSessionHas('success');
+        $this->assertContains('panelUpdateStart', array_column($this->agent->calls, 0));
+        $this->assertSame('panel', $this->agent->job['kind']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.panel.update', 'subject' => 'Elindítva']);
+
+        $this->agent->failPanelUpdateStart = true;
+        $res = $this->actingAs($this->user)->post('/rendszerallapot/panel/frissites');
+        $res->assertSessionHas('error');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.panel.update', 'subject' => 'Megszakítva']);
+    }
+
+    public function test_finished_panel_job_is_displayed_and_audited(): void
+    {
+        $this->agent->job = [
+            'id' => '20261227-103000-panel', 'kind' => 'panel', 'running' => false,
+            'started' => now()->subSeconds(20)->toIso8601String(), 'finished' => now()->subSeconds(5)->toIso8601String(), 'ok' => true,
+            'details' => [
+                'previous' => '0.15.0', 'installed' => '0.15.1',
+                'backup' => '/var/backups/dokypanel/panel-old-0.15.0-20261227-103000.tar.gz',
+            ],
+        ];
+
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('A DokyPanel panel frissítése elkészült.')
+            ->assertSee('v0.15.0 → v0.15.1')
+            ->assertSee('panel-old-0.15.0-20261227-103000.tar.gz');
+
+        $log = \App\Models\AuditLog::where('action', 'system.panel.update')->where('subject', 'Kész')->firstOrFail();
+        $this->assertStringContainsString('0.15.0 → v0.15.1', (string) $log->details);
+    }
+
     // ---------- phpMyAdmin frissítés ----------
 
     public function test_phpmyadmin_update_starts_the_job_and_is_audited(): void
@@ -455,6 +524,7 @@ class UpdateManagementTest extends TestCase
         $this->post('/rendszerallapot/frissites')->assertRedirect('/login');
         $this->post('/rendszerallapot/phpmyadmin/frissites')->assertRedirect('/login');
         $this->post('/rendszerallapot/roundcube/frissites')->assertRedirect('/login');
+        $this->post('/rendszerallapot/panel/frissites')->assertRedirect('/login');
         $this->post('/rendszerallapot/ujrainditas')->assertRedirect('/login');
         $this->getJson('/rendszerallapot/frissites/allapot')->assertUnauthorized();
         $this->assertSame([], $this->agent->calls);
@@ -465,6 +535,7 @@ class UpdateManagementTest extends TestCase
         $this->assertSame('Csomagfrissítések telepítése', Format::actionLabel('system.updates.apply'));
         $this->assertSame('phpMyAdmin frissítése', Format::actionLabel('system.phpmyadmin.update'));
         $this->assertSame('Roundcube frissítése', Format::actionLabel('system.roundcube.update'));
+        $this->assertSame('DokyPanel panel frissítése', Format::actionLabel('system.panel.update'));
         $this->assertSame('Szerver újraindítása', Format::actionLabel('system.reboot'));
         $this->assertSame('i-refresh', Format::actionIcon('system.updates.apply'));
         $this->assertSame('amber', Format::actionTone('system.reboot'));

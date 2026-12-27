@@ -120,6 +120,7 @@ class Format
             'system.updates.apply' => 'Csomagfrissítések telepítése',
             'system.phpmyadmin.update' => 'phpMyAdmin frissítése',
             'system.roundcube.update' => 'Roundcube frissítése',
+            'system.panel.update' => 'DokyPanel panel frissítése',
             'system.reboot' => 'Szerver újraindítása',
             'system.maintenance.config' => 'Karbantartási beállítások mentése',
             'system.maintenance.run' => 'Karbantartás futtatása',

@@ -32,6 +32,7 @@
     $jobKindLabel = match ($job['kind'] ?? '') {
         'phpmyadmin' => 'phpMyAdmin frissítés',
         'roundcube' => 'Roundcube frissítés',
+        'panel' => 'DokyPanel panel frissítése',
         default => 'Csomagfrissítés',
     };
 @endphp
@@ -61,6 +62,14 @@
                 <div>
                     <strong>A Roundcube frissítése elkészült.</strong>
                     {{ $jobDetails['previous'] ?? '?' }} → {{ $jobDetails['installed'] ?? '?' }}@if (! empty($jobDetails['backup'])) · mentés: <span class="mono">{{ basename((string) $jobDetails['backup']) }}</span>@endif @if (! empty($jobDetails['db_backup'])) · adatbázis-mentés: <span class="mono">{{ basename((string) $jobDetails['db_backup']) }}</span>@endif
+                </div>
+            </div>
+        @elseif (($job['kind'] ?? '') === 'panel')
+            <div class="alert success" role="status">
+                <svg class="ic"><use href="#i-check"></use></svg>
+                <div>
+                    <strong>A DokyPanel panel frissítése elkészült.</strong>
+                    v{{ $jobDetails['previous'] ?? '?' }} → v{{ $jobDetails['installed'] ?? '?' }}@if (! empty($jobDetails['backup'])) · mentés: <span class="mono">{{ basename((string) $jobDetails['backup']) }}</span>@endif
                 </div>
             </div>
         @elseif (! empty($jobHealth['ok']))
@@ -355,6 +364,43 @@
                     <p class="note mt-2 mb-0">A Roundcube a hivatalos GitHub-kiadásból települ: a frissítés csak azonos ágon (1.7.x) érhető el, SHA256 ellenőrzéssel, a fájlok és a webmail adatbázis mentésével és automatikus visszaállítással, ha az utóellenőrzés hibát jelez. Újabb főverzió (pl. 1.8) csak jelzés.</p>
                 @else
                     <p class="note mt-0">A Roundcube állapota nem érhető el.</p>
+                @endif
+
+                <div class="divider"></div>
+                <div class="card-title mb-2">DokyPanel panel</div>
+                @if ($panelError)
+                    <p class="note mt-0">A panel frissítési állapota nem kérdezhető le: {{ $panelError }}</p>
+                @elseif ($panel)
+                    <div class="kv"><span class="k">Telepített verzió</span><span class="v mono">v{{ ($panel['installed'] ?? '') !== '' ? $panel['installed'] : '—' }}</span></div>
+                    <div class="kv"><span class="k">Legújabb kiadás</span><span class="v mono">@if (empty($panel['reachable'])) nem ellenőrizhető @else v{{ $panel['latest'] ?? '—' }} @endif</span></div>
+                    <div class="kv"><span class="k">Állapot</span><span class="v">
+                        @if (! empty($panel['running']))
+                            <span class="badge blue">Frissítés folyamatban…</span>
+                        @elseif (! empty($panel['update_available']))
+                            <span class="badge amber">Új verzió érhető el: v{{ $panel['latest'] }}</span>
+                        @elseif (! empty($panel['reachable']))
+                            <span class="badge green"><span class="dot"></span>Naprakész</span>
+                        @else
+                            <span class="badge gray">Nem ellenőrizhető</span>
+                        @endif
+                    </span></div>
+                    @if (! empty($panel['update_available']) && empty($panel['running']))
+                        <div class="btn-row">
+                            <form method="POST" action="{{ route('system.panel.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a DokyPanel panelt (v{{ $panel['installed'] ?? '?' }} → v{{ $panel['latest'] }})? A frissítés előtt fájl-, agent- és adatbázis-mentés készül; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
+                                @csrf
+                                <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Panel frissítése (v{{ $panel['latest'] }})</button>
+                            </form>
+                        </div>
+                    @endif
+                    @if (! empty($panel['state']['error']))
+                        <div class="alert error mt-2" role="alert">
+                            <svg class="ic"><use href="#i-alert"></use></svg>
+                            <div><strong>A legutóbbi panel-frissítés sikertelen:</strong> {{ $panel['state']['error'] }}@if (! empty($panel['state']['rolled_back'])) · a korábbi verzió visszaállítva @endif</div>
+                        </div>
+                    @endif
+                    <p class="note mt-2 mb-0">A panel a nyilvános GitHub kiadásokból (vX.Y.Z tagek) frissül. A frissítés előtt fájl-, agent- és adatbázis-mentés készül; hiba esetén automatikus visszaállítás történik. A szerver nem indul újra magától.</p>
+                @else
+                    <p class="note mt-0">A panel frissítési állapota nem érhető el.</p>
                 @endif
             </div>
         </div>

@@ -10,8 +10,8 @@ import (
 )
 
 func TestMailboxWebmailDeleteSQL(t *testing.T) {
-	got := mailboxWebmailDeleteSQL("teszt@example.com")
-	want := "DELETE FROM dokypanel_webmail.users WHERE username = 'teszt@example.com';"
+	got := mailboxWebmailDeleteSQL("teszt@pelda.hu")
+	want := "DELETE FROM dokypanel_webmail.users WHERE username = 'teszt@pelda.hu';"
 	if got != want {
 		t.Fatalf("sql = %q, want %q", got, want)
 	}
@@ -23,7 +23,7 @@ func TestMailboxWebmailDeleteSQL(t *testing.T) {
 
 func TestDeleteMailboxDataRemovesMaildirAndWebmailProfile(t *testing.T) {
 	base := t.TempDir()
-	dir := filepath.Join(base, "example.com", "teszt")
+	dir := filepath.Join(base, "pelda.hu", "teszt")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestDeleteMailboxDataRemovesMaildirAndWebmailProfile(t *testing.T) {
 	}
 
 	var gotSQL string
-	warning := deleteMailboxData(base, "teszt@example.com", os.RemoveAll, func(sql string, timeout time.Duration) (string, error) {
+	warning := deleteMailboxData(base, "teszt@pelda.hu", os.RemoveAll, func(sql string, timeout time.Duration) (string, error) {
 		gotSQL = sql
 		return "", nil
 	})
@@ -42,19 +42,19 @@ func TestDeleteMailboxDataRemovesMaildirAndWebmailProfile(t *testing.T) {
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Errorf("maildir still exists: %v", err)
 	}
-	if gotSQL != "DELETE FROM dokypanel_webmail.users WHERE username = 'teszt@example.com';" {
+	if gotSQL != "DELETE FROM dokypanel_webmail.users WHERE username = 'teszt@pelda.hu';" {
 		t.Errorf("unexpected SQL: %q", gotSQL)
 	}
 }
 
 func TestDeleteMailboxDataReportsWebmailCleanupFailure(t *testing.T) {
 	base := t.TempDir()
-	dir := filepath.Join(base, "example.com", "teszt")
+	dir := filepath.Join(base, "pelda.hu", "teszt")
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
 
-	warning := deleteMailboxData(base, "teszt@example.com", os.RemoveAll, func(sql string, timeout time.Duration) (string, error) {
+	warning := deleteMailboxData(base, "teszt@pelda.hu", os.RemoveAll, func(sql string, timeout time.Duration) (string, error) {
 		return "", fmt.Errorf("db down")
 	})
 	if warning == "" || !strings.Contains(warning, "webmail") {

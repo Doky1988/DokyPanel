@@ -676,7 +676,20 @@ func (a *Agent) handleJobStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"job": a.jobRunner().status()})
+	job := a.jobRunner().status()
+	if job == nil || !job.Running {
+		if st := readPanelUpdateState(); st != nil {
+			if panelStateRunning(st) {
+				writeJSON(w, http.StatusOK, map[string]any{"job": panelJobFromState(st)})
+				return
+			}
+			if job == nil && !st.Running && st.Finished != "" && panelStateFresh(st, 30) {
+				writeJSON(w, http.StatusOK, map[string]any{"job": panelJobFromState(st)})
+				return
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"job": job})
 }
 
 // handleReboot schedules a reboot two seconds after responding, so the panel

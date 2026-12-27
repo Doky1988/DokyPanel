@@ -400,6 +400,13 @@ class FakeAgent extends AgentClient
 
     public bool $failRcInfo = false;
 
+    public array $panelInfo = [
+        'installed' => '0.15.0', 'latest' => '0.15.0',
+        'update_available' => false, 'reachable' => true, 'running' => false,
+    ];
+
+    public bool $failPanelInfo = false;
+
     public ?array $job = null;
 
     public bool $failUpdatesStart = false;
@@ -407,6 +414,8 @@ class FakeAgent extends AgentClient
     public bool $failPmaUpdateStart = false;
 
     public bool $failRcUpdateStart = false;
+
+    public bool $failPanelUpdateStart = false;
 
     public bool $failReboot = false;
 
@@ -470,6 +479,16 @@ class FakeAgent extends AgentClient
         }
 
         return $this->rcInfo;
+    }
+
+    public function panelInfo(): array
+    {
+        $this->calls[] = ['panelInfo'];
+        if ($this->failPanelInfo) {
+            throw new AgentException('a GitHub kiadások nem érhetők el');
+        }
+
+        return $this->panelInfo;
     }
 
     public array $maintenance = [
@@ -562,6 +581,20 @@ class FakeAgent extends AgentClient
         $this->job = [
             'id' => '20261227-102000-roundcube', 'kind' => 'roundcube', 'running' => true,
             'started' => '2026-12-27T10:20:00+01:00', 'ok' => false,
+        ];
+
+        return ['ok' => true, 'job' => $this->job];
+    }
+
+    public function panelUpdateStart(): array
+    {
+        $this->calls[] = ['panelUpdateStart'];
+        if ($this->failPanelUpdateStart) {
+            throw new AgentException('a panel már naprakész (0.15.0)');
+        }
+        $this->job = [
+            'id' => '20261227-103000-panel', 'kind' => 'panel', 'running' => true,
+            'started' => '2026-12-27T10:30:00+01:00', 'ok' => false,
         ];
 
         return ['ok' => true, 'job' => $this->job];
