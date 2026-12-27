@@ -125,6 +125,9 @@ Route::middleware(['auth', '2fa', AuthenticateSession::class])->group(function (
     Route::get('/rendszerallapot/frissites/allapot', [SystemController::class, 'updatesStatus'])->name('system.updates.status');
     Route::post('/rendszerallapot/phpmyadmin/frissites', [SystemController::class, 'phpMyAdminUpdate'])->name('system.phpmyadmin.update');
     Route::post('/rendszerallapot/roundcube/frissites', [SystemController::class, 'roundcubeUpdate'])->name('system.roundcube.update');
+    Route::post('/rendszerallapot/frissites-kereses', [SystemController::class, 'checkPanelUpdates'])
+        ->middleware('throttle:10,1')
+        ->name('system.update_check');
     Route::post('/rendszerallapot/panel/frissites', [SystemController::class, 'panelUpdate'])->name('system.panel.update');
     Route::post('/rendszerallapot/ujrainditas', [SystemController::class, 'reboot'])->name('system.reboot');
 

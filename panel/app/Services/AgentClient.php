@@ -310,9 +310,22 @@ class AgentClient
         return $this->request('GET', '/v1/system/panel', [], 40);
     }
 
-    public function panelInfoCached(int $ttl = 600): array
+    public function panelInfoCached(int $ttl = 60): array
     {
         return Cache::remember('dokypanel.agent.panel', $ttl, fn () => $this->panelInfo());
+    }
+
+    public function refreshPanelInfo(): array
+    {
+        try {
+            $res = $this->request('GET', '/v1/system/panel?refresh=1', [], 40);
+        } catch (AgentException $e) {
+            Cache::forget('dokypanel.agent.panel');
+            throw $e;
+        }
+        Cache::put('dokypanel.agent.panel', $res, 60);
+
+        return $res;
     }
 
     public function panelUpdateStart(): array

@@ -157,6 +157,59 @@ func TestPanelUpdateHandlerRejectsCurrentVersionAndStaleFeed(t *testing.T) {
 	}
 }
 
+func TestPanelInfoRefreshForcesNewTagCheck(t *testing.T) {
+	panelTestPreserve(t)
+	base := t.TempDir()
+	panelVersionFile = filepath.Join(base, "dokypanel.php")
+	_ = os.WriteFile(panelVersionFile, []byte("<?php return ['version' => '0.14.0'];\n"), 0644)
+	panelUpdateStateFile = filepath.Join(base, "state", "panel-update.json")
+
+	repo := filepath.Join(base, "repo")
+	runGit := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.com")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	_ = os.MkdirAll(repo, 0755)
+	runGit("init", "-q")
+	runGit("commit", "--allow-empty", "-q", "-m", "v0.15")
+	runGit("tag", "v0.15.0")
+	panelRepoURL = repo
+
+	a := newTestAgent()
+	callInfo := func(query string) map[string]any {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/v1/system/panel"+query, nil)
+		a.handlePanelInfo(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+		var info map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
+			t.Fatalf("invalid json: %v", err)
+		}
+		return info
+	}
+
+	if got := callInfo("")["latest"]; got != "0.15.0" {
+		t.Fatalf("initial latest = %v, want 0.15.0", got)
+	}
+
+	runGit("commit", "--allow-empty", "-q", "-m", "v0.16")
+	runGit("tag", "v0.16.0")
+
+	// A normál lekérdezés még a 6 órás cache-ből dolgozik.
+	if got := callInfo("")["latest"]; got != "0.15.0" {
+		t.Fatalf("cached latest = %v, want 0.15.0", got)
+	}
+	// A kézi frissítés viszont azonnal kényszeríti a GitHub lekérdezést.
+	if got := callInfo("?refresh=1")["latest"]; got != "0.16.0" {
+		t.Fatalf("forced latest = %v, want 0.16.0", got)
+	}
+}
+
 func TestPanelSelfUpdateScriptSafety(t *testing.T) {
 	for _, want := range []string{
 		"https://github.com/Doky1988/DokyPanel/archive/refs/tags/",

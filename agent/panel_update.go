@@ -174,7 +174,7 @@ func panelJobFromState(st *PanelUpdateState) map[string]any {
 	return job
 }
 
-func panelUpdateStatus() map[string]any {
+func panelUpdateStatusWithForce(force bool) map[string]any {
 	installed := panelInstalledVersion()
 	out := map[string]any{
 		"installed": installed, "latest": "",
@@ -184,7 +184,7 @@ func panelUpdateStatus() map[string]any {
 		out["state"] = st
 		out["running"] = panelStateRunning(st)
 	}
-	latest, err := fetchPanelLatest(false)
+	latest, err := fetchPanelLatest(force)
 	if err != nil {
 		out["error"] = err.Error()
 		return out
@@ -197,12 +197,39 @@ func panelUpdateStatus() map[string]any {
 	return out
 }
 
+func panelUpdateStatus() map[string]any {
+	return panelUpdateStatusWithForce(false)
+}
+
+// panelUpdatePoller rendszeresen frissíti a legújabb GitHub kiadás verzióját,
+// így egy új kiadás agent-újraindítás nélkül, legfeljebb néhány percen belül
+// megjelenik a panelen.
+const panelUpdatePollInterval = 5 * time.Minute
+
+func (a *Agent) pollPanelLatest() {
+	_, _ = fetchPanelLatest(true)
+}
+
+func (a *Agent) updatePoller() {
+	timer := time.NewTimer(5 * time.Second)
+	defer timer.Stop()
+	<-timer.C
+	a.pollPanelLatest()
+	ticker := time.NewTicker(panelUpdatePollInterval)
+	defer ticker.Stop()
+	for range ticker.C {
+		a.pollPanelLatest()
+	}
+}
+
 func (a *Agent) handlePanelInfo(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	writeJSON(w, http.StatusOK, panelUpdateStatus())
+	refresh := r.URL.Query().Get("refresh")
+	force := refresh == "1" || refresh == "true"
+	writeJSON(w, http.StatusOK, panelUpdateStatusWithForce(force))
 }
 
 func runPanelUpdateScript(scriptPath, id, target string) error {

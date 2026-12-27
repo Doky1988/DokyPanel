@@ -384,14 +384,18 @@
                             <span class="badge gray">Nem ellenőrizhető</span>
                         @endif
                     </span></div>
-                    @if (! empty($panel['update_available']) && empty($panel['running']))
-                        <div class="btn-row">
+                    <div class="btn-row">
+                        <form method="POST" action="{{ route('system.update_check') }}" class="inline-form" data-submit-once>
+                            @csrf
+                            <button type="submit" class="btn"><svg class="ic"><use href="#i-refresh"></use></svg>Frissítés keresése</button>
+                        </form>
+                        @if (! empty($panel['update_available']) && empty($panel['running']))
                             <form method="POST" action="{{ route('system.panel.update') }}" class="inline-form" data-submit-once data-confirm="Biztosan frissíted a DokyPanel panelt (v{{ $panel['installed'] ?? '?' }} → v{{ $panel['latest'] }})? A frissítés előtt fájl-, agent- és adatbázis-mentés készül; ha az ellenőrzés hibát jelez, a régi verzió automatikusan visszaáll.">
                                 @csrf
                                 <button type="submit" class="btn primary"><svg class="ic"><use href="#i-install"></use></svg>Panel frissítése (v{{ $panel['latest'] }})</button>
                             </form>
-                        </div>
-                    @endif
+                        @endif
+                    </div>
                     @if (! empty($panel['state']['error']))
                         <div class="alert error mt-2" role="alert">
                             <svg class="ic"><use href="#i-alert"></use></svg>

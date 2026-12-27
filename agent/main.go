@@ -134,6 +134,7 @@ func (a *Agent) serve() error {
 	mux := http.NewServeMux()
 	a.routes(mux)
 	go a.cpuSampler()
+	go a.updatePoller()
 
 	srv := &http.Server{
 		Handler:           a.authMiddleware(mux),

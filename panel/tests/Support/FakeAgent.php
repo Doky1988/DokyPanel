@@ -491,6 +491,16 @@ class FakeAgent extends AgentClient
         return $this->panelInfo;
     }
 
+    public function refreshPanelInfo(): array
+    {
+        $this->calls[] = ['refreshPanelInfo'];
+        if ($this->failPanelInfo) {
+            throw new AgentException('a GitHub kiadások nem érhetők el');
+        }
+
+        return $this->panelInfo;
+    }
+
     public array $maintenance = [
         'config' => ['enabled' => true, 'time' => '03:30', 'phpmyadmin_auto' => true, 'roundcube_auto' => true, 'notify_email' => '', 'notify_mode' => 'changes'],
         'last' => null,

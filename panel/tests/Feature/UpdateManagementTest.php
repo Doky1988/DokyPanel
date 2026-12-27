@@ -92,6 +92,29 @@ class UpdateManagementTest extends TestCase
             ->assertSee('A phpMyAdmin állapota nem kérdezhető le');
     }
 
+    public function test_panel_update_check_button_forces_agent_refresh(): void
+    {
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Frissítés keresése')
+            ->assertSee(route('system.update_check'), false);
+
+        $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
+            'latest' => '0.16.0', 'update_available' => true, 'reachable' => true,
+        ]);
+
+        $res = $this->actingAs($this->user)->post('/rendszerallapot/frissites-kereses');
+        $res->assertRedirect('/rendszerallapot')
+            ->assertSessionHas('success', 'Új DokyPanel kiadás érhető el: v0.16.0.');
+        $this->assertContains('refreshPanelInfo', array_column($this->agent->calls, 0));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_check', 'subject' => 'Új verzió']);
+
+        $this->agent->failPanelInfo = true;
+        $this->actingAs($this->user)->post('/rendszerallapot/frissites-kereses')
+            ->assertRedirect('/rendszerallapot')
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'system.update_check', 'subject' => 'Hiba']);
+    }
+
     public function test_reboot_button_only_appears_when_a_reboot_is_required(): void
     {
         $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
@@ -536,6 +559,7 @@ class UpdateManagementTest extends TestCase
         $this->assertSame('phpMyAdmin frissítése', Format::actionLabel('system.phpmyadmin.update'));
         $this->assertSame('Roundcube frissítése', Format::actionLabel('system.roundcube.update'));
         $this->assertSame('DokyPanel panel frissítése', Format::actionLabel('system.panel.update'));
+        $this->assertSame('Frissítések keresése', Format::actionLabel('system.update_check'));
         $this->assertSame('Szerver újraindítása', Format::actionLabel('system.reboot'));
         $this->assertSame('i-refresh', Format::actionIcon('system.updates.apply'));
         $this->assertSame('amber', Format::actionTone('system.reboot'));

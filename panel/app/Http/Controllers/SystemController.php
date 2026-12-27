@@ -210,6 +210,36 @@ class SystemController extends Controller
             'A Roundcube frissítése elindult. Az eredmény a Frissítések kártyán jelenik meg, az oldal automatikusan frissül.');
     }
 
+    public function checkPanelUpdates(AgentClient $agent): RedirectResponse
+    {
+        try {
+            $info = $agent->refreshPanelInfo();
+        } catch (AgentException $e) {
+            AuditLogger::log('system.update_check', 'Hiba', $e->getMessage());
+
+            return back()->with('error', 'A frissítések keresése sikertelen: '.$e->getMessage());
+        }
+
+        if (empty($info['reachable'])) {
+            $message = (string) ($info['error'] ?? 'a kiadáslista nem érhető el');
+            AuditLogger::log('system.update_check', 'Hiba', $message);
+
+            return back()->with('warning', 'A frissítések keresése nem sikerült: '.$message);
+        }
+
+        $latest = (string) ($info['latest'] ?? '');
+        if (! empty($info['update_available'])) {
+            AuditLogger::log('system.update_check', 'Új verzió', 'v'.$latest);
+
+            return back()->with('success', 'Új DokyPanel kiadás érhető el: v'.$latest.'.');
+        }
+
+        $installed = (string) ($info['installed'] ?? config('dokypanel.version'));
+        AuditLogger::log('system.update_check', 'Naprakész', 'v'.$installed);
+
+        return back()->with('success', 'A DokyPanel naprakész' . ($installed !== '' ? ' (v'.$installed.')' : '') . '.');
+    }
+
     public function panelUpdate(AgentClient $agent): RedirectResponse
     {
         $target = '';
