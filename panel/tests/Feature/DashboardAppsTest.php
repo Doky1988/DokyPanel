@@ -36,7 +36,8 @@ class DashboardAppsTest extends TestCase
             ->assertSee('A szerveren lévő szoftverek aktuális verziói')
             ->assertSee('<details class="card app-details" open>', false)
             ->assertSee('Operációs rendszer')
-            ->assertSee('Debian GNU/Linux 13 · 64-bit')
+            ->assertSee('Debian 13 · 64-bit')
+            ->assertSee('app-role">Panel<', false)
             ->assertSee('Mag (Kernel)')
             ->assertSee('6.12.122')
             ->assertSee('Apache 2.4.72')
@@ -66,7 +67,7 @@ class DashboardAppsTest extends TestCase
 
         // a sorok a KeyHelp-példa szerinti sorrendben jelennek meg
         $response->assertSeeInOrder([
-            'Debian GNU/Linux 13 · 64-bit',
+            'Debian 13 · 64-bit',
             'DokyPanel '.config('dokypanel.version'),
             '6.12.122',
             'Apache 2.4.72',
@@ -98,6 +99,7 @@ class DashboardAppsTest extends TestCase
         $this->assertStringNotContainsString('phpMyAdmin megnyitása', $card);
         $this->assertStringNotContainsString('Megnyitás', $card);
         $this->assertStringNotContainsString('(trixie)', $card);
+        $this->assertStringNotContainsString('GNU/Linux', $card);
         $this->assertStringNotContainsString('Rendszer-szolgáltatások', $card);
         $this->assertStringNotContainsString('Kezelés', $card);
         $this->assertStringNotContainsString(route('services.index'), $card);

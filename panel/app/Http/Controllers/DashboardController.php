@@ -92,8 +92,9 @@ class DashboardController extends Controller
             'arm64', 'aarch64' => '64-bit ARM',
             default => $v('arch'),
         };
-        // A kártyán a kódnevet (pl. „(trixie)”) nem jelenítjük meg: Debian GNU/Linux 13 · 64-bit
+        // A kártyán rövid felirat szerepel: Debian 13 · 64-bit
         $osName = trim((string) preg_replace('/\s*\([^)]*\)/', '', $v('os')));
+        $osName = trim((string) preg_replace('/^Debian GNU\/Linux\s*/', 'Debian ', $osName));
         $os = trim($osName.($arch !== '' ? ' · '.$arch : ''));
         $php = [];
         foreach ((array) ($info['php'] ?? []) as $ver) {
@@ -107,7 +108,7 @@ class DashboardController extends Controller
         // a nálunk nem létező restic/rclone kimarad, a Certbot a curl után kerül.
         $rows = [
             ['icon' => 'i-server', 'role' => 'Operációs rendszer', 'value' => $os],
-            ['icon' => 'i-gear', 'role' => 'DokyPanel', 'value' => 'DokyPanel '.config('dokypanel.version')],
+            ['icon' => 'i-gear', 'role' => 'Panel', 'value' => 'DokyPanel '.config('dokypanel.version')],
             ['icon' => 'i-cpu', 'role' => 'Mag (Kernel)', 'value' => $v('kernel')],
             ['icon' => 'i-globe', 'role' => 'Webszerver', 'value' => $line('Apache', 'apache')],
             ['icon' => 'i-dns', 'role' => 'DNS-kiszolgáló', 'value' => $line('BIND', 'bind')],
