@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\AgentClient;
 use App\Services\AgentException;
 use App\Services\AuditLogger;
+use App\Support\FirewallServices;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -28,12 +29,69 @@ class FirewallController extends Controller
             $error = $e->getMessage();
         }
 
+        $rows = $this->groupRules($rules);
+        foreach ($rows as &$row) {
+            $row['service'] = FirewallServices::describe($row, $sshPort);
+        }
+        unset($row);
+
         return view('firewall.index', [
-            'rules' => $rules,
+            'rules' => $rows,
             'enabled' => $enabled,
             'sshPort' => $sshPort,
             'agentError' => $error,
         ]);
+    }
+
+    /**
+     * Az UFW az IPv4-es és IPv6-os szabályokat külön tárolja; a megjelenítéshez
+     * a két sort (azonos cél, művelet és forrás) egy sorba vonjuk össze.
+     *
+     * @param  list<array<string, mixed>>  $rules
+     * @return list<array<string, mixed>>
+     */
+    private function groupRules(array $rules): array
+    {
+        $groups = [];
+        foreach ($rules as $r) {
+            $rawTo = (string) ($r['to'] ?? '');
+            $rawFrom = (string) ($r['from'] ?? '');
+            $to = trim((string) preg_replace('/\s*\(v6\)\s*$/', '', trim($rawTo)));
+            $from = trim((string) preg_replace('/\s*\(v6\)\s*$/', '', trim($rawFrom)));
+            $ipv6 = ! empty($r['ipv6']) || str_contains($rawTo, '(v6)') || str_contains($rawFrom, '(v6)');
+            $key = $to.'|'.strtoupper((string) ($r['action'] ?? '')).'|'.$from;
+
+            if (! isset($groups[$key])) {
+                $groups[$key] = [
+                    'number' => (int) ($r['number'] ?? 0),
+                    'numbers' => [],
+                    'to' => $to,
+                    'action' => (string) ($r['action'] ?? ''),
+                    'from' => $from,
+                    'protected' => ! empty($r['protected']),
+                    'editable' => ! empty($r['editable']),
+                    'mode' => (string) ($r['mode'] ?? ''),
+                    'port' => (string) ($r['port'] ?? ''),
+                    'proto' => (string) ($r['proto'] ?? ''),
+                    'source' => (string) ($r['source'] ?? ''),
+                    'ipv4' => false,
+                    'ipv6' => false,
+                ];
+            }
+
+            $g = &$groups[$key];
+            $g['numbers'][] = (int) ($r['number'] ?? 0);
+            if ($ipv6) {
+                $g['ipv6'] = true;
+            } else {
+                $g['ipv4'] = true;
+            }
+            $g['protected'] = $g['protected'] || ! empty($r['protected']);
+            $g['editable'] = $g['editable'] && ! empty($r['editable']);
+            unset($g);
+        }
+
+        return array_values($groups);
     }
 
     public function store(Request $request, AgentClient $agent): RedirectResponse
@@ -83,9 +141,12 @@ class FirewallController extends Controller
             return redirect()->route('firewall.index')->with('error', 'Ez a szabály a panelen nem szerkeszthető (csak port/protokoll alapú bejövő szabály).');
         }
 
+        $sshPort = (int) ($res['ssh_port'] ?? 22);
+
         return view('firewall.edit', [
             'rule' => $rule,
-            'sshPort' => (int) ($res['ssh_port'] ?? 22),
+            'sshPort' => $sshPort,
+            'service' => FirewallServices::describe($rule, $sshPort),
         ]);
     }
 

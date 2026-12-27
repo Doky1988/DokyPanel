@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -520,10 +521,76 @@ func (a *Agent) handleFirewallDelete(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "az SSH-t mindenhonnan engedélyező szabály nem törölhető a panelről")
 		return
 	}
-	a.logger.Printf("firewall delete: #%d %s %s %s", target.Number, target.To, target.Action, target.From)
-	out, err := ufwRun(20*time.Second, "--force", "delete", strconv.Itoa(target.Number))
-	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "a szabály törlése sikertelen: %s", lastLines(out, 4))
+
+	// Az UFW az IPv4-es és IPv6-os változatot külön tárolja; a törlés a párt
+	// együtt kezeli, hogy ne maradjon „fél szabály”.
+	old := *target
+	oldSig := firewallLineSignature(old)
+	numbers := []int{old.Number}
+	for i := range rules {
+		cand := rules[i]
+		if cand.Number != old.Number && firewallLineSignature(cand) == oldSig && cand.IPv6 != old.IPv6 {
+			if cand.Protected {
+				writeJSONError(w, http.StatusBadRequest, "az SSH-t mindenhonnan engedélyező szabály nem törölhető a panelről")
+				return
+			}
+			numbers = append(numbers, cand.Number)
+			break
+		}
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(numbers)))
+
+	a.logger.Printf("firewall delete: #%d %s %s %s", old.Number, old.To, old.Action, old.From)
+	deletedAny := false
+	failMsg := ""
+	for _, n := range numbers {
+		out, err := ufwRun(20*time.Second, "--force", "delete", strconv.Itoa(n))
+		if err != nil {
+			failMsg = lastLines(out, 4)
+			if failMsg == "" {
+				failMsg = err.Error()
+			}
+			break
+		}
+		deletedAny = true
+	}
+	if failMsg != "" {
+		if !deletedAny {
+			writeJSONError(w, http.StatusInternalServerError, "a szabály törlése sikertelen: %s", failMsg)
+			return
+		}
+		// Az egyik sor már törlődött: a régi szabály visszaállítása (ha a panel
+		// által ismert formátumú). Előbb a megmaradt régi sorokat töröljük, hogy
+		// ne keletkezzen dupla szabály.
+		if old.Editable {
+			for {
+				_, snap := firewallSnapshot()
+				var remaining *FirewallRule
+				for i := range snap {
+					if firewallLineSignature(snap[i]) == oldSig {
+						remaining = &snap[i]
+						break
+					}
+				}
+				if remaining == nil {
+					break
+				}
+				if _, err := ufwRun(20*time.Second, "--force", "delete", strconv.Itoa(remaining.Number)); err != nil {
+					break
+				}
+			}
+			if out, err := ufwRun(20*time.Second, buildFirewallArgs(old.Mode, old.Port, old.Proto, old.Source)...); err != nil {
+				msg := lastLines(out, 3)
+				if msg == "" {
+					msg = err.Error()
+				}
+				writeJSONError(w, http.StatusInternalServerError, "a szabály törlése sikertelen (%s), és a visszaállítás sem sikerült (%s) – ellenőrizd a tűzfalszabályokat", failMsg, msg)
+				return
+			}
+			writeJSONError(w, http.StatusInternalServerError, "a szabály törlése sikertelen (%s), a szabály visszaállítva", failMsg)
+			return
+		}
+		writeJSONError(w, http.StatusInternalServerError, "a szabály törlése részben sikerült (%s), a visszaállítás nem lehetséges – ellenőrizd a tűzfalszabályokat", failMsg)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

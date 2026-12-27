@@ -174,8 +174,9 @@ class FakeAgent extends AgentClient
     public array $fwRules = [
         ['number' => 1, 'to' => '22/tcp', 'action' => 'ALLOW IN', 'from' => 'Anywhere', 'protected' => true, 'editable' => false, 'ipv6' => false, 'mode' => 'allow', 'port' => '22', 'proto' => 'tcp', 'source' => ''],
         ['number' => 2, 'to' => '443/tcp', 'action' => 'ALLOW IN', 'from' => 'Anywhere', 'protected' => false, 'editable' => true, 'ipv6' => false, 'mode' => 'allow', 'port' => '443', 'proto' => 'tcp', 'source' => ''],
+        ['number' => 3, 'to' => '22/tcp (v6)', 'action' => 'ALLOW IN', 'from' => 'Anywhere (v6)', 'protected' => true, 'editable' => false, 'ipv6' => true, 'mode' => 'allow', 'port' => '22', 'proto' => 'tcp', 'source' => ''],
+        ['number' => 4, 'to' => '443/tcp (v6)', 'action' => 'ALLOW IN', 'from' => 'Anywhere (v6)', 'protected' => false, 'editable' => true, 'ipv6' => true, 'mode' => 'allow', 'port' => '443', 'proto' => 'tcp', 'source' => ''],
     ];
-
     public function backupList(): array
     {
         return ['ok' => true, 'backups' => $this->backups, 'keep' => 7];
@@ -233,43 +234,92 @@ class FakeAgent extends AgentClient
         if ($action === 'deny' && in_array($port, ['22', '22:23'], true)) {
             throw new AgentException('az SSH portjának (22) tiltása nem engedélyezett');
         }
+        $idx = null;
         foreach ($this->fwRules as $i => $r) {
-            if ($r['number'] !== $number) {
+            if ($r['number'] === $number) {
+                $idx = $i;
+                break;
+            }
+        }
+        if ($idx === null) {
+            throw new AgentException('a szabály nem található');
+        }
+        $r = $this->fwRules[$idx];
+        if (! empty($r['protected'])) {
+            throw new AgentException('az SSH-t mindenhonnan engedélyező szabály nem szerkeszthető a panelről');
+        }
+        if (isset($r['editable']) && empty($r['editable'])) {
+            throw new AgentException('ez a szabály a panelen nem szerkeszthető');
+        }
+        if (($r['mode'] ?? '') === $action && ($r['port'] ?? '') === $port && ($r['proto'] ?? '') === $proto && ($r['source'] ?? '') === $from) {
+            return ['ok' => true, 'unchanged' => true];
+        }
+        $this->calls[] = ['firewallUpdate', $number, $action, $port, $proto, $from];
+
+        $strip = fn (string $v): string => trim((string) preg_replace('/\s*\(v6\)\s*$/', '', trim($v)));
+        $oldSig = $strip($r['to']).'|'.$r['action'].'|'.$strip($r['from']);
+        $baseTo = $port.'/'.$proto;
+        $baseFrom = $from !== '' ? $from : 'Anywhere';
+        $actionLabel = strtoupper($action).' IN';
+        $keepV4 = $from === '' || ! str_contains($from, ':');
+        $keepV6 = $from === '' || str_contains($from, ':');
+
+        $updated = [];
+        foreach ($this->fwRules as $x) {
+            $sig = $strip($x['to']).'|'.$x['action'].'|'.$strip($x['from']);
+            if ($sig !== $oldSig) {
+                $updated[] = $x;
                 continue;
             }
-            if (! empty($r['protected'])) {
-                throw new AgentException('az SSH-t mindenhonnan engedélyező szabály nem szerkeszthető a panelről');
+            $isV6 = ! empty($x['ipv6']);
+            if ($isV6 ? ! $keepV6 : ! $keepV4) {
+                continue;
             }
-            if (isset($r['editable']) && empty($r['editable'])) {
-                throw new AgentException('ez a szabály a panelen nem szerkeszthető');
-            }
-            if (($r['mode'] ?? '') === $action && ($r['port'] ?? '') === $port && ($r['proto'] ?? '') === $proto && ($r['source'] ?? '') === $from) {
-                return ['ok' => true, 'unchanged' => true];
-            }
-            $this->calls[] = ['firewallUpdate', $number, $action, $port, $proto, $from];
-            $this->fwRules[$i] = array_merge($r, [
-                'to' => $port.'/'.$proto,
-                'action' => strtoupper($action).' IN',
-                'from' => $from !== '' ? $from : 'Anywhere',
+            $updated[] = array_merge($x, [
+                'to' => $baseTo.($isV6 ? ' (v6)' : ''),
+                'action' => $actionLabel,
+                'from' => $baseFrom.($isV6 && $baseFrom === 'Anywhere' ? ' (v6)' : ''),
                 'mode' => $action,
                 'port' => $port,
                 'proto' => $proto,
                 'source' => $from,
             ]);
-
-            return ['ok' => true, 'unchanged' => false];
         }
-        throw new AgentException('a szabály nem található');
+        $this->fwRules = array_values($updated);
+
+        return ['ok' => true, 'unchanged' => false];
     }
 
     public function firewallDelete(int $number): array
     {
+        $target = null;
         foreach ($this->fwRules as $r) {
-            if ($r['number'] === $number && ! empty($r['protected'])) {
-                throw new AgentException('az SSH-t mindenhonnan engedélyező szabály nem törölhető a panelről');
+            if ($r['number'] === $number) {
+                $target = $r;
+                break;
             }
         }
-        $this->fwRules = array_values(array_filter($this->fwRules, fn ($r) => $r['number'] !== $number));
+        if ($target === null) {
+            throw new AgentException('a szabály nem található');
+        }
+        if (! empty($target['protected'])) {
+            throw new AgentException('az SSH-t mindenhonnan engedélyező szabály nem törölhető a panelről');
+        }
+
+        $strip = fn (string $v): string => trim((string) preg_replace('/\s*\(v6\)\s*$/', '', trim($v)));
+        $sig = $strip($target['to']).'|'.$target['action'].'|'.$strip($target['from']);
+        $numbers = [$number];
+        foreach ($this->fwRules as $cand) {
+            $csig = $strip($cand['to']).'|'.$cand['action'].'|'.$strip($cand['from']);
+            if ($cand['number'] !== $number && $csig === $sig && ! empty($cand['ipv6']) !== ! empty($target['ipv6'])) {
+                if (! empty($cand['protected'])) {
+                    throw new AgentException('az SSH-t mindenhonnan engedélyező szabály nem törölhető a panelről');
+                }
+                $numbers[] = $cand['number'];
+                break;
+            }
+        }
+        $this->fwRules = array_values(array_filter($this->fwRules, fn ($r) => ! in_array($r['number'], $numbers, true)));
         $this->calls[] = ['firewallDelete', $number];
 
         return ['ok' => true];

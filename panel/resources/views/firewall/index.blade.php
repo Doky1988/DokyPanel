@@ -13,7 +13,7 @@
 <div class="alert info">
     <svg class="ic"><use href="#i-lock"></use></svg>
     <div>
-        A tűzfal a panelről nem kapcsolható ki, és az SSH portját (<strong>{{ $sshPort }}/tcp</strong>) mindenhonnan engedélyező szabály nem törölhető és nem szerkeszthető, illetve az SSH portjára nem vehető fel tiltó szabály – így nem lehet kizárni magunkat a szerverről. A fogaskerék gombbal a szabály szerkeszthető (az IPv6-os párjával együtt cserélődik).
+        A tűzfal a panelről nem kapcsolható ki, és az SSH portját (<strong>{{ $sshPort }}/tcp</strong>) mindenhonnan engedélyező szabály nem törölhető és nem szerkeszthető, illetve az SSH portjára nem vehető fel tiltó szabály – így nem lehet kizárni magunkat a szerverről. A fogaskerék gombbal a szabály szerkeszthető; a szerkesztés és a törlés az IPv4/IPv6 párt együtt kezeli. A táblázatban a párok egy sorban jelennek meg.
     </div>
 </div>
 
@@ -29,13 +29,28 @@
     <div class="table-scroll">
         <table>
             <thead>
-                <tr><th>#</th><th>Port / cél</th><th>Művelet</th><th>Forrás</th><th></th></tr>
+                <tr><th>#</th><th>Port / cél</th><th>Szolgáltatás</th><th>Művelet</th><th>Forrás</th><th></th></tr>
             </thead>
             <tbody>
                 @forelse ($rules as $r)
                     <tr>
                         <td class="mono muted cell-num" data-label="#">{{ $r['number'] }}</td>
-                        <td data-label="Port / cél"><span class="badge gray mono">{{ $r['to'] }}</span></td>
+                        <td data-label="Port / cél">
+                            <span class="cell-value">
+                                <span class="badge gray mono">{{ $r['to'] }}</span>
+                                @if ($r['ipv4'] && $r['ipv6'])
+                                    <span class="badge blue" title="A szabály IPv4-re és IPv6-ra is érvényes">IPv4 + IPv6</span>
+                                @elseif ($r['ipv6'])
+                                    <span class="badge blue">IPv6</span>
+                                @else
+                                    <span class="badge gray">IPv4</span>
+                                @endif
+                            </span>
+                        </td>
+                        <td data-label="Szolgáltatás">
+                            <div><strong>{{ $r['service']['name'] }}</strong></div>
+                            <div class="note">{{ $r['service']['desc'] }}</div>
+                        </td>
                         <td data-label="Művelet">
                             <span class="badge {{ str_contains($r['action'], 'ALLOW') ? 'green' : (str_contains($r['action'], 'LIMIT') ? 'blue' : 'red') }}">{{ $r['action'] }}</span>
                         </td>
@@ -58,13 +73,13 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="note">Nincs megjeleníthető szabály (vagy az agent nem érhető el).</div></td></tr>
+                    <tr><td colspan="6"><div class="note">Nincs megjeleníthető szabály (vagy az agent nem érhető el).</div></td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
     <div class="table-foot">
-        <span>{{ count($rules) }} szabály</span>
+        <span>{{ count($rules) }} szabály (az IPv4/IPv6 párok egy sorban)</span>
         <span>A szabályok azonnal, újratöltés nélkül érvénybe lépnek</span>
     </div>
 </div>
@@ -117,6 +132,9 @@
             <p class="note mt-2 mb-0">
                 <strong>limit:</strong> ha egy IP túl sok kapcsolatot nyit, ideiglenesen letiltja (pl. SSH vagy webes bejelentkezés). <strong>deny:</strong> tiltás; az SSH portjára ({{ $sshPort }}) nem engedélyezett.
                 A forrás megadásával a szabály csak arról az IP-címről vagy hálózatról érvényes.
+            </p>
+            <p class="note mt-1 mb-0">
+                <strong>Gyakori portok:</strong> 22 SSH · 21 FTP · 40110:40210 FTP passzív · 53 DNS · 80 HTTP · 443 HTTPS · 25/465/587 levelezés küldés/fogadás · 110/143/993/995 POP3/IMAP.
             </p>
         </form>
     </div>

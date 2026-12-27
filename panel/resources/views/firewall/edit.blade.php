@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Szabály szerkesztése')
-@section('subtitle', 'Tűzfal · #'.$rule['number'].' · '.$rule['to'].' · '.$rule['action'].' · '.$rule['from'])
+@section('subtitle', 'Tűzfal · #'.$rule['number'].' · '.$service['name'].' · '.$rule['action'].' · '.$rule['from'])
 
 @section('content')
 <div class="alert info">
@@ -16,6 +16,7 @@
         <div>
             <div class="card-title">Szabály szerkesztése</div>
             <div class="card-sub">#{{ $rule['number'] }} – {{ $rule['to'] }} ({{ $rule['action'] }}, {{ $rule['from'] }})</div>
+            <div class="card-sub"><strong>{{ $service['name'] }}</strong> – {{ $service['desc'] }}</div>
         </div>
         <span class="icon-chip teal"><svg class="ic"><use href="#i-gear"></use></svg></span>
     </div>
@@ -36,6 +37,7 @@
                 <div class="field">
                     <label for="port">Port vagy porttartomány</label>
                     <input id="port" name="port" type="text" class="input mono" value="{{ old('port', $rule['port'] ?? '') }}" placeholder="pl. 8443 vagy 40110:40210" required maxlength="20" spellcheck="false">
+                    <span class="note">Jelenlegi szolgáltatás: {{ $service['name'] }} ({{ $service['desc'] }}). Ha más portot írsz be, ami nem ismert szolgáltatásé, „Saját szabály” lesz.</span>
                     @error('port') <span class="error-text">{{ $message }}</span> @enderror
                 </div>
             </div>

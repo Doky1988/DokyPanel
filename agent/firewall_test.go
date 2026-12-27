@@ -360,3 +360,75 @@ func TestFirewallUpdateRejectsNonEditableRuleAndBadInput(t *testing.T) {
 		t.Fatalf("missing rule: code=%d", rec.Code)
 	}
 }
+
+func doFirewallDeleteRequest(t *testing.T, a *Agent, number int) (*httptest.ResponseRecorder, map[string]any) {
+	t.Helper()
+	data, _ := json.Marshal(map[string]any{"number": number})
+	req := httptest.NewRequest(http.MethodPost, "/v1/firewall/delete", strings.NewReader(string(data)))
+	rec := httptest.NewRecorder()
+	a.handleFirewallDelete(rec, req)
+	var resp map[string]any
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	return rec, resp
+}
+
+func TestFirewallDeleteRemovesIpv6PairAndProtectsSsh(t *testing.T) {
+	preserveFirewallVars(t)
+	f := defaultFakeUFW()
+	ufwRun = f.run
+	a := newTestAgent()
+
+	rec, _ := doFirewallDeleteRequest(t, a, 1)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("protected delete: code=%d", rec.Code)
+	}
+	if f.deleteCalls != 0 {
+		t.Fatalf("protected delete must not call ufw")
+	}
+
+	rec, _ = doFirewallDeleteRequest(t, a, 2)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete: code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if f.has("443/tcp", "ALLOW IN", "Anywhere", false) || f.has("443/tcp", "ALLOW IN", "Anywhere", true) {
+		t.Errorf("both v4 and v6 rule lines must be gone: %#v", f.rules)
+	}
+	if !f.has("22/tcp", "ALLOW IN", "Anywhere", false) || !f.has("22/tcp", "ALLOW IN", "Anywhere", true) {
+		t.Errorf("ssh rules must stay: %#v", f.rules)
+	}
+}
+
+func TestFirewallDeleteFailureRollsBackThePair(t *testing.T) {
+	preserveFirewallVars(t)
+	f := defaultFakeUFW()
+	f.failDeleteAt = 2 // v6 törlés sikeres, v4 törlés elbukik
+	ufwRun = f.run
+
+	rec, _ := doFirewallDeleteRequest(t, newTestAgent(), 2)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "visszaállítva") {
+		t.Errorf("expected rollback message, got %s", rec.Body.String())
+	}
+	if !f.has("443/tcp", "ALLOW IN", "Anywhere", false) || !f.has("443/tcp", "ALLOW IN", "Anywhere", true) {
+		t.Errorf("old rule pair must be restored: %#v", f.rules)
+	}
+	if !f.has("22/tcp", "ALLOW IN", "Anywhere", false) || !f.has("22/tcp", "ALLOW IN", "Anywhere", true) {
+		t.Errorf("ssh rules must stay: %#v", f.rules)
+	}
+}
+
+func TestFirewallDeleteWorksForNonEditableRule(t *testing.T) {
+	preserveFirewallVars(t)
+	f := &fakeUFW{rules: []fwLine{{To: "443", Action: "ALLOW IN", From: "Anywhere"}}}
+	ufwRun = f.run
+
+	rec, _ := doFirewallDeleteRequest(t, newTestAgent(), 1)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(f.rules) != 0 {
+		t.Errorf("rule must be deleted: %#v", f.rules)
+	}
+}

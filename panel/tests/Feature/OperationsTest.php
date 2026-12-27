@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\AgentClient;
+use App\Support\FirewallServices;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\FakeAgent;
 use Tests\TestCase;
@@ -91,18 +92,41 @@ class OperationsTest extends TestCase
 
     public function test_firewall_page_shows_rules_and_protects_ssh(): void
     {
-        $this->actingAs($this->user)->get('/tuzfal')->assertOk()
-            ->assertSee('22/tcp')->assertSee('Védett')->assertSee('443/tcp');
+        $html = $this->actingAs($this->user)->get('/tuzfal')->assertOk()
+            ->assertSee('22/tcp')->assertSee('Védett')->assertSee('443/tcp')
+            ->assertSee('Szolgáltatás')
+            ->assertSee('SSH')
+            ->assertSee('Weboldalak / panel / webmail (HTTPS)')
+            ->assertSee('IPv4 + IPv6')
+            ->assertSee('2 szabály')
+            ->getContent();
+
+        // a 4 UFW sor (2 IPv4 + 2 IPv6) 2 sorba csoportosítva jelenik meg
+        $this->assertSame(1, substr_count($html, 'title="Szabály szerkesztése"'));
+        $this->assertSame(1, substr_count($html, '>Védett<'));
 
         // deleting the SSH rule is refused by the agent
         $this->actingAs($this->user)->from('/tuzfal')->delete('/tuzfal/1')->assertSessionHas('error');
-        $this->assertCount(2, $this->agent->fwRules);
+        $this->assertCount(4, $this->agent->fwRules);
         $this->assertEmpty(array_filter($this->agent->calls, fn ($c) => $c[0] === 'firewallDelete'));
 
-        // a normal rule can be deleted
+        // a normal rule can be deleted (with its IPv6 pair)
         $this->actingAs($this->user)->delete('/tuzfal/2')->assertRedirect('/tuzfal')->assertSessionHas('success');
-        $this->assertCount(1, $this->agent->fwRules);
+        $this->assertCount(2, $this->agent->fwRules);
         $this->assertDatabaseHas('audit_logs', ['action' => 'firewall.delete']);
+    }
+
+    public function test_firewall_service_labels(): void
+    {
+        $this->assertSame('SSH', FirewallServices::describe(['port' => '22', 'proto' => 'tcp'], 22)['name']);
+        $this->assertSame('SSH', FirewallServices::describe(['port' => '2222', 'proto' => 'tcp'], 2222)['name']);
+        $this->assertSame('FTP passzív', FirewallServices::describe(['port' => '40110:40210', 'proto' => 'tcp'], 22)['name']);
+        $this->assertSame('DNS', FirewallServices::describe(['port' => '53', 'proto' => 'udp'], 22)['name']);
+        $this->assertSame('Weboldalak (HTTP)', FirewallServices::describe(['to' => '80/tcp'], 22)['name']);
+        $this->assertSame('Weboldalak / panel / webmail (HTTPS)', FirewallServices::describe(['to' => '443/tcp (v6)'], 22)['name']);
+        $custom = FirewallServices::describe(['port' => '8443', 'proto' => 'tcp'], 22);
+        $this->assertSame('Saját szabály', $custom['name']);
+        $this->assertFalse($custom['known']);
     }
 
     public function test_adding_a_firewall_rule_validates_input(): void
@@ -133,6 +157,7 @@ class OperationsTest extends TestCase
         $this->actingAs($this->user)->get('/tuzfal/2/szerkesztes')->assertOk()
             ->assertSee('Szabály szerkesztése')
             ->assertSee('value="443"', false)
+            ->assertSee('Weboldalak / panel / webmail (HTTPS)')
             ->assertSee('Módosítás mentése')
             ->assertSee('Mégse');
 
@@ -158,6 +183,12 @@ class OperationsTest extends TestCase
         $this->assertSame('LIMIT IN', $this->agent->fwRules[1]['action']);
         $this->assertSame('203.0.113.0/24', $this->agent->fwRules[1]['from']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'firewall.update']);
+
+        // az ismeretlen portra állított szabály „Saját szabály” felirattal jelenik meg
+        $this->actingAs($this->user)->get('/tuzfal')->assertOk()
+            ->assertSee('Saját szabály')
+            ->assertSee('8443/tcp')
+            ->assertDontSee('>443/tcp<', false);
 
         // változatlan adatokkal mentés -> nincs módosítás
         $this->actingAs($this->user)->put('/tuzfal/2', [
