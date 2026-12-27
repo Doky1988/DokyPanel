@@ -79,8 +79,10 @@ class SecurityHardeningTest extends TestCase
     public function test_installer_ptr_check_uses_real_dns_not_etc_hosts(): void
     {
         $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
 
-        $this->assertStringContainsString('dig +short -x', $installer);
+        $this->assertStringContainsString('dig +short -x', $common);
+        $this->assertStringContainsString('dns_ptr_lookup', $installer);
         $this->assertStringNotContainsString('getent hosts "$pub_ip"', $installer);
     }
 
@@ -102,8 +104,14 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('clone --quiet', $bootstrap);
         $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
         $this->assertStringContainsString('--yes|-y', $installer);
-        $this->assertStringContainsString('Admin e-mail cím (ezzel lépsz be a panelre)', $installer);
+        $this->assertStringContainsString('Telepítési adatok', $installer);
+        $this->assertStringContainsString('DNS ellenőrzés', $installer);
+        $this->assertStringContainsString('Panel címe:', $installer);
         $this->assertStringContainsString('A szerver teljes hosztneve (FQDN)', $installer);
+        $this->assertStringContainsString('Admin e-mail:', $installer);
+        $this->assertStringContainsString('INITIAL_ADMIN_PASSWORD', file_get_contents(base_path('../installer/lib/panel.sh')));
+        $this->assertStringContainsString("Let's Encrypt: ", $installer);
+        $this->assertStringNotContainsString('· ACME=', $installer);
         $this->assertStringNotContainsString('Kezdeti admin e-mail', $installer);
     }
 }

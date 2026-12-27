@@ -49,9 +49,12 @@ cd /root/dokypanel
 
 A telepítő csak akkor kérdez, ha a válasz nincs megadva:
 
-1. **A panel hosztneve** (pl. `panel.example.com`) – kötelező,
+1. **A panel elérési címe** (pl. `panel.example.com`; a `https://` nélkül) – kötelező,
 2. **A szerver teljes hosztneve (FQDN)** (alapértelmezés: a gép hosztneve),
 3. **Admin e-mail cím** (ezzel léphetsz be a panelre; alapértelmezés: `admin@<szerver hosztnév>`).
+
+A kérdések előtt a telepítő kiírja a szükséges DNS A rekordokat (panel, `mail.<szerver>`, szerver
+hosztnév) a szerver IPv4 címével, a megerősítés után pedig ellenőrzi is őket a PTR rekorddal együtt.
 
 Utána végigfut az előellenőrzés (OS, internet, DNS és PTR figyelmeztetések), egy összegzés és
 megerősítő kérdés, majd a hat szakasz (`base` → `stack` → `agent` → `panel` → `web` → `mail`)
@@ -121,8 +124,9 @@ git pull                                      # vagy az új csomag kicsomagolás
 
 ## 3. A telepítés után
 
-- **Panel:** `https://<PANEL_HOST>` – a belépési adatok a `/etc/dokypanel/credentials.txt` fájlban
-  (csak root olvashatja). Első belépés után: jelszócsere, 2FA bekapcsolása (Beállítások).
+- **Panel:** `https://<PANEL_HOST>` – a jelszó a telepítés végén a záró összegzésben egyszer
+  megjelenik a képernyőn, és a belépési adatok elmentésre kerülnek a `/etc/dokypanel/credentials.txt`
+  fájlba (csak root olvashatja). Első belépés után: jelszócsere, 2FA bekapcsolása (Beállítások).
 - **Webmail:** `https://mail.<SERVER_HOSTNAME>/` (működik, amint van levelezési domain és postafiók).
 - **Weboldalak, adatbázisok, DNS, levelezés, FTP:** a panel megfelelő menüpontjaiból hozhatók létre.
 - **Levelezés DNS rekordok:** a Levelezés → domain oldal mutatja a szükséges rekordokat (MX, SPF,

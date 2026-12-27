@@ -175,6 +175,11 @@ PANEL_URL=https://${PANEL_HOST}
 PANEL_EMAIL=${panel_email}
 PANEL_PASSWORD=${panel_pass}
 EOF
+        # A fő telepítő a záró összegzésben kiírja ezeket.
+        # shellcheck disable=SC2034
+        INITIAL_ADMIN_EMAIL="$panel_email"
+        # shellcheck disable=SC2034
+        INITIAL_ADMIN_PASSWORD="$panel_pass"
         log "Admin fiók létrehozva: ${panel_email}"
     else
         log "Már létezik felhasználó (${user_count}) – az admin fiók nem jön létre újra, a meglévő beállítások (e-mail, jelszó, 2FA) érintetlenek maradnak."

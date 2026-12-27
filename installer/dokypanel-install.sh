@@ -79,6 +79,19 @@ done
 # shellcheck source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
 
+INITIAL_ADMIN_EMAIL=""
+INITIAL_ADMIN_PASSWORD=""
+THICK_RULE="$(printf '━%.0s' {1..64})"
+PREFLIGHT_PUB_IP="$(detect_public_ipv4)"
+PTR_CHECKED=0
+
+print_thick_rule() { printf '  %s%s%s\n' "${C_TEAL_L}${C_BOLD}" "$THICK_RULE" "$C_RESET"; }
+
+print_kv() {
+    local indent="$1" width="$2" label="$3" value="$4" color="${5:-$C_LIGHT}"
+    printf '%s%s%-*s%s %s%s%s\n' "$indent" "$C_MUTED" "$width" "$label" "$C_RESET" "$color" "$value" "$C_RESET"
+}
+
 if [[ "${DOKYPANEL_BANNER_SHOWN:-0}" != "1" ]]; then
     BANNER_VERSION=""
     if [[ -f "$REPO_DIR/panel/config/dokypanel.php" ]]; then
@@ -95,45 +108,92 @@ fi
 
 # ---------- interactive questions (only when running in a terminal) ----------
 if [[ -t 0 && "$NON_INTERACTIVE" -eq 0 ]]; then
+    if [[ -n "$PREFLIGHT_PUB_IP" ]]; then
+        printf '\n  %sTelepítés előtt állítsd be a DNS A rekordokat a szerver IPv4 címére %s(%s)%s:%s\n\n' \
+            "$C_LIGHT" "$C_TEAL_L" "$PREFLIGHT_PUB_IP" "$C_LIGHT" "$C_RESET"
+    else
+        printf '\n  %sTelepítés előtt állítsd be a DNS A rekordokat a szerver IPv4 címére:%s\n\n' "$C_LIGHT" "$C_RESET"
+    fi
+    printf '    %s·%s a panel elérése           %s→ pl. panel.example.com%s\n' "$C_TEAL_L" "$C_RESET" "$C_MUTED" "$C_RESET"
+    printf '    %s·%s mail.<szerver hosztnév>   %s→ pl. mail.example.com%s\n' "$C_TEAL_L" "$C_RESET" "$C_MUTED" "$C_RESET"
+    printf '    %s·%s <szerver hosztnév>        %s→ pl. example.com   (a PTR rekord is erre mutasson)%s\n\n' "$C_TEAL_L" "$C_RESET" "$C_MUTED" "$C_RESET"
+    printf '  %sHa ezek még nem élnek, a telepítő önaláírt tanúsítvánnyal folytatja,%s\n' "$C_MUTED" "$C_RESET"
+    printf "  %sa rendes Let's Encrypt tanúsítvány később a panelről újraigényelhető.%s\n" "$C_MUTED" "$C_RESET"
+
+    _q_total=0
+    [[ -z "${PANEL_HOST:-}" ]] && _q_total=$((_q_total + 1))
+    [[ -z "${SERVER_HOSTNAME:-}" ]] && _q_total=$((_q_total + 1))
+    [[ -z "${ADMIN_EMAIL:-}" ]] && _q_total=$((_q_total + 1))
+    _q_index=0
+
+    if [[ "$_q_total" -gt 0 ]]; then
+        printf '\n'
+        print_thick_rule
+        printf '   %sTelepítési adatok%s\n' "${C_WHITE}${C_BOLD}" "$C_RESET"
+        print_thick_rule
+    fi
+
     if [[ -z "${PANEL_HOST:-}" ]]; then
-        echo
-        printf '  %sNéhány adat kell a telepítéshez – ezek erre a szerverre vonatkoznak.%s\n' "${C_BOLD}" "${C_RESET}"
+        _q_index=$((_q_index + 1))
+        printf '\n  %s%d/%d%s  %sA panel elérési címe%s\n' "${C_TEAL_L}${C_BOLD}" "$_q_index" "$_q_total" "$C_RESET" "${C_WHITE}${C_BOLD}" "$C_RESET"
+        printf '       %sMilyen címen nyitod meg majd a panelt a böngészőből?%s\n' "$C_LIGHT" "$C_RESET"
+        printf '       %sCsak a hosztnév kell, https:// nélkül (pl. panel.example.com)%s\n\n' "$C_MUTED" "$C_RESET"
         while true; do
-            read -r -p "  A panel hosztneve (pl. panel.example.com): " _panel_host || { echo; die "A telepítés megszakítva."; }
-            _panel_host="$(printf '%s' "$_panel_host" | tr -d '[:space:]')"
-            if [[ "$_panel_host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?\.[a-zA-Z]{2,}$ ]]; then
+            read -r -p "       ${C_TEAL_L}Panel címe:${C_RESET} " _panel_host || { echo; die "A telepítés megszakítva."; }
+            _panel_host="$(printf '%s' "$_panel_host" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+            _panel_host="${_panel_host#https://}"
+            _panel_host="${_panel_host#http://}"
+            _panel_host="${_panel_host%%/*}"
+            _panel_host="${_panel_host%.}"
+            if [[ "$_panel_host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$ ]]; then
                 PANEL_HOST="$_panel_host"
+                printf '       %s✓%s A panel elérhető lesz itt: %shttps://%s%s\n' "$C_GREEN" "$C_RESET" "$C_TEAL_L" "$PANEL_HOST" "$C_RESET"
                 break
             fi
-            printf '  %sÉrvényes hosztnevet adj meg (pl. panel.example.com).%s\n' "$C_YELLOW" "$C_RESET" >&2
+            printf '       %s! Érvényes hosztnevet adj meg (pl. panel.example.com).%s\n' "$C_YELLOW" "$C_RESET" >&2
         done
     fi
+
     if [[ -z "${SERVER_HOSTNAME:-}" ]]; then
+        _q_index=$((_q_index + 1))
         _detected="$(hostname -f 2>/dev/null || hostname)"
+        _detected="$(printf '%s' "$_detected" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+        _detected="${_detected%.}"
+        printf '\n  %s%d/%d%s  %sA szerver teljes hosztneve (FQDN)%s\n' "${C_TEAL_L}${C_BOLD}" "$_q_index" "$_q_total" "$C_RESET" "${C_WHITE}${C_BOLD}" "$C_RESET"
+        printf '       %sEz lesz a levelezés és a tanúsítványok alapja.%s\n' "$C_LIGHT" "$C_RESET"
+        printf '       %sAlapértelmezés: %s  (Enter = elfogadás)%s\n\n' "$C_MUTED" "$_detected" "$C_RESET"
         while true; do
-            read -r -p "  A szerver teljes hosztneve (FQDN) [${_detected}]: " _server_host || { echo; die "A telepítés megszakítva."; }
-            _server_host="$(printf '%s' "${_server_host:-$_detected}" | tr -d '[:space:]')"
+            read -r -p "       ${C_TEAL_L}Szerver hosztneve:${C_RESET} " _server_host || { echo; die "A telepítés megszakítva."; }
+            _server_host="$(printf '%s' "${_server_host:-$_detected}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
             [[ -z "$_server_host" ]] && _server_host="$_detected"
-            if [[ "$_server_host" == *.* && "$_server_host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+            _server_host="${_server_host%.}"
+            if [[ "$_server_host" == *.* && "$_server_host" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
                 SERVER_HOSTNAME="$_server_host"
+                printf '       %s✓%s %s%s%s\n' "$C_GREEN" "$C_RESET" "$C_LIGHT" "$SERVER_HOSTNAME" "$C_RESET"
                 break
             fi
-            printf '  %sÉrvényes hosztnevet adj meg (pl. server.example.com).%s\n' "$C_YELLOW" "$C_RESET" >&2
+            printf '       %s! Érvényes hosztnevet adj meg (pl. server.example.com).%s\n' "$C_YELLOW" "$C_RESET" >&2
         done
     fi
+
     if [[ -z "${ADMIN_EMAIL:-}" ]]; then
+        _q_index=$((_q_index + 1))
+        _default_mail="admin@${SERVER_HOSTNAME}"
+        printf '\n  %s%d/%d%s  %sAdmin e-mail cím%s\n' "${C_TEAL_L}${C_BOLD}" "$_q_index" "$_q_total" "$C_RESET" "${C_WHITE}${C_BOLD}" "$C_RESET"
+        printf '       %sEzzel lépsz be a panelre (később a Beállításokban módosítható).%s\n' "$C_LIGHT" "$C_RESET"
+        printf '       %sAlapértelmezés: %s  (Enter = elfogadás)%s\n\n' "$C_MUTED" "$_default_mail" "$C_RESET"
         while true; do
-            read -r -p "  Admin e-mail cím (ezzel lépsz be a panelre) [admin@${SERVER_HOSTNAME}]: " _admin_mail || { echo; die "A telepítés megszakítva."; }
-            _admin_mail="$(printf '%s' "${_admin_mail:-admin@${SERVER_HOSTNAME}}" | tr -d '[:space:]')"
-            [[ -z "$_admin_mail" ]] && _admin_mail="admin@${SERVER_HOSTNAME}"
+            read -r -p "       ${C_TEAL_L}Admin e-mail:${C_RESET} " _admin_mail || { echo; die "A telepítés megszakítva."; }
+            _admin_mail="$(printf '%s' "${_admin_mail:-$_default_mail}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+            [[ -z "$_admin_mail" ]] && _admin_mail="$_default_mail"
             if [[ "$_admin_mail" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
                 ADMIN_EMAIL="$_admin_mail"
+                printf '       %s✓%s %s%s%s\n' "$C_GREEN" "$C_RESET" "$C_LIGHT" "$ADMIN_EMAIL" "$C_RESET"
                 break
             fi
-            printf '  %sÉrvényes e-mail címet adj meg.%s\n' "$C_YELLOW" "$C_RESET" >&2
+            printf '       %s! Érvényes e-mail címet adj meg.%s\n' "$C_YELLOW" "$C_RESET" >&2
         done
     fi
-    echo
 fi
 
 apply_defaults
@@ -152,19 +212,24 @@ esac
 
 # ---------- summary + confirmation ----------
 if [[ -t 0 && "$NON_INTERACTIVE" -eq 0 && "$ASSUME_YES" -eq 0 ]]; then
-    echo
-    printf '  %sTelepítési összegzés%s\n' "${C_BOLD}${C_CYAN}" "${C_RESET}"
-    printf '    Panel hoszt:      %s\n' "$PANEL_HOST"
-    printf '    Szerver hosztnév: %s\n' "$SERVER_HOSTNAME"
-    printf '    Admin e-mail:     %s\n' "$ADMIN_EMAIL"
-    printf '    Időzóna:          %s\n' "$TIMEZONE"
-    printf '    PHP verziók:      %s (alapértelmezett: %s)\n' "$PHP_VERSIONS" "$DEFAULT_PHP"
+    _mail_host="mail.${SERVER_HOSTNAME}"
+    printf '\n'
+    print_thick_rule
+    printf '   %sTelepítési összegzés%s\n' "${C_WHITE}${C_BOLD}" "$C_RESET"
+    print_thick_rule
+    print_kv "    " 18 "Panel elérése:" "https://${PANEL_HOST}" "$C_TEAL_L"
+    print_kv "    " 18 "Szerver hosztnév:" "$SERVER_HOSTNAME"
+    print_kv "    " 18 "Mail hosztnév:" "$_mail_host"
+    print_kv "    " 18 "Admin e-mail:" "$ADMIN_EMAIL"
+    print_kv "    " 18 "Időzóna:" "$TIMEZONE"
+    print_kv "    " 18 "PHP verziók:" "${PHP_VERSIONS} (alapértelmezett: ${DEFAULT_PHP})"
     if [[ "$SKIP_ACME" == "yes" ]]; then
-        printf '    Tanúsítvány:      önaláírt (ACME kihagyva)\n'
+        print_kv "    " 18 "Tanúsítvány:" "önaláírt (Let's Encrypt kihagyva)"
     else
-        printf "    Tanúsítvány:      Let's Encrypt (ha a DNS már erre a szerverre mutat)\n"
+        print_kv "    " 18 "Tanúsítvány:" "Let's Encrypt (ha a DNS már erre a szerverre mutat)"
     fi
-    printf '    Szakaszok:        %s\n' "$STAGES"
+    print_kv "    " 18 "Szakaszok:" "$STAGES"
+    print_kv "    " 18 "DNS (A rekord):" "${PANEL_HOST} · ${_mail_host} · ${SERVER_HOSTNAME} → ${PREFLIGHT_PUB_IP:-ismeretlen}"
     echo
     read -r -p "  Indulhat a telepítés? [I/n] " _confirm || { echo; die "A telepítés megszakítva."; }
     case "${_confirm,,}" in
@@ -197,24 +262,77 @@ EOF
 fi
 
 # ---------- preflight checks ----------
-PTR_CHECKED=0
-PREFLIGHT_PUB_IP=""
-
-# check_ptr_record looks up the real DNS PTR via dig (ignoring /etc/hosts,
-# unlike getent hosts) and warns when it differs from SERVER_HOSTNAME.
+# check_ptr_record is used after the base stage when dig was not available yet.
 check_ptr_record() {
     local pub_ip="${1:-}" ptr="" expected=""
     [[ -n "$pub_ip" ]] || return 0
-    if ! command -v dig >/dev/null 2>&1; then
-        return 0
-    fi
-    ptr="$(dig +short -x "$pub_ip" 2>/dev/null | sed -E 's/\.$//' | head -n1 | tr '[:upper:]' '[:lower:]' || true)"
+    command -v dig >/dev/null 2>&1 || return 0
+    ptr="$(dns_ptr_lookup "$pub_ip")"
     expected="${SERVER_HOSTNAME,,}"
     expected="${expected%.}"
-    if [[ -n "$ptr" && "$ptr" != "$expected" ]]; then
-        warn "A PTR rekord (${ptr}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
+    if [[ -n "$ptr" && "$ptr" == "$expected" ]]; then
+        printf '    %s✓%s %-20s %s→ %s%s\n' "$C_GREEN" "$C_RESET" "PTR ${pub_ip}" "$C_MUTED" "$ptr" "$C_RESET"
+    else
+        printf '    %s!%s %-20s %s→ %s (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "PTR ${pub_ip}" "$C_MUTED" "${ptr:-nincs}" "$expected" "$C_RESET"
+        remember_warning "A PTR rekord (${ptr:-nincs}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
     fi
     PTR_CHECKED=1
+}
+
+print_dns_check() {
+    local expected="${PREFLIGHT_PUB_IP:-}" host="" resolved="" exp_ptr="" ptr="" any_warn=0
+    local -a hosts=("$PANEL_HOST" "mail.${SERVER_HOSTNAME}" "$SERVER_HOSTNAME")
+    printf '\n  %sDNS ellenőrzés%s' "${C_WHITE}${C_BOLD}" "$C_RESET"
+    if [[ -n "$expected" ]]; then
+        printf ' %s(elvárt IPv4: %s)%s' "$C_MUTED" "$expected" "$C_RESET"
+    fi
+    printf '\n\n'
+    for host in "${hosts[@]}"; do
+        resolved="$(resolve_ipv4_a "$host" | sort -u | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+        if [[ -z "$expected" ]]; then
+            if [[ -n "$resolved" ]]; then
+                printf '    %s·%s %-20s %s→ %s%s\n' "$C_MUTED" "$C_RESET" "$host" "$C_MUTED" "$resolved" "$C_RESET"
+            else
+                printf '    %s!%s %-20s %s→ nincs A rekord%s\n' "$C_YELLOW" "$C_RESET" "$host" "$C_MUTED" "$C_RESET"
+                remember_warning "A(z) ${host} nem oldódik fel (nincs A rekord)."
+                any_warn=1
+            fi
+        elif [[ -n "$resolved" && " $resolved " == *" $expected "* ]]; then
+            printf '    %s✓%s %-20s %s→ %s%s\n' "$C_GREEN" "$C_RESET" "$host" "$C_MUTED" "$resolved" "$C_RESET"
+        else
+            if [[ -n "$resolved" ]]; then
+                printf '    %s!%s %-20s %s→ %s (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "$host" "$C_MUTED" "$resolved" "$expected" "$C_RESET"
+                remember_warning "A(z) ${host} nem a szerver IPv4 címére mutat (${resolved}, elvárt: ${expected})."
+            else
+                printf '    %s!%s %-20s %s→ nincs A rekord (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "$host" "$C_MUTED" "$expected" "$C_RESET"
+                remember_warning "A(z) ${host} nem oldódik fel (nincs A rekord, elvárt: ${expected})."
+            fi
+            any_warn=1
+        fi
+    done
+    if [[ -n "$expected" ]]; then
+        if command -v dig >/dev/null 2>&1; then
+            ptr="$(dns_ptr_lookup "$expected")"
+            exp_ptr="${SERVER_HOSTNAME,,}"
+            exp_ptr="${exp_ptr%.}"
+            if [[ -n "$ptr" && "$ptr" == "$exp_ptr" ]]; then
+                printf '    %s✓%s %-20s %s→ %s%s\n' "$C_GREEN" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$ptr" "$C_RESET"
+            else
+                printf '    %s!%s %-20s %s→ %s (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "PTR ${expected}" "$C_MUTED" "${ptr:-nincs}" "$exp_ptr" "$C_RESET"
+                remember_warning "A PTR rekord (${ptr:-nincs}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
+                any_warn=1
+            fi
+            PTR_CHECKED=1
+        else
+            printf '    %s·%s %-20s %s→ ellenőrzés a base szakasz után%s\n' "$C_MUTED" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$C_RESET"
+        fi
+    fi
+    if [[ "$any_warn" -eq 1 ]]; then
+        printf "\n    %sA hibás vagy hiányzó rekordok miatt a Let's Encrypt igénylés sikertelen lehet;%s\n" "$C_YELLOW" "$C_RESET"
+        printf '    %sa telepítő önaláírt tanúsítvánnyal folytatja. A DNS javítása után a tanúsítvány%s\n' "$C_MUTED" "$C_RESET"
+        printf '    %sa panelről újraigényelhető.%s\n' "$C_MUTED" "$C_RESET"
+    fi
+    printf '\n'
 }
 
 preflight() {
@@ -233,31 +351,21 @@ preflight() {
         die "Nincs internet-elérés vagy a DNS nem működik (deb.debian.org nem oldódik fel)."
     fi
 
-    local pub_ip="" mail_host="mail.${SERVER_HOSTNAME}"
-    pub_ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}' || true)"
-    local h ips
-    for h in "$PANEL_HOST" "$mail_host"; do
-        ips="$(getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' || true)"
-        if [[ -z "$ips" ]]; then
-            warn "A(z) ${h} még nem oldódik fel (nincs A rekord). Let's Encrypt helyett önaláírt tanúsítvány készül; a DNS beállítása után a tanúsítvány a panelről vagy a megfelelő szakasz újrafuttatásával igényelhető."
-        elif [[ -n "$pub_ip" && "$ips" != *"$pub_ip"* ]]; then
-            warn "A(z) ${h} nem erre a szerverre mutat (${ips% }, szerver IPv4: ${pub_ip}). A Let's Encrypt igénylés emiatt nem fog sikerülni – önaláírt tanúsítvánnyal folytatjuk."
-        fi
-    done
-    PREFLIGHT_PUB_IP="$pub_ip"
-    if [[ -n "$pub_ip" ]]; then
-        if command -v dig >/dev/null 2>&1; then
-            check_ptr_record "$pub_ip"
-        else
-            log "PTR ellenőrzés: a dig még nincs telepítve, az ellenőrzés a base szakasz után történik."
-        fi
+    if [[ -z "${PREFLIGHT_PUB_IP:-}" ]]; then
+        PREFLIGHT_PUB_IP="$(detect_public_ipv4)"
     fi
-    log "Előellenőrzés: panel=${PANEL_HOST} · szerver=${SERVER_HOSTNAME} · IPv4=${pub_ip:-ismeretlen} · ACME=${SKIP_ACME}"
+    print_dns_check
+    local acme_label="igen"
+    [[ "$SKIP_ACME" == "yes" ]] && acme_label="kihagyva"
+    log "Előellenőrzés: panel=${PANEL_HOST} · szerver=${SERVER_HOSTNAME} · IPv4=${PREFLIGHT_PUB_IP:-ismeretlen} · Let's Encrypt: ${acme_label}"
 }
 preflight
 
-log "DokyPanel telepítő – szakasz(ok): $STAGES"
-log "Konfiguráció: $CONFIG_FILE (ha létezik) · Panel hoszt: $PANEL_HOST · Szerver hoszt: $SERVER_HOSTNAME"
+printf '[%s] DokyPanel telepítő – szakasz(ok): %s\n' "$(_ts)" "$STAGES" >>"$LOG_FILE"
+printf '[%s] Konfiguráció: %s (ha létezik) · Panel hoszt: %s · Szerver hoszt: %s\n' "$(_ts)" "$CONFIG_FILE" "$PANEL_HOST" "$SERVER_HOSTNAME" >>"$LOG_FILE"
+if [[ "$SKIP_ACME" == "yes" ]]; then
+    remember_warning "A telepítés --skip-acme / SKIP_ACME=yes beállítással futott, önaláírt tanúsítványokkal."
+fi
 
 stage_label() {
     case "$1" in
@@ -272,39 +380,52 @@ stage_label() {
 }
 
 print_finish_summary() {
-    local version=""
+    local version="" os_label="" admin_password="${INITIAL_ADMIN_PASSWORD:-}"
+    local admin_email="${INITIAL_ADMIN_EMAIL:-$ADMIN_EMAIL}" login_hint="a saját jelszavaddal"
     if [[ -f "$REPO_DIR/panel/config/dokypanel.php" ]]; then
         version="$(sed -nE "s/.*'version'[[:space:]]*=>[[:space:]]*'([^']+)'.*/\1/p" "$REPO_DIR/panel/config/dokypanel.php" | head -n 1)"
     fi
+    os_label="$(dokypanel_os_label)"
 
     echo
-    printf '  %s────────────────────────────────────────────────────────────%s\n' "$C_GREEN" "$C_RESET"
-    printf '  %s✓ DokyPanel telepítés kész%s\n' "${C_BOLD}${C_GREEN}" "$C_RESET"
-    printf '  Panel:  %shttps://%s%s\n' "$C_BOLD" "$PANEL_HOST" "$C_RESET"
-    printf '  Admin:  %s\n' "$ADMIN_EMAIL"
-    if [[ -f "$CONF_DIR/credentials.txt" ]]; then
-        printf '  Jelszó: %s (csak root olvashatja)\n' "$CONF_DIR/credentials.txt"
+    print_thick_rule
+    printf '   %s✓%s  %sDokyPanel telepítés kész%s\n' "$C_GREEN" "$C_RESET" "${C_WHITE}${C_BOLD}" "$C_RESET"
+    print_thick_rule
+    echo
+    print_kv "   " 8 "Panel" "https://${PANEL_HOST}" "$C_TEAL_L"
+    print_kv "   " 8 "Admin" "$admin_email" "$C_WHITE"
+    if [[ -n "$admin_password" ]]; then
+        print_kv "   " 8 "Jelszó" "$admin_password" "${C_WHITE}${C_BOLD}"
+        login_hint="a fenti jelszóval"
     else
-        printf '  Felhasználó: a meglévő admin fiók beállításai megmaradtak\n'
+        print_kv "   " 8 "Jelszó" "(meglévő admin fiók – a jelszó nem változott)" "$C_MUTED"
+    fi
+    if [[ -f "$CONF_DIR/credentials.txt" ]]; then
+        print_kv "   " 8 "Mentve" "${CONF_DIR}/credentials.txt  (csak root olvashatja)" "$C_LIGHT"
     fi
     if [[ -n "$version" ]]; then
-        printf '  Verzió: v%s\n' "$version"
+        print_kv "   " 8 "Verzió" "v${version} · ${os_label}" "$C_LIGHT"
     fi
-    printf '  Napló:  %s\n' "$LOG_FILE"
+    print_kv "   " 8 "Napló" "$LOG_FILE" "$C_LIGHT"
     if [[ ${#WARNINGS[@]} -gt 0 ]]; then
         echo
-        printf '  %sFigyelmeztetések:%s\n' "$C_YELLOW" "$C_RESET"
+        printf '   %sFigyelmeztetések%s\n' "${C_YELLOW}${C_BOLD}" "$C_RESET"
+        printf '   %s─────────────────%s\n' "$C_YELLOW" "$C_RESET"
         local w
         for w in "${WARNINGS[@]}"; do
-            printf '   %s! %s%s\n' "$C_YELLOW" "$w" "$C_RESET"
+            printf '   %s!%s %s%s%s\n' "$C_YELLOW" "$C_RESET" "$C_LIGHT" "$w" "$C_RESET"
         done
     fi
     echo
-    printf '  %sKövetkező lépések:%s\n' "$C_BOLD" "$C_RESET"
-    printf '   1. Nyisd meg: https://%s\n' "$PANEL_HOST"
-    printf '   2. Jelentkezz be az admin e-mail címmel, majd kapcsold be a 2FA-t.\n'
-    printf '   3. Ellenőrizd a Rendszerállapot oldalt és a tanúsítványokat.\n'
-    printf '  %s────────────────────────────────────────────────────────────%s\n' "$C_GREEN" "$C_RESET"
+    printf '   %sKövetkező lépések%s\n' "${C_WHITE}${C_BOLD}" "$C_RESET"
+    printf '   %s─────────────────%s\n' "$C_RULE" "$C_RESET"
+    printf '   %s1.%s Nyisd meg a panelt: %shttps://%s%s\n' "$C_TEAL_L" "$C_RESET" "$C_TEAL_L" "$PANEL_HOST" "$C_RESET"
+    printf '   %s2.%s Jelentkezz be az admin e-mail címmel és %s.\n' "$C_TEAL_L" "$C_RESET" "$login_hint"
+    printf '   %s3.%s Kapcsold be a kétfaktoros hitelesítést (2FA).\n' "$C_TEAL_L" "$C_RESET"
+    printf '   %s4.%s Nézd át a Rendszerállapot oldalt és a tanúsítványokat.\n' "$C_TEAL_L" "$C_RESET"
+    echo
+    printf '  %s%s%s\n' "$C_RULE" '────────────────────────────────────────────────────────────────' "$C_RESET"
+    printf '  %sDokyPanel%s %s· Minden, amire egy szerverhez szükséged van%s\n\n' "${C_TEAL_L}${C_BOLD}" "$C_RESET" "$C_MUTED" "$C_RESET"
 }
 
 read -r -a _stage_array <<< "$STAGES"
@@ -328,7 +449,3 @@ done
 
 printf '[%s] Kész.\n' "$(_ts)" >>"$LOG_FILE"
 print_finish_summary
-
-if [[ "$SKIP_ACME" == "yes" ]]; then
-    printf '  %sFIGYELEM: a telepítés --skip-acme / SKIP_ACME=yes beállítással futott, önaláírt tanúsítványokkal.%s\n' "$C_YELLOW" "$C_RESET"
-fi

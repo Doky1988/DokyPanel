@@ -74,10 +74,7 @@ fi
 
 WARNINGS=()
 
-dokypanel_banner() {
-    local version="${1:-}"
-    version="${version#v}"
-
+dokypanel_os_label() {
     local os_label="Debian 13 (trixie)"
     if [[ -r /etc/os-release ]]; then
         local os_id="" os_ver="" os_code="" os_name=""
@@ -97,6 +94,34 @@ dokypanel_banner() {
             fi
         fi
     fi
+    printf '%s' "$os_label"
+}
+
+detect_public_ipv4() {
+    ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}' || true
+}
+
+resolve_ipv4_a() {
+    local host="$1"
+    if command -v dig >/dev/null 2>&1; then
+        dig +short A "$host" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || true
+    else
+        getent ahostsv4 "$host" 2>/dev/null | awk '{print $1}' | sort -u || true
+    fi
+}
+
+dns_ptr_lookup() {
+    local ip="$1"
+    command -v dig >/dev/null 2>&1 || return 0
+    dig +short -x "$ip" 2>/dev/null | sed -E 's/\.$//' | head -n 1 | tr '[:upper:]' '[:lower:]' || true
+}
+
+dokypanel_banner() {
+    local version="${1:-}"
+    version="${version#v}"
+
+    local os_label
+    os_label="$(dokypanel_os_label)"
     local version_line="$os_label"
     if [[ -n "$version" ]]; then
         version_line="v${version} · ${os_label}"
@@ -159,10 +184,15 @@ log() {
     printf '  %s·%s %s\n' "$C_DIM" "$C_RESET" "$msg"
 }
 
-warn() {
+remember_warning() {
     local msg="$*"
     WARNINGS+=("$msg")
     printf '[%s] WARN: %s\n' "$(_ts)" "$msg" >>"$LOG_FILE" 2>/dev/null || true
+}
+
+warn() {
+    local msg="$*"
+    remember_warning "$msg"
     printf '  %s! %s%s\n' "$C_YELLOW" "$msg" "$C_RESET" >&2
 }
 
