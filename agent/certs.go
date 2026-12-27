@@ -111,6 +111,10 @@ func (a *Agent) handleCertIssue(w http.ResponseWriter, r *http.Request) {
 		args = append(args, "-d", alias)
 	}
 	a.logger.Printf("cert issue: %s (aliases: %d)", req.Domain, len(seen)-1)
+	// A certbot hosszan futhat: közben ne törjön ki egy korábban ütemezett
+	// PHP-FPM reload a panelt kiszolgáló kérés alatt.
+	a.pauseReloads()
+	defer a.resumeReloads()
 	out, err := runCmd(180*time.Second, "certbot", args...)
 	resp := map[string]any{"ok": err == nil, "output": lastLines(out, 12)}
 	if err != nil {

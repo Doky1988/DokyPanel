@@ -54,7 +54,7 @@ SQL
         --exclude '.env' --exclude 'vendor/' --exclude 'node_modules/' --exclude '.git/' \
         --exclude 'storage/logs/*' --exclude 'storage/framework/cache/data/*' \
         --exclude 'storage/framework/sessions/*' --exclude 'storage/framework/views/*' \
-        --exclude 'storage/framework/testing/*' --exclude 'bootstrap/cache/*.php' \
+        --exclude 'storage/framework/testing/*' --exclude 'storage/framework/down' --exclude 'bootstrap/cache/*.php' \
         --exclude 'public/storage' --exclude 'database/*.sqlite*' --exclude 'storage/app/*' \
         --exclude 'storage/pail/*' --exclude '.env.*' \
         "$REPO_DIR/panel/" "$PANEL_DIR/" >>"$LOG_FILE" 2>&1 || die "rsync sikertelen"

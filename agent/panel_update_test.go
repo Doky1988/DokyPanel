@@ -223,6 +223,8 @@ func TestPanelSelfUpdateScriptSafety(t *testing.T) {
 		"--stage panel",
 		"--stage web",
 		"--stage agent",
+		"panel_maintenance down",
+		"panel_maintenance up",
 		"gunzip -c \"$DB_BACKUP\" | mariadb",
 		"panel-update.json",
 		"a panel nem válaszol megfelelően",

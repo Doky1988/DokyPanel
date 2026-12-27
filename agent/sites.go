@@ -411,9 +411,10 @@ func siteVhostTemplate(p SitePayload) string {
 		p.Domain, aliases, docroot, certDir, certDir, acmeWebroot, acmeWebroot, dirBlock, phpHandler, errLog, accLog)
 }
 
-// removeStalePools removes pool files of this site that belong to other PHP versions
-// and reloads those FPM services, so only the selected PHP version serves the site.
-func (a *Agent) removeStalePools(id int, keepVersion string) {
+// removeStalePools removes pool files of this site that belong to other PHP versions.
+// It returns the FPM service names that need a deferred reload.
+func (a *Agent) removeStalePools(id int, keepVersion string) []string {
+	var services []string
 	for v := range supportedPHPVersions {
 		if v == keepVersion {
 			continue
@@ -422,10 +423,11 @@ func (a *Agent) removeStalePools(id int, keepVersion string) {
 		if _, err := os.Stat(path); err == nil {
 			if err := removeIfExists(path); err == nil {
 				a.logger.Printf("site %d: removed stale php%s pool", id, v)
-				_, _ = reloadService("php"+v+"-fpm", "reload")
+				services = append(services, "php"+v+"-fpm")
 			}
 		}
 	}
+	return services
 }
 
 func removeAllPools(id int) []string {
@@ -436,6 +438,11 @@ func removeAllPools(id int) []string {
 		}
 	}
 	return removed
+}
+
+func sitePoolChanged(path, content string) bool {
+	old, err := os.ReadFile(path)
+	return err != nil || string(old) != content
 }
 
 func reloadService(name, action string) (string, error) {
@@ -467,7 +474,7 @@ func (a *Agent) handleSiteApply(w http.ResponseWriter, r *http.Request) {
 	enabledPath := siteEnabledPath(p.ID)
 
 	// If the site moved to another PHP version, drop the old pool files first.
-	a.removeStalePools(p.ID, p.PHPVersion)
+	stalePools := a.removeStalePools(p.ID, p.PHPVersion)
 
 	// Backups for rollback.
 	bPool := backupFile(poolPath)
@@ -491,18 +498,17 @@ func (a *Agent) handleSiteApply(w http.ResponseWriter, r *http.Request) {
 	if !p.Enabled {
 		_ = removeIfExists(enabledPath)
 		_ = removeIfExists(vhostPath)
+		services := append([]string{}, stalePools...)
 		for _, v := range removeAllPools(p.ID) {
-			_, _ = reloadService("php"+v+"-fpm", "reload")
+			services = append(services, "php"+v+"-fpm")
 		}
-		_, err1 := reloadService(fpmService, "reload")
-		_, err2 := reloadService("apache2", "reload")
-		if err1 != nil || err2 != nil {
+		if out, err := reloadService("apache2", "reload"); err != nil {
 			restore()
-			_, _ = reloadService(fpmService, "reload")
 			_, _ = reloadService("apache2", "reload")
-			writeJSONError(w, http.StatusInternalServerError, "a szolgáltatások újratöltése sikertelen")
+			writeJSONError(w, http.StatusInternalServerError, "Apache újratöltés sikertelen: %s", lastLines(out, 5))
 			return
 		}
+		a.scheduleReloads(services...)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": false})
 		return
 	}
@@ -529,7 +535,9 @@ func (a *Agent) handleSiteApply(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := writeFile(poolPath, []byte(sitePoolTemplate(p, phpMaxChildrenForRAM(systemMemoryMB()))), 0644); err != nil {
+	newPool := sitePoolTemplate(p, phpMaxChildrenForRAM(systemMemoryMB()))
+	poolChanged := sitePoolChanged(poolPath, newPool)
+	if err := writeFile(poolPath, []byte(newPool), 0644); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "a PHP pool írása sikertelen: %v", err)
 		return
 	}
@@ -557,19 +565,19 @@ func (a *Agent) handleSiteApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if out, err := reloadService(fpmService, "reload"); err != nil {
-		restore()
-		_, _ = reloadService(fpmService, "reload")
-		writeJSONError(w, http.StatusInternalServerError, "PHP-FPM újratöltés sikertelen: %s", lastLines(out, 5))
-		return
-	}
+	// Apache reloadja graceful, az aktuális kérést nem szakítja meg; a PHP-FPM
+	// reload viszont csak a válasz után, késleltetve történik.
 	if out, err := reloadService("apache2", "reload"); err != nil {
 		restore()
-		_, _ = reloadService(fpmService, "reload")
 		_, _ = reloadService("apache2", "reload")
 		writeJSONError(w, http.StatusInternalServerError, "Apache újratöltés sikertelen: %s", lastLines(out, 5))
 		return
 	}
+	services := append([]string{}, stalePools...)
+	if poolChanged || a.hasPendingReload(fpmService) {
+		services = append(services, fpmService)
+	}
+	a.scheduleReloads(services...)
 
 	uid, gid, _ := lookupUIDGID(p.User)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "enabled": true, "ssl": p.SSL, "uid": uid, "gid": gid})
@@ -601,9 +609,7 @@ func (a *Agent) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
 
 	_ = removeIfExists(siteEnabledPath(req.ID))
 	_ = removeIfExists(siteVhostPath(req.ID))
-	for _, v := range removeAllPools(req.ID) {
-		_, _ = reloadService("php"+v+"-fpm", "reload")
-	}
+	removedVersions := removeAllPools(req.ID)
 
 	// Remove the website user and its home directory (only below the sites base).
 	if _, err := runCmd(10*time.Second, "id", req.User); err == nil {
@@ -618,10 +624,12 @@ func (a *Agent) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
 	if _, err := os.Stat("/etc/letsencrypt/live/" + req.Domain); err == nil {
 		_, _ = runCmd(60*time.Second, "certbot", "delete", "--cert-name", req.Domain, "--non-interactive")
 	}
-	for v := range supportedPHPVersions {
-		_, _ = reloadService("php"+v+"-fpm", "reload")
-	}
 	_, _ = reloadService("apache2", "reload")
+	services := make([]string, 0, len(removedVersions))
+	for _, v := range removedVersions {
+		services = append(services, "php"+v+"-fpm")
+	}
+	a.scheduleReloads(services...)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

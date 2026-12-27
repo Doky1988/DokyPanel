@@ -56,6 +56,10 @@ type Agent struct {
 	appInfoMu      sync.Mutex
 	appInfoCache   AppInfo
 	appInfoExpires time.Time
+
+	reloadMu       sync.Mutex
+	reloadTimer    *time.Timer
+	pendingReloads map[string]bool
 }
 
 func main() {

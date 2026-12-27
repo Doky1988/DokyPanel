@@ -146,6 +146,17 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('swap file size in MB, "auto"', $installer);
     }
 
+    public function test_self_update_uses_maintenance_mode_and_preserves_the_flag(): void
+    {
+        $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
+        $panel = file_get_contents(base_path('../installer/lib/panel.sh'));
+
+        $this->assertStringContainsString('panel_maintenance down', $selfupdate);
+        $this->assertStringContainsString('panel_maintenance up', $selfupdate);
+        $this->assertStringContainsString('artisan "$action" --no-interaction', $selfupdate);
+        $this->assertStringContainsString("--exclude 'storage/framework/down'", $panel);
+    }
+
     public function test_installer_installs_keyhelp_extensions_and_opcache_defaults(): void
     {
         $stack = file_get_contents(base_path('../installer/lib/stack.sh'));

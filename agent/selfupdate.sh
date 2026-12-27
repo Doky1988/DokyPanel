@@ -37,6 +37,13 @@ SERVER_HOSTNAME=""
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 
+panel_maintenance() {
+    local action="$1"
+    if [[ -f "$PANEL_DIR/artisan" ]]; then
+        (cd "$PANEL_DIR" && sudo -u dokypanel -- /usr/bin/php8.4 artisan "$action" --no-interaction) >>"$LOG" 2>&1 || true
+    fi
+}
+
 write_state() {
     local running="$1" ok="$2" err="${3:-}" rolled="${4:-false}" finished="${5:-}"
     local tmp="${STATE}.tmp.$$"
@@ -103,6 +110,7 @@ fail() {
     trap - ERR
     log "HIBA: $reason"
     rollback "$reason"
+    panel_maintenance up
     write_state false false "$reason" "$ROLLED" "$(date -Iseconds)" || true
     exit 1
 }
@@ -154,12 +162,15 @@ EOF
     CONF_ARGS=(--config "$TMP_CONF")
 fi
 
+log "Karbantartási mód bekapcsolása az önfrissítés idejére"
+panel_maintenance down
 log "Telepítés: panel ($TARGET)"
 bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage panel || fail "a panel telepítése sikertelen"
 log "Telepítés: web ($TARGET)"
 bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage web || fail "a web konfiguráció frissítése sikertelen"
 log "Telepítés: agent ($TARGET)"
 bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage agent || fail "az agent frissítése sikertelen"
+panel_maintenance up
 
 log "Utóellenőrzés"
 INSTALLED_NOW="$(read_version "$PANEL_DIR/config/dokypanel.php")"
