@@ -4,7 +4,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+export REPO_DIR
 export INSTALLER_DIR="$SCRIPT_DIR"
 
 CONFIG_FILE="/etc/dokypanel/install.conf"
@@ -135,6 +136,26 @@ EOF
 fi
 
 # ---------- preflight checks ----------
+PTR_CHECKED=0
+PREFLIGHT_PUB_IP=""
+
+# check_ptr_record looks up the real DNS PTR via dig (ignoring /etc/hosts,
+# unlike getent hosts) and warns when it differs from SERVER_HOSTNAME.
+check_ptr_record() {
+    local pub_ip="${1:-}" ptr="" expected=""
+    [[ -n "$pub_ip" ]] || return 0
+    if ! command -v dig >/dev/null 2>&1; then
+        return 0
+    fi
+    ptr="$(dig +short -x "$pub_ip" 2>/dev/null | sed -E 's/\.$//' | head -n1 | tr '[:upper:]' '[:lower:]' || true)"
+    expected="${SERVER_HOSTNAME,,}"
+    expected="${expected%.}"
+    if [[ -n "$ptr" && "$ptr" != "$expected" ]]; then
+        warn "A PTR rekord (${ptr}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
+    fi
+    PTR_CHECKED=1
+}
+
 preflight() {
     if [[ -r /etc/os-release ]]; then
         # shellcheck disable=SC1091
@@ -162,11 +183,12 @@ preflight() {
             warn "A(z) ${h} nem erre a szerverre mutat (${ips% }, szerver IPv4: ${pub_ip}). A Let's Encrypt igénylés emiatt nem fog sikerülni – önaláírt tanúsítvánnyal folytatjuk."
         fi
     done
+    PREFLIGHT_PUB_IP="$pub_ip"
     if [[ -n "$pub_ip" ]]; then
-        local ptr
-        ptr="$(getent hosts "$pub_ip" 2>/dev/null | awk '{print $2}' | head -1 || true)"
-        if [[ -n "$ptr" && "$ptr" != "$SERVER_HOSTNAME" ]]; then
-            warn "A PTR rekord (${ptr}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
+        if command -v dig >/dev/null 2>&1; then
+            check_ptr_record "$pub_ip"
+        else
+            log "PTR ellenőrzés: a dig még nincs telepítve, az ellenőrzés a base szakasz után történik."
         fi
     fi
     log "Előellenőrzés: panel=${PANEL_HOST} · szerver=${SERVER_HOSTNAME} · IPv4=${pub_ip:-ismeretlen} · ACME=${SKIP_ACME}"
@@ -181,6 +203,9 @@ for step in $STAGES; do
     # shellcheck disable=SC1090
     source "$INSTALLER_DIR/lib/$step.sh"
     "stage_$step"
+    if [[ "$step" == "base" && "$PTR_CHECKED" -eq 0 && -n "${PREFLIGHT_PUB_IP:-}" ]]; then
+        check_ptr_record "$PREFLIGHT_PUB_IP"
+    fi
 done
 
 log "Kész."

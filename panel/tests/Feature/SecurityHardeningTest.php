@@ -75,4 +75,12 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('logpath = /var/log/proftpd/proftpd.log', $panel);
         $this->assertStringContainsString('maxretry = 5', $panel);
     }
+
+    public function test_installer_ptr_check_uses_real_dns_not_etc_hosts(): void
+    {
+        $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
+
+        $this->assertStringContainsString('dig +short -x', $installer);
+        $this->assertStringNotContainsString('getent hosts "$pub_ip"', $installer);
+    }
 }

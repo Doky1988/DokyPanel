@@ -89,10 +89,28 @@ class MailDns
         }
 
         // PTR of the server IPv4 must match the server hostname (HELO name).
-        $ptrName = $serverIp !== '' ? (string) @gethostbyaddr($serverIp) : '';
-        $ptrOk = $ptrName !== '' && strtolower(rtrim($ptrName, '.')) === $hostname;
+        // Prefer a public DNS lookup (dig) so /etc/hosts entries cannot mask it.
+        $ptrName = $serverIp !== '' ? self::reverseName($serverIp) : '';
+        $ptrOk = $ptrName !== '' && $ptrName === $hostname;
 
         return ['mx' => $mxOk, 'spf' => $spfOk, 'dmarc' => $dmarcOk, 'dkim' => $dkimOk, 'ptr' => $ptrOk];
+    }
+
+    /**
+     * Reverse lookup of an IPv4 address via public DNS, with gethostbyaddr fallback.
+     */
+    private static function reverseName(string $ip): string
+    {
+        $ip = trim($ip);
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $arpa = implode('.', array_reverse(explode('.', $ip))).'.in-addr.arpa';
+            $lines = self::dig($arpa, 'PTR');
+            if ($lines !== null) {
+                return strtolower(rtrim(trim((string) ($lines[0] ?? '')), '.'));
+            }
+        }
+
+        return strtolower(rtrim((string) @gethostbyaddr($ip), '.'));
     }
 
     /**

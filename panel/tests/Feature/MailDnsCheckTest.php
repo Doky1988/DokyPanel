@@ -76,6 +76,32 @@ class MailDnsCheckTest extends TestCase
         Process::assertRan(fn ($process) => is_array($process->command) && in_array('@1.1.1.1', $process->command, true) && in_array('MX', $process->command, true));
     }
 
+    public function test_check_reads_ptr_from_public_dns_with_dig(): void
+    {
+        $this->fakeDns([
+            '10.113.0.203.in-addr.arpa PTR' => "server.example.com.\n",
+        ]);
+
+        $checks = MailDns::check($this->model(), '203.0.113.10');
+
+        $this->assertTrue($checks['ptr']);
+        Process::assertRan(fn ($process) => is_array($process->command)
+            && in_array('@1.1.1.1', $process->command, true)
+            && in_array('PTR', $process->command, true)
+            && in_array('10.113.0.203.in-addr.arpa', $process->command, true));
+    }
+
+    public function test_check_reports_wrong_ptr_from_public_dns(): void
+    {
+        $this->fakeDns([
+            '10.113.0.203.in-addr.arpa PTR' => "zsolti.\n",
+        ]);
+
+        $checks = MailDns::check($this->model(), '203.0.113.10');
+
+        $this->assertFalse($checks['ptr']);
+    }
+
     public function test_check_reports_missing_spf_and_wrong_mx_target(): void
     {
         // konkurens (más domainre mutató) MX és hiányzó SPF
