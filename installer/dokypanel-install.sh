@@ -273,7 +273,7 @@ fi
 # A DNS-ellenőrzés kizárólag valódi DNS-t (dig) használ, soha nem a /etc/hosts-ot.
 # Ha a dig a base szakasz előtt még nincs meg, jelezzük, és a base után futtatjuk le.
 print_dns_check() {
-    local expected="${PREFLIGHT_PUB_IP:-}" host="" resolved="" exp_ptr="" ptr="" any_warn=0
+    local expected="${PREFLIGHT_PUB_IP:-}" host="" resolved="" exp_ptr="" ptr="" any_warn=0 dns_unreachable=0
     local -a hosts=("$PANEL_HOST" "mail.${SERVER_HOSTNAME}" "$SERVER_HOSTNAME")
     printf '\n  %sDNS ellenőrzés%s' "${C_WHITE}${C_BOLD}" "$C_RESET"
     if [[ -n "$expected" ]]; then
@@ -291,7 +291,12 @@ print_dns_check() {
         return 0
     fi
     for host in "${hosts[@]}"; do
-        resolved="$(resolve_ipv4_a "$host" | sort -u | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+        if ! resolved="$(resolve_ipv4_a "$host")"; then
+            printf '    %s·%s %-20s %s→ a nyilvános DNS nem érhető el%s\n' "$C_MUTED" "$C_RESET" "$host" "$C_MUTED" "$C_RESET"
+            dns_unreachable=1
+            continue
+        fi
+        resolved="$(printf '%s\n' "$resolved" | sort -u | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
         if [[ -z "$expected" ]]; then
             if [[ -n "$resolved" ]]; then
                 printf '    %s·%s %-20s %s→ %s%s\n' "$C_MUTED" "$C_RESET" "$host" "$C_MUTED" "$resolved" "$C_RESET"
@@ -314,18 +319,26 @@ print_dns_check() {
         fi
     done
     if [[ -n "$expected" ]]; then
-        ptr="$(dns_ptr_lookup "$expected")"
-        exp_ptr="${SERVER_HOSTNAME,,}"
-        exp_ptr="${exp_ptr%.}"
-        if [[ -n "$ptr" && "$ptr" == "$exp_ptr" ]]; then
-            printf '    %s✓%s %-20s %s→ %s%s\n' "$C_GREEN" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$ptr" "$C_RESET"
+        if ptr="$(dns_ptr_lookup "$expected")"; then
+            exp_ptr="${SERVER_HOSTNAME,,}"
+            exp_ptr="${exp_ptr%.}"
+            if [[ -n "$ptr" && "$ptr" == "$exp_ptr" ]]; then
+                printf '    %s✓%s %-20s %s→ %s%s\n' "$C_GREEN" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$ptr" "$C_RESET"
+            else
+                printf '    %s!%s %-20s %s→ %s (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "PTR ${expected}" "$C_MUTED" "${ptr:-nincs}" "$exp_ptr" "$C_RESET"
+                remember_warning "A PTR rekord (${ptr:-nincs}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
+                any_warn=1
+            fi
         else
-            printf '    %s!%s %-20s %s→ %s (elvárt: %s)%s\n' "$C_YELLOW" "$C_RESET" "PTR ${expected}" "$C_MUTED" "${ptr:-nincs}" "$exp_ptr" "$C_RESET"
-            remember_warning "A PTR rekord (${ptr:-nincs}) eltér a szerver hosztnevétől (${SERVER_HOSTNAME}). A levelezés kézbesítéséhez a PTR-nek egyeznie kell – a tárhelyszolgáltatónál állítható be."
-            any_warn=1
+            printf '    %s·%s %-20s %s→ a nyilvános DNS nem érhető el%s\n' "$C_MUTED" "$C_RESET" "PTR ${expected}" "$C_MUTED" "$C_RESET"
+            dns_unreachable=1
         fi
     fi
     DNS_CHECKED=1
+    if [[ "$dns_unreachable" -eq 1 ]]; then
+        remember_warning "A nyilvános DNS-lekérdezés nem érhető el (1.1.1.1 / 8.8.8.8 / 9.9.9.9), ezért a DNS rekordok ellenőrzése nem sikerült."
+        printf "\n    %sA nyilvános DNS-lekérdezés nem érhető el, ezért a DNS rekordokat kézzel ellenőrizd.%s\n" "$C_YELLOW" "$C_RESET"
+    fi
     if [[ "$any_warn" -eq 1 ]]; then
         printf "\n    %sA hibás vagy hiányzó rekordok miatt a Let's Encrypt igénylés sikertelen lehet;%s\n" "$C_YELLOW" "$C_RESET"
         printf '    %sa telepítő önaláírt tanúsítvánnyal folytatja. A DNS javítása után a tanúsítvány%s\n' "$C_MUTED" "$C_RESET"

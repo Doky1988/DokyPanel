@@ -55,6 +55,8 @@ A telepítő csak akkor kérdez, ha a válasz nincs megadva:
 
 A kérdések előtt a telepítő kiírja a szükséges DNS A rekordokat (panel, `mail.<szerver>`, szerver
 hosztnév) a szerver IPv4 címével, a megerősítés után pedig ellenőrzi is őket a PTR rekorddal együtt.
+Az ellenőrzés közvetlenül a nyilvános rezolvereket kérdezi (`1.1.1.1`, `8.8.8.8`, `9.9.9.9`), így sem
+a `/etc/hosts`, sem a helyi stub resolver nem adhat téves helyi címet.
 
 Utána végigfut az előellenőrzés (OS, internet, DNS és PTR figyelmeztetések), egy összegzés és
 megerősítő kérdés, majd a hat szakasz (`base` → `stack` → `agent` → `panel` → `web` → `mail`)

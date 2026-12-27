@@ -101,18 +101,36 @@ detect_public_ipv4() {
     ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}' || true
 }
 
+# Public DNS query: asks public resolvers directly, bypassing /etc/hosts and any
+# local stub resolver (e.g. systemd-resolved on 127.0.0.53, which also answers
+# from /etc/hosts). Returns 0 if a resolver answered (even with an empty answer),
+# 1 if none of the public resolvers could be reached.
+dns_dig_public() {
+    local server out
+    command -v dig >/dev/null 2>&1 || return 1
+    for server in 1.1.1.1 8.8.8.8 9.9.9.9; do
+        if out="$(dig +short +time=2 +tries=1 "$@" @"$server" 2>/dev/null)"; then
+            printf '%s\n' "$out"
+            return 0
+        fi
+    done
+    return 1
+}
+
 resolve_ipv4_a() {
-    local host="$1"
-    # Never fall back to getent: it reads /etc/hosts and would report 127.0.0.1
-    # for the server's own hostname before the public DNS answer is available.
+    local host="$1" out
     command -v dig >/dev/null 2>&1 || return 0
-    dig +short A "$host" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || true
+    out="$(dns_dig_public A "$host")" || return 1
+    printf '%s\n' "$out" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || true
+    return 0
 }
 
 dns_ptr_lookup() {
-    local ip="$1"
+    local ip="$1" out
     command -v dig >/dev/null 2>&1 || return 0
-    dig +short -x "$ip" 2>/dev/null | sed -E 's/\.$//' | head -n 1 | tr '[:upper:]' '[:lower:]' || true
+    out="$(dns_dig_public -x "$ip")" || return 1
+    printf '%s\n' "$out" | sed -E 's/\.$//' | head -n 1 | tr '[:upper:]' '[:lower:]' || true
+    return 0
 }
 
 dokypanel_banner() {

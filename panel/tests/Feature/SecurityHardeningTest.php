@@ -81,11 +81,25 @@ class SecurityHardeningTest extends TestCase
         $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
         $common = file_get_contents(base_path('../installer/lib/common.sh'));
 
-        $this->assertStringContainsString('dig +short -x', $common);
+        $this->assertStringContainsString('dig +short +time=2 +tries=1', $common);
+        $this->assertStringContainsString('"$@" @"$server"', $common);
+        foreach (['1.1.1.1', '8.8.8.8', '9.9.9.9'] as $resolver) {
+            $this->assertStringContainsString($resolver, $common);
+        }
+        $this->assertStringContainsString('dns_dig_public', $common);
         $this->assertStringContainsString('dns_ptr_lookup', $installer);
         $this->assertStringNotContainsString('getent hosts "$pub_ip"', $installer);
         $this->assertStringNotContainsString('getent ahostsv4', $common);
         $this->assertStringContainsString('command -v dig', $common);
+    }
+
+    public function test_installer_handles_unreachable_public_dns_without_false_record_warning(): void
+    {
+        $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
+
+        $this->assertStringContainsString('dns_unreachable=1', $installer);
+        $this->assertStringContainsString('a nyilvános DNS nem érhető el', $installer);
+        $this->assertStringContainsString('A nyilvános DNS-lekérdezés nem érhető el', $installer);
     }
 
     public function test_installer_dns_check_is_deferred_until_dig_is_installed(): void
