@@ -156,6 +156,8 @@ fi
 
 log "Telepítés: panel ($TARGET)"
 bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage panel || fail "a panel telepítése sikertelen"
+log "Telepítés: web ($TARGET)"
+bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage web || fail "a web konfiguráció frissítése sikertelen"
 log "Telepítés: agent ($TARGET)"
 bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage agent || fail "az agent frissítése sikertelen"
 

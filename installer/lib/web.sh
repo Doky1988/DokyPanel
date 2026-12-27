@@ -99,17 +99,20 @@ EOF
         </Files>
     </IfModule>
 
+    <FilesMatch \\.php$>
+        SetHandler "proxy:unix:/run/php/dokypanel.sock|fcgi://localhost"
+    </FilesMatch>
+
     Alias /phpmyadmin /usr/share/phpmyadmin
     <Directory /usr/share/phpmyadmin>
         Options -Indexes +FollowSymLinks
         AllowOverride None
         DirectoryIndex index.php
         Require all granted
+        <FilesMatch \\.php$>
+            SetHandler "proxy:unix:/run/php/dokypanel-pma.sock|fcgi://localhost"
+        </FilesMatch>
     </Directory>
-
-    <FilesMatch \\.php$>
-        SetHandler "proxy:unix:/run/php/dokypanel.sock|fcgi://localhost"
-    </FilesMatch>
 
     TraceEnable off
     ServerSignature Off

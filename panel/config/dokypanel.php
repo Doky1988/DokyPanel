@@ -8,6 +8,7 @@ return [
     'agent_socket' => env('DOKYPANEL_AGENT_SOCKET', '/run/dokypanel/agent.sock'),
     'agent_token_file' => env('DOKYPANEL_AGENT_TOKEN_FILE', '/etc/dokypanel/agent.token'),
     'pma_env' => env('DOKYPANEL_PMA_ENV', '/etc/dokypanel/pma.env'),
+    'pma_session_path' => env('DOKYPANEL_PMA_SESSION_PATH', '/var/lib/php/dokypanel-pma-sessions'),
     'dmarc_rua' => env('DOKYPANEL_DMARC_RUA', ''),
     'sites_base' => '/var/www',
 ];

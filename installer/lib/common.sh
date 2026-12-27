@@ -137,12 +137,27 @@ EOF
         fi
     fi
     REDIS_PASS="$redis_pass"
+    # A hívó (stack.sh / panel.sh) olvassa; a shellcheck külön fájlban nem látja.
+    # shellcheck disable=SC2034
     REDIS_CHANGED="$changed"
 }
 
 ensure_dokypanel_user() {
     if ! id dokypanel >/dev/null 2>&1; then
         useradd --system --create-home --home-dir "$STATE_DIR" --shell /usr/sbin/nologin --user-group dokypanel
+    fi
+}
+
+# Dedicated unprivileged system user for phpMyAdmin (isolated from the panel user).
+ensure_dokypanel_pma_user() {
+    if ! getent group dokypanel-pma >/dev/null 2>&1; then
+        groupadd --system dokypanel-pma
+    fi
+    if ! id dokypanel-pma >/dev/null 2>&1; then
+        useradd --system --no-create-home --home-dir /var/lib/phpmyadmin --shell /usr/sbin/nologin --gid dokypanel-pma dokypanel-pma
+    fi
+    if id dokypanel >/dev/null 2>&1; then
+        usermod -aG dokypanel-pma dokypanel
     fi
 }
 

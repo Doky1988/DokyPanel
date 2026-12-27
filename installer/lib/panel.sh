@@ -4,6 +4,8 @@
 
 stage_panel() {
     ensure_dokypanel_user
+    ensure_dokypanel_pma_user
+    local pma_session_dir="/var/lib/php/dokypanel-pma-sessions"
     apt_prepare
     if ! command -v composer >/dev/null 2>&1; then
         log "Composer telepítése"
@@ -124,6 +126,7 @@ DOKYPANEL_PANEL_HOST=${PANEL_HOST}
 DOKYPANEL_SERVER_HOSTNAME=${SERVER_HOSTNAME}
 DOKYPANEL_AGENT_SOCKET=/run/dokypanel/agent.sock
 DOKYPANEL_PMA_ENV=${CONF_DIR}/pma.env
+DOKYPANEL_PMA_SESSION_PATH=${pma_session_dir}
 DOKYPANEL_AGENT_TOKEN_FILE=${CONF_DIR}/agent.token
 EOF
 
@@ -208,7 +211,7 @@ EOF
     mariadb <<SQL >>"$LOG_FILE" 2>&1
 CREATE USER IF NOT EXISTS 'dokypanel_pma'@'localhost' IDENTIFIED BY '${pma_pass}';
 ALTER USER 'dokypanel_pma'@'localhost' IDENTIFIED BY '${pma_pass}';
-GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost' WITH GRANT OPTION;
+GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost';
 CREATE USER IF NOT EXISTS 'dokypanel_ftp'@'localhost' IDENTIFIED BY '${ftp_pass}';
 ALTER USER 'dokypanel_ftp'@'localhost' IDENTIFIED BY '${ftp_pass}';
 GRANT SELECT ON \`${db_name}\`.\`ftp_users\` TO 'dokypanel_ftp'@'localhost';
@@ -317,14 +320,26 @@ EOF
         find /usr/share/phpmyadmin -type d -exec chmod 0755 {} +
         find /usr/share/phpmyadmin -type f -exec chmod 0644 {} +
     fi
-    install -d -m 0750 -o root -g dokypanel /etc/phpmyadmin
-    install -d -m 0700 -o dokypanel -g dokypanel /var/lib/phpmyadmin/tmp
+    install -d -m 0750 -o root -g dokypanel-pma /etc/phpmyadmin
+    chown root:dokypanel-pma /etc/phpmyadmin
+    chmod 0750 /etc/phpmyadmin
+    install -d -m 0755 -o root -g root /var/lib/phpmyadmin
+    install -d -m 0700 -o dokypanel-pma -g dokypanel-pma /var/lib/phpmyadmin/tmp
+    install -d -m 0750 -o dokypanel-pma -g dokypanel-pma /var/lib/phpmyadmin/log
+    chown -R dokypanel-pma:dokypanel-pma /var/lib/phpmyadmin/tmp /var/lib/phpmyadmin/log
+    chmod 0700 /var/lib/phpmyadmin/tmp
+    chmod 0750 /var/lib/phpmyadmin/log
+    # A phpMyAdmin signon session közös, csoport-jogosultságú könyvtárban van:
+    # a panel (dokypanel) írja, a phpMyAdmin pool (dokypanel-pma) olvassa/írja.
+    install -d -m 2770 -o root -g dokypanel-pma "$pma_session_dir"
+    chown root:dokypanel-pma "$pma_session_dir"
+    chmod 2770 "$pma_session_dir"
     local blowfish=""
     if [[ -f /etc/phpmyadmin/config.inc.php ]]; then
         blowfish="$(grep -oP "blowfish_secret'\] = '\\K[^']+" /etc/phpmyadmin/config.inc.php || true)"
     fi
     [[ -z "$blowfish" ]] && blowfish="$(gen_secret 32)"
-    write_conf /etc/phpmyadmin/config.inc.php 0640 root:dokypanel <<EOF
+    write_conf /etc/phpmyadmin/config.inc.php 0640 root:dokypanel-pma <<EOF
 <?php
 declare(strict_types=1);
 
@@ -349,7 +364,8 @@ declare(strict_types=1);
 \$cfg['Servers'][\$i]['compress'] = false;
 \$cfg['Servers'][\$i]['AllowRoot'] = false;
 EOF
-    chown root:dokypanel /etc/phpmyadmin/config.inc.php
+    chown root:dokypanel-pma /etc/phpmyadmin/config.inc.php
+    chmod 0640 /etc/phpmyadmin/config.inc.php
     ln -sfn /etc/phpmyadmin/config.inc.php /usr/share/phpmyadmin/config.inc.php
 
     # ---------- PHP-FPM pool ----------
@@ -381,8 +397,41 @@ php_admin_value[upload_max_filesize] = 64M
 php_admin_value[post_max_size] = 64M
 php_admin_value[max_execution_time] = 300
 php_admin_value[expose_php] = Off
-php_admin_value[open_basedir] = ${PANEL_DIR}:/tmp:/usr/share/php:/var/lib/php/sessions:${CONF_DIR}:/run/dokypanel:/usr/share/phpmyadmin:/etc/phpmyadmin:/var/lib/phpmyadmin
+php_admin_value[open_basedir] = ${PANEL_DIR}:/tmp:/usr/share/php:/var/lib/php/sessions:${CONF_DIR}:/run/dokypanel:${pma_session_dir}
 php_admin_value[session.save_path] = /var/lib/php/sessions
+php_admin_flag[opcache.enable] = on
+EOF
+
+    log "PHP-FPM pool (dokypanel-pma / phpMyAdmin) beállítása"
+    write_conf "/etc/php/${DEFAULT_PHP}/fpm/pool.d/dokypanel-pma.conf" 0644 root:root <<EOF
+[dokypanel-pma]
+user = dokypanel-pma
+group = dokypanel-pma
+listen = /run/php/dokypanel-pma.sock
+listen.owner = dokypanel-pma
+listen.group = www-data
+listen.mode = 0660
+
+pm = dynamic
+pm.max_children = 4
+pm.start_servers = 1
+pm.min_spare_servers = 1
+pm.max_spare_servers = 2
+pm.max_requests = 500
+
+chdir = /usr/share/phpmyadmin
+request_terminate_timeout = 300s
+
+php_admin_value[error_log] = /var/lib/phpmyadmin/log/php-error.log
+php_admin_flag[log_errors] = on
+php_admin_flag[display_errors] = off
+php_admin_value[memory_limit] = 512M
+php_admin_value[upload_max_filesize] = 64M
+php_admin_value[post_max_size] = 64M
+php_admin_value[max_execution_time] = 300
+php_admin_value[expose_php] = Off
+php_admin_value[open_basedir] = /usr/share/phpmyadmin:/etc/phpmyadmin:/var/lib/phpmyadmin:${pma_session_dir}:/tmp:/usr/share/php
+php_admin_value[session.save_path] = ${pma_session_dir}
 php_admin_flag[opcache.enable] = on
 EOF
     "/usr/sbin/php-fpm${DEFAULT_PHP}" -t >>"$LOG_FILE" 2>&1 || die "php-fpm konfiguráció teszt sikertelen"

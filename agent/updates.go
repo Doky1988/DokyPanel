@@ -305,12 +305,15 @@ func collectHealth() HealthReport {
 
 // ---------- PHP-FPM reload a panel pooljához ----------
 
+// reloadPanelFPM reloads every PHP-FPM version that has a DokyPanel pool
+// (panel, phpMyAdmin, site pools). Each systemd unit is reloaded once.
 func reloadPanelFPM() error {
 	if pmaReloadFPMHook != nil {
 		return pmaReloadFPMHook()
 	}
 	poolFiles, _ := filepath.Glob("/etc/php/*/fpm/pool.d/dokypanel*.conf")
 	sort.Strings(poolFiles)
+	reloaded := map[string]bool{}
 	var firstErr error
 	for _, f := range poolFiles {
 		parts := strings.Split(filepath.ToSlash(f), "/")
@@ -318,6 +321,10 @@ func reloadPanelFPM() error {
 			continue
 		}
 		unit := "php" + parts[3] + "-fpm"
+		if reloaded[unit] {
+			continue
+		}
+		reloaded[unit] = true
 		if out, err := runCmd(30*time.Second, "systemctl", "reload", unit); err != nil {
 			if firstErr == nil {
 				firstErr = fmt.Errorf("%s újratöltése sikertelen: %s", unit, lastLines(out, 1))

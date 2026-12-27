@@ -1,0 +1,30 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+class PhpMyAdminIsolationTest extends TestCase
+{
+    public function test_phpmyadmin_runs_in_a_separate_fpm_pool_and_without_grant_option(): void
+    {
+        $panel = file_get_contents(base_path('../installer/lib/panel.sh'));
+
+        $this->assertStringContainsString('user = dokypanel-pma', $panel);
+        $this->assertStringContainsString('listen = /run/php/dokypanel-pma.sock', $panel);
+        $this->assertStringContainsString('open_basedir] = /usr/share/phpmyadmin:/etc/phpmyadmin:/var/lib/phpmyadmin:${pma_session_dir}', $panel);
+        $this->assertStringNotContainsString('${CONF_DIR}:/run/dokypanel:/usr/share/phpmyadmin', $panel);
+        $this->assertStringContainsString("GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost';", $panel);
+        $this->assertStringNotContainsString("'dokypanel_pma'@'localhost' WITH GRANT OPTION", $panel);
+    }
+
+    public function test_phpmyadmin_vhost_uses_the_dedicated_socket_and_shared_signon_session_path(): void
+    {
+        $web = file_get_contents(base_path('../installer/lib/web.sh'));
+        $controller = file_get_contents(app_path('Http/Controllers/PhpMyAdminController.php'));
+
+        $this->assertStringContainsString('proxy:unix:/run/php/dokypanel-pma.sock|fcgi://localhost', $web);
+        $this->assertStringContainsString("config('dokypanel.pma_session_path')", $controller);
+        $this->assertSame('/var/lib/php/dokypanel-pma-sessions', config('dokypanel.pma_session_path'));
+    }
+}

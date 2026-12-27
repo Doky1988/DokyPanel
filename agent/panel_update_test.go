@@ -168,6 +168,7 @@ func TestPanelSelfUpdateScriptSafety(t *testing.T) {
 		"panel-db-old-",
 		"mariadb-dump --single-transaction",
 		"--stage panel",
+		"--stage web",
 		"--stage agent",
 		"gunzip -c \"$DB_BACKUP\" | mariadb",
 		"panel-update.json",
