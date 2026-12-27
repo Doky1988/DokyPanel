@@ -55,6 +55,7 @@ type Agent struct {
 
 	appInfoMu      sync.Mutex
 	appInfoCache   AppInfo
+	appInfoStamp   dpkgStamp
 	appInfoExpires time.Time
 
 	reloadMu       sync.Mutex

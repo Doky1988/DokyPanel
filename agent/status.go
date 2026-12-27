@@ -15,9 +15,26 @@ import (
 
 // ---------- version cache ----------
 
+var dpkgStatusPath = "/var/lib/dpkg/status"
+var dpkgVersionFn = dpkgVersion
+
+type dpkgStamp struct {
+	ModTime time.Time
+	Size    int64
+}
+
+func currentDpkgStamp() dpkgStamp {
+	fi, err := os.Stat(dpkgStatusPath)
+	if err != nil {
+		return dpkgStamp{}
+	}
+	return dpkgStamp{ModTime: fi.ModTime(), Size: fi.Size()}
+}
+
 type VersionCache struct {
 	mu      sync.Mutex
 	expires time.Time
+	stamp   dpkgStamp
 	svc     map[string]string
 	php     map[string]string
 }
@@ -27,22 +44,30 @@ func newVersionCache() *VersionCache {
 }
 
 func (c *VersionCache) refresh() {
+	stamp := currentDpkgStamp()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if time.Now().Before(c.expires) {
+	if time.Now().Before(c.expires) && stamp == c.stamp {
 		return
 	}
 	svc := map[string]string{}
 	for _, s := range managedServices() {
-		svc[s.Pkg] = dpkgVersion(s.Pkg)
+		svc[s.Pkg] = dpkgVersionFn(s.Pkg)
 	}
 	c.svc = svc
 	php := map[string]string{}
 	for _, v := range []string{"8.4", "8.5"} {
-		php[v] = dpkgVersion("php" + v + "-fpm")
+		php[v] = dpkgVersionFn("php" + v + "-fpm")
 	}
 	c.php = php
+	c.stamp = stamp
 	c.expires = time.Now().Add(10 * time.Minute)
+}
+
+func (c *VersionCache) invalidate() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.expires = time.Time{}
 }
 
 func (c *VersionCache) packageVersion(pkg string) string {

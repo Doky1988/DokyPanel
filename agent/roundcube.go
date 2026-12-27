@@ -173,6 +173,7 @@ func (a *Agent) handleRoundcubeUpdate(w http.ResponseWriter, r *http.Request) {
 			return map[string]any{"error": lerr.Error()}, lerr
 		}
 		defer releaseMaintenanceLock(lock)
+		defer a.invalidateCaches()
 		return runRoundcubeUpdate(body.Force, body.Version)
 	})
 	if !ok {

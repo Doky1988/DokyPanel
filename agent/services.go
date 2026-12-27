@@ -117,6 +117,12 @@ func (a *Agent) invalidateCaches() {
 	a.statusMu.Lock()
 	a.statusExpires = time.Time{}
 	a.statusMu.Unlock()
+	a.appInfoMu.Lock()
+	a.appInfoExpires = time.Time{}
+	a.appInfoMu.Unlock()
+	if a.cache != nil {
+		a.cache.invalidate()
+	}
 }
 
 func (a *Agent) handleServices(w http.ResponseWriter, r *http.Request) {

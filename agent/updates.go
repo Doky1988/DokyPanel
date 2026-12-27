@@ -354,6 +354,7 @@ func (a *Agent) handlePmaUpdate(w http.ResponseWriter, r *http.Request) {
 			return map[string]any{"error": lerr.Error()}, lerr
 		}
 		defer releaseMaintenanceLock(lock)
+		defer a.invalidateCaches()
 		return runPmaUpdate(body.Force, body.Version)
 	})
 	if !ok {
@@ -669,6 +670,7 @@ func (a *Agent) handleUpdatesApply(w http.ResponseWriter, r *http.Request) {
 			return map[string]any{"output_tail": lerr.Error()}, lerr
 		}
 		defer releaseMaintenanceLock(lock)
+		defer a.invalidateCaches()
 		return runPackageUpdates()
 	})
 	if !ok {

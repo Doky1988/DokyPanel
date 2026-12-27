@@ -820,6 +820,7 @@ func (a *Agent) handleMaintenanceRun(w http.ResponseWriter, r *http.Request) {
 			return map[string]any{"ok": false, "error": lerr.Error()}, lerr
 		}
 		defer releaseMaintenanceLock(lock)
+		defer a.invalidateCaches()
 		return maintenanceRun(loadMaintenanceConfig(), "manual")
 	})
 	if !ok {
