@@ -27,6 +27,8 @@ class FakeAgent extends AgentClient
 
     public string $publicIpv4 = '203.0.113.10';
 
+    public ?string $installedAt = '2026-01-01T00:00:00+00:00';
+
     public function status(): array
     {
         if ($this->failStatus) {
@@ -435,6 +437,7 @@ class FakeAgent extends AgentClient
     {
         return [
             'time' => '2026-12-27T10:00:00+01:00',
+            'installed_at' => $this->installedAt ?? '',
             'reboot_required' => $this->rebootRequired,
             'ssh' => ['permitrootlogin' => 'yes', 'passwordauthentication' => 'yes', 'pubkeyauthentication' => 'yes'],
             'updates' => ['total' => 2, 'security' => 1, 'list' => ['php8.4-fpm → 8.4.30', 'linux-image → 6.12.123'], 'held_back' => $this->heldBack],

@@ -116,6 +116,18 @@ class OperationsTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'firewall.delete']);
     }
 
+    public function test_firewall_page_uses_two_column_layout_with_side_form(): void
+    {
+        $this->actingAs($this->user)->get('/tuzfal')->assertOk()
+            ->assertSeeInOrder([
+                'class="firewall-layout"',
+                'class="card table-card"',
+                'class="card firewall-form-card"',
+                'class="field firewall-field-wide"',
+            ], false)
+            ->assertDontSee('class="card cap-md"', false);
+    }
+
     public function test_firewall_service_labels(): void
     {
         $this->assertSame('SSH', FirewallServices::describe(['port' => '22', 'proto' => 'tcp'], 22)['name']);

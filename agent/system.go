@@ -8,11 +8,21 @@ import (
 	"time"
 )
 
+var installedAtFile = "/var/lib/dokypanel/installed-at"
+
 type UpdateInfo struct {
 	Total    int      `json:"total"`
 	Security int      `json:"security"`
 	List     []string `json:"list"`
 	HeldBack []string `json:"held_back"`
+}
+
+func readInstalledAt() string {
+	b, err := os.ReadFile(installedAtFile)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
 }
 
 // parseSimulateOutput extracts pending upgrades and kept-back packages from `apt-get -s upgrade`.
@@ -81,6 +91,7 @@ func (a *Agent) handleSystemCheck(w http.ResponseWriter, r *http.Request) {
 
 	res := map[string]any{}
 	res["time"] = time.Now().Format(time.RFC3339)
+	res["installed_at"] = readInstalledAt()
 
 	_, rebootErr := os.Stat("/var/run/reboot-required")
 	res["reboot_required"] = rebootErr == nil

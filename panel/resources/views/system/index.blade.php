@@ -13,6 +13,17 @@
     $bk = $check['backups'] ?? ['count' => 0, 'last' => null];
     $lastBackup = $bk['last'] ? \Illuminate\Support\Carbon::parse($bk['last']) : null;
     $backupAge = $lastBackup ? (int) round($lastBackup->diffInHours(now())) : null;
+    $installedAt = null;
+    if (! empty($check['installed_at'])) {
+        try {
+            $installedAt = \Illuminate\Support\Carbon::parse($check['installed_at']);
+        } catch (\Throwable) {
+            $installedAt = null;
+        }
+    }
+    $installAgeHours = $installedAt ? max(0, (now()->timestamp - $installedAt->timestamp) / 3600) : null;
+    $backupPending = $backupAge === null && $installAgeHours !== null && $installAgeHours < 36;
+    $backupStale = $backupAge === null ? ! $backupPending : $backupAge > 36;
     $reboot = ! empty($check['reboot_required']);
     $nextCert = collect($certs)->sortBy('days_left')->first();
     $rootLogin = $ssh['permitrootlogin'] ?? null;
@@ -129,9 +140,9 @@
         <div class="kpi-foot">{{ $reboot ? 'kernel vagy rendszerfrissítés után' : 'a rendszer naprakész' }}</div>
     </div>
     <div class="kpi">
-        <div class="kpi-top"><span class="kpi-label">Utolsó mentés</span><span class="icon-chip {{ $backupAge === null || $backupAge > 36 ? 'amber' : 'green' }}"><svg class="ic"><use href="#i-archive"></use></svg></span></div>
+        <div class="kpi-top"><span class="kpi-label">Utolsó mentés</span><span class="icon-chip {{ $backupStale ? 'amber' : ($backupPending ? 'blue' : 'green') }}"><svg class="ic"><use href="#i-archive"></use></svg></span></div>
         <div class="kpi-value is-text">{{ $lastBackup ? $lastBackup->timezone('Europe/Budapest')->format('Y. m. d. H:i') : 'Nincs' }}</div>
-        <div class="kpi-foot">{{ $backupAge === null ? 'még nem készült mentés' : Format::ago($lastBackup) }}</div>
+        <div class="kpi-foot">{{ $backupAge === null ? ($backupPending ? 'első mentés még hátravan' : 'még nem készült mentés') : Format::ago($lastBackup) }}</div>
     </div>
 </div>
 
@@ -208,10 +219,21 @@
                     </div>
                 </div>
                 <div class="check-row">
-                    <svg class="ic {{ $backupAge === null || $backupAge > 36 ? 'check-warn' : 'check-ok' }}"><use href="#i-{{ $backupAge === null || $backupAge > 36 ? 'alert' : 'check' }}"></use></svg>
+                    <svg class="ic {{ $backupStale ? 'check-warn' : ($backupPending ? 'check-info' : 'check-ok') }}"><use href="#i-{{ $backupStale ? 'alert' : ($backupPending ? 'clock' : 'check') }}"></use></svg>
                     <div class="grow">
                         <div class="check-title">Biztonsági mentés: {{ $bk['count'] }} mentés{{ $lastBackup ? ' · utolsó: '.$lastBackup->timezone('Europe/Budapest')->format('Y. m. d. H:i') : '' }}</div>
-                        <div class="check-desc">{{ $backupAge === null ? 'Még nem készült mentés – indíts egyet a Biztonsági mentés oldalon.' : ($backupAge > 36 ? 'Több mint 36 óra telt el az utolsó mentés óta – ellenőrizd a napi timer futását.' : 'A napi automatikus mentés rendben van.') }} <a class="link" href="{{ route('backup.index') }}">Mentések</a></div>
+                        <div class="check-desc">
+                            @if ($backupPending)
+                                Még nem készült mentés – az első automatikus mentés a következő ütemezett futáskor (02:00 körül) készül el, vagy indíthatsz egyet most.
+                            @elseif ($backupAge === null)
+                                Még nem készült mentés – indíts egyet a Biztonsági mentés oldalon.
+                            @elseif ($backupAge > 36)
+                                Több mint 36 óra telt el az utolsó mentés óta – ellenőrizd a napi timer futását.
+                            @else
+                                A napi automatikus mentés rendben van.
+                            @endif
+                            <a class="link" href="{{ route('backup.index') }}">Mentések</a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -232,7 +254,12 @@
                     $maintLastAt = $maintLast ? ($maintLast['finished'] ?? ($maintLast['started'] ?? null)) : null;
                     $maintWarn = $maintLast && ! empty($maintLast['ok']) && count((array) ($maintLast['problems'] ?? [])) > 0;
                     $maintFailed = $maintLast && empty($maintLast['ok']);
-                    $maintStale = $maintCfg && ! empty($maintCfg['enabled']) && (! $maintLastAt || strtotime((string) $maintLastAt) < now()->timestamp - 26 * 3600);
+                    $maintRecentInstall = $installAgeHours !== null && $installAgeHours < 26;
+                    $maintStale = $maintCfg && ! empty($maintCfg['enabled']) && (
+                        $maintLastAt
+                            ? strtotime((string) $maintLastAt) < now()->timestamp - 26 * 3600
+                            : ! $maintRecentInstall
+                    );
                     $maintProblems = $maintLast ? (array) ($maintLast['problems'] ?? []) : [];
                     $maintProblemText = $maintFailed ? (string) ($maintLast['error'] ?? 'ismeretlen hiba') : implode('; ', array_map('strval', $maintProblems));
                 @endphp
@@ -271,7 +298,7 @@
                                     <span class="badge green"><span class="dot"></span>Rendben</span>
                                 @endif
                             @else
-                                <span class="badge amber">Még nem futott</span>
+                                <span class="badge {{ $maintStale ? 'amber' : 'blue' }}">Még nem futott</span>
                             @endif
                             @if ($nextMaintRun)
                                 <span class="muted"> · következő: {{ $nextMaintRun->format('m. d. H:i') }}</span>

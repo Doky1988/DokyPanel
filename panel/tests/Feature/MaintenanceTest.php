@@ -376,6 +376,35 @@ class MaintenanceTest extends TestCase
             ->assertDontSee('26 órán belül nem futott le');
     }
 
+    public function test_fresh_install_does_not_show_false_stale_maintenance_or_backup_warnings(): void
+    {
+        // Friss telepítés: még nincs karbantartási futás és mentés, de a grace időn belül vagyunk.
+        $this->agent->installedAt = now()->subHour()->toIso8601String();
+
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Még nem futott')
+            ->assertSee('az első automatikus mentés a következő ütemezett futáskor')
+            ->assertDontSee('26 órán belül nem futott le')
+            ->assertDontSee('Még nem készült mentés – indíts egyet');
+
+        // Grace idő után, ha még mindig nincs futás/mentés, már figyelmeztetni kell.
+        $this->agent->installedAt = now()->subHours(40)->toIso8601String();
+
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('26 órán belül nem futott le')
+            ->assertSee('Még nem készült mentés – indíts egyet');
+    }
+
+    public function test_installer_records_install_timestamp_for_fresh_install_grace(): void
+    {
+        $agent = file_get_contents(base_path('../installer/lib/agent.sh'));
+        $system = file_get_contents(base_path('../agent/system.go'));
+
+        $this->assertStringContainsString('installed-at', $agent);
+        $this->assertStringContainsString('installed_at', $system);
+        $this->assertStringContainsString('readInstalledAt', $system);
+    }
+
     // ---------- jogosultság, navigáció, feliratok ----------
 
     public function test_guests_cannot_access_maintenance(): void

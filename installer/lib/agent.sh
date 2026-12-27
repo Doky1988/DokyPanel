@@ -4,8 +4,11 @@
 stage_agent() {
     ensure_dokypanel_user
     install -d -m 0755 -o root -g root "$AGENT_DIR"
-    install -d -m 0750 -o root -g dokypanel "$CONF_DIR" /run/dokypanel
+    install -d -m 0750 -o root -g dokypanel "$CONF_DIR" "$STATE_DIR" /run/dokypanel
     install -d -m 0750 -o dokypanel -g dokypanel "$LOG_DIR"
+    if [[ ! -s "$STATE_DIR/installed-at" ]]; then
+        write_conf "$STATE_DIR/installed-at" 0644 root:root <<<"$(date -Iseconds)"
+    fi
 
     if ! command -v go >/dev/null 2>&1; then
         log "Go telepítése"
@@ -89,8 +92,7 @@ EOF
     run_quiet systemctl restart dokypanel-agent
     run_quiet systemctl enable --now dokypanel-maintenance.timer
 
-    local i
-    for i in $(seq 1 20); do
+    for _ in $(seq 1 20); do
         [[ -S /run/dokypanel/agent.sock ]] && break
         sleep 0.25
     done

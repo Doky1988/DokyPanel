@@ -17,6 +17,7 @@
     </div>
 </div>
 
+<div class="firewall-layout">
 <div class="card table-card">
     <div class="toolbar">
         <div>
@@ -27,7 +28,7 @@
         <span class="badge {{ $enabled ? 'green' : 'red' }}"><span class="dot"></span>{{ $enabled ? 'Tűzfal aktív' : 'Tűzfal inaktív' }}</span>
     </div>
     <div class="table-scroll">
-        <table>
+        <table class="table-wide">
             <thead>
                 <tr><th>#</th><th>Port / cél</th><th>Szolgáltatás</th><th>Művelet</th><th>Forrás</th><th></th></tr>
             </thead>
@@ -84,7 +85,7 @@
     </div>
 </div>
 
-<div class="card cap-md">
+<div class="card firewall-form-card">
     <div class="card-head">
         <div>
             <div class="card-title">Új szabály</div>
@@ -110,8 +111,6 @@
                     <input id="port" name="port" type="text" class="input mono" value="{{ old('port') }}" placeholder="pl. 8443 vagy 40110:40210" required maxlength="20" spellcheck="false">
                     @error('port') <span class="error-text">{{ $message }}</span> @enderror
                 </div>
-            </div>
-            <div class="form-grid">
                 <div class="field">
                     <label for="proto">Protokoll</label>
                     <select id="proto" name="proto" class="input">
@@ -125,9 +124,7 @@
                     <input id="from" name="from" type="text" class="input mono" value="{{ old('from') }}" placeholder="pl. 203.0.113.7 vagy 203.0.113.0/24 (üresen: mindenhonnan)" maxlength="100" spellcheck="false">
                     @error('from') <span class="error-text">{{ $message }}</span> @enderror
                 </div>
-            </div>
-            <div class="form-grid">
-                <div class="field">
+                <div class="field firewall-field-wide">
                     <label for="name">Szolgáltatás neve (opcionális)</label>
                     <input id="name" name="name" type="text" class="input" value="{{ old('name') }}" placeholder="pl. Saját portál – üresen: automatikus név" maxlength="80">
                     <span class="note">Ez jelenik meg a táblázat Szolgáltatás oszlopában; később a szerkesztő oldalon is átírható.</span>
@@ -146,5 +143,6 @@
             </p>
         </form>
     </div>
+</div>
 </div>
 @endsection
