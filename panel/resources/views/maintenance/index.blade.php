@@ -103,100 +103,6 @@
             </div>
         </div>
 
-        <div class="card table-card">
-            <div class="card-head">
-                <div>
-                    <div class="card-title">Előzmények</div>
-                    <div class="card-sub">Az utolsó {{ count($history) }} karbantartás (legfeljebb 30) · naplók: /var/log/dokypanel/updates/</div>
-                </div>
-                <span class="icon-chip blue"><svg class="ic"><use href="#i-file"></use></svg></span>
-            </div>
-            @if (count($history) === 0)
-                <div class="card-body">
-                    <p class="note mt-0">Még nem futott karbantartás. Az első automatikus futás a következő időpontban lesz, vagy indítsd el most a fenti gombbal.</p>
-                </div>
-            @else
-                <div class="table-scroll">
-                    <table>
-                        <thead>
-                            <tr><th>Időpont</th><th>Indította</th><th>Eredmény</th><th>Részletek</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($history as $run)
-                                @php
-                                    $rOk = ! empty($run['ok']);
-                                    $rProblems = (array) ($run['problems'] ?? []);
-                                    $rWarning = $rOk && count($rProblems) > 0;
-                                    $rPma = is_array($run['phpmyadmin'] ?? null) ? $run['phpmyadmin'] : null;
-                                    $rRc = is_array($run['roundcube'] ?? null) ? $run['roundcube'] : null;
-                                @endphp
-                                <tr>
-                                    <td class="cell-main">
-                                        <div class="domain-name">{{ $fmtDate($run['finished'] ?? ($run['started'] ?? null)) }}</div>
-                                        <div class="domain-path">{{ $run['id'] ?? '' }} · {{ (int) ($run['duration_sec'] ?? 0) }} mp</div>
-                                    </td>
-                                    <td data-label="Indította">
-                                        <span class="badge {{ ($run['trigger'] ?? '') === 'manual' ? 'blue' : 'gray' }}">{{ ($run['trigger'] ?? '') === 'manual' ? 'Kézi' : 'Automatikus' }}</span>
-                                    </td>
-                                    <td data-label="Eredmény">
-                                        @if (! $rOk)
-                                            <span class="badge red">Hiba</span>
-                                        @elseif ($rWarning)
-                                            <span class="badge amber">Figyelmeztetés</span>
-                                        @else
-                                            <span class="badge green"><span class="dot"></span>Rendben</span>
-                                        @endif
-                                    </td>
-                                    <td data-label="Részletek">
-                                        <div class="text-sm">
-                                            @if (! empty($run['error']))
-                                                <div class="trend-warn break"><strong>Hiba:</strong> {{ $run['error'] }}</div>
-                                            @endif
-                                            @if (($run['upgraded_count'] ?? 0) > 0)
-                                                <div>{{ (int) $run['upgraded_count'] }} csomag frissítve @if (($run['added_count'] ?? 0) > 0) · {{ (int) $run['added_count'] }} új @endif</div>
-                                            @elseif ($rOk)
-                                                <div class="muted">Nem volt csomagfrissítés</div>
-                                            @endif
-                                            @if ($rPma)
-                                                @if (! empty($rPma['changed']))
-                                                    <div>phpMyAdmin: {{ $rPma['previous'] ?? '?' }} → {{ $rPma['installed'] ?? '?' }}</div>
-                                                @elseif (! empty($rPma['error']))
-                                                    <div class="trend-warn break">phpMyAdmin: {{ $rPma['error'] }}</div>
-                                                @endif
-                                            @endif
-                                            @if ($rRc)
-                                                @if (! empty($rRc['changed']))
-                                                    <div>Roundcube: {{ $rRc['previous'] ?? '?' }} → {{ $rRc['installed'] ?? '?' }}</div>
-                                                @elseif (! empty($rRc['error']))
-                                                    <div class="trend-warn break">Roundcube: {{ $rRc['error'] }}</div>
-                                                @endif
-                                            @endif
-                                            @foreach ((array) ($run['notices'] ?? []) as $notice)
-                                                <div class="muted break">{{ $notice }}</div>
-                                            @endforeach
-                                            @foreach ($rProblems as $problem)
-                                                <div class="trend-warn break">{{ $problem }}</div>
-                                            @endforeach
-                                            @if (! empty($run['reboot_required']))
-                                                <div class="trend-warn">Újraindítás szükséges (kézi)</div>
-                                            @endif
-                                            @if (! empty($run['held_back']))
-                                                <div class="muted break">Visszatartva: {{ implode(', ', (array) $run['held_back']) }}</div>
-                                            @endif
-                                            @if (! empty($run['email_sent']))
-                                                <div class="muted">E-mail értesítés elküldve</div>
-                                            @elseif (! empty($run['email_error']))
-                                                <div class="trend-warn break">E-mail hiba: {{ $run['email_error'] }}</div>
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
     </div>
 
     <div class="stack">
@@ -286,5 +192,100 @@
         </div>
     </div>
 </div>
+
+    <div class="card table-card">
+        <div class="card-head">
+            <div>
+                <div class="card-title">Előzmények</div>
+                <div class="card-sub">Az utolsó {{ count($history) }} karbantartás (legfeljebb 30) · naplók: /var/log/dokypanel/updates/</div>
+            </div>
+            <span class="icon-chip blue"><svg class="ic"><use href="#i-file"></use></svg></span>
+        </div>
+        @if (count($history) === 0)
+            <div class="card-body">
+                <p class="note mt-0">Még nem futott karbantartás. Az első automatikus futás a következő időpontban lesz, vagy indítsd el most a fenti gombbal.</p>
+            </div>
+        @else
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr><th>Időpont</th><th>Indította</th><th>Eredmény</th><th>Részletek</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($history as $run)
+                            @php
+                                $rOk = ! empty($run['ok']);
+                                $rProblems = (array) ($run['problems'] ?? []);
+                                $rWarning = $rOk && count($rProblems) > 0;
+                                $rPma = is_array($run['phpmyadmin'] ?? null) ? $run['phpmyadmin'] : null;
+                                $rRc = is_array($run['roundcube'] ?? null) ? $run['roundcube'] : null;
+                            @endphp
+                            <tr>
+                                <td class="cell-main">
+                                    <div class="domain-name">{{ $fmtDate($run['finished'] ?? ($run['started'] ?? null)) }}</div>
+                                    <div class="domain-path">{{ $run['id'] ?? '' }} · {{ (int) ($run['duration_sec'] ?? 0) }} mp</div>
+                                </td>
+                                <td data-label="Indította">
+                                    <span class="badge {{ ($run['trigger'] ?? '') === 'manual' ? 'blue' : 'gray' }}">{{ ($run['trigger'] ?? '') === 'manual' ? 'Kézi' : 'Automatikus' }}</span>
+                                </td>
+                                <td data-label="Eredmény">
+                                    @if (! $rOk)
+                                        <span class="badge red">Hiba</span>
+                                    @elseif ($rWarning)
+                                        <span class="badge amber">Figyelmeztetés</span>
+                                    @else
+                                        <span class="badge green"><span class="dot"></span>Rendben</span>
+                                    @endif
+                                </td>
+                                <td data-label="Részletek">
+                                    <div class="text-sm">
+                                        @if (! empty($run['error']))
+                                            <div class="trend-warn break"><strong>Hiba:</strong> {{ $run['error'] }}</div>
+                                        @endif
+                                        @if (($run['upgraded_count'] ?? 0) > 0)
+                                            <div>{{ (int) $run['upgraded_count'] }} csomag frissítve @if (($run['added_count'] ?? 0) > 0) · {{ (int) $run['added_count'] }} új @endif</div>
+                                        @elseif ($rOk)
+                                            <div class="muted">Nem volt csomagfrissítés</div>
+                                        @endif
+                                        @if ($rPma)
+                                            @if (! empty($rPma['changed']))
+                                                <div>phpMyAdmin: {{ $rPma['previous'] ?? '?' }} → {{ $rPma['installed'] ?? '?' }}</div>
+                                            @elseif (! empty($rPma['error']))
+                                                <div class="trend-warn break">phpMyAdmin: {{ $rPma['error'] }}</div>
+                                            @endif
+                                        @endif
+                                        @if ($rRc)
+                                            @if (! empty($rRc['changed']))
+                                                <div>Roundcube: {{ $rRc['previous'] ?? '?' }} → {{ $rRc['installed'] ?? '?' }}</div>
+                                            @elseif (! empty($rRc['error']))
+                                                <div class="trend-warn break">Roundcube: {{ $rRc['error'] }}</div>
+                                            @endif
+                                        @endif
+                                        @foreach ((array) ($run['notices'] ?? []) as $notice)
+                                            <div class="muted break">{{ $notice }}</div>
+                                        @endforeach
+                                        @foreach ($rProblems as $problem)
+                                            <div class="trend-warn break">{{ $problem }}</div>
+                                        @endforeach
+                                        @if (! empty($run['reboot_required']))
+                                            <div class="trend-warn">Újraindítás szükséges (kézi)</div>
+                                        @endif
+                                        @if (! empty($run['held_back']))
+                                            <div class="muted break">Visszatartva: {{ implode(', ', (array) $run['held_back']) }}</div>
+                                        @endif
+                                        @if (! empty($run['email_sent']))
+                                            <div class="muted">E-mail értesítés elküldve</div>
+                                        @elseif (! empty($run['email_error']))
+                                            <div class="trend-warn break">E-mail hiba: {{ $run['email_error'] }}</div>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
 @endif
 @endsection

@@ -76,7 +76,7 @@ svg{max-width:100%}
 .hello{font-size:clamp(1.125rem,.95rem + .9vw,1.25rem);font-weight:800;letter-spacing:-.02em;margin:0}
 .hello-sub{font-size:.8125rem;color:var(--muted);margin:.3125rem 0 0}
 .actions{display:flex;gap:.625rem;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.6875rem;padding:.5625rem .8125rem;font-size:.78125rem;font-weight:600;border:1px solid var(--border);background:#fff;color:var(--text);cursor:pointer;box-shadow:0 .0625rem .125rem rgba(15,23,42,.04);white-space:nowrap;transition:border-color .15s ease,background .15s ease,filter .15s ease;text-decoration:none;font-family:inherit;min-height:2.25rem;line-height:1.2;text-align:center;max-width:100%}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.6875rem;padding:.5625rem .8125rem;font-size:.78125rem;font-weight:600;border:1px solid var(--border);background:#fff;color:var(--text);cursor:pointer;box-shadow:0 .0625rem .125rem rgba(15,23,42,.04);white-space:normal;text-align:center;line-height:1.25;max-width:100%;transition:border-color .15s ease,background .15s ease,filter .15s ease;text-decoration:none;font-family:inherit;min-height:2.25rem;line-height:1.2;text-align:center;max-width:100%}
 .btn .ic{width:.9375rem;height:.9375rem}
 .btn:hover{border-color:#cbd5e1}
 .btn.primary{background:linear-gradient(135deg,#14b8a6,#0d9488);color:#fff;border-color:transparent;box-shadow:0 .75rem 1.375rem -.625rem rgba(13,148,136,.65)}
@@ -106,14 +106,14 @@ svg{max-width:100%}
 .trend-warn{color:#b45309;font-weight:700}
 
 /* ============ grids & cards ============ */
-.grid-main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--gap);align-items:stretch}
+.grid-main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--gap);align-items:start}
 .grid-half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);align-items:start}
 .grid-main.top,.grid-half.top{align-items:start}
 .stack{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
 .card{background:#fff;border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);min-width:0}
-.cap-sm{max-width:48rem}
-.cap-md{max-width:52rem}
-.cap-lg{max-width:54rem}
+.cap-sm{max-width:48rem;margin-inline:auto}
+.cap-md{max-width:52rem;margin-inline:auto}
+.cap-lg{max-width:54rem;margin-inline:auto}
 .card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:clamp(.875rem,.7rem + .6vw,1.125rem) clamp(.875rem,.7rem + .7vw,1.25rem) 0}
 .card-head > div{min-width:0}
 .card-head > .badge,.card-head > .icon-chip,.card-head > .link{flex:0 0 auto}
@@ -210,7 +210,7 @@ svg{max-width:100%}
 .toolbar form.search-form{display:flex;align-items:center;gap:.5rem;min-width:0}
 .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse}
-.table-card table,table.table-wide{min-width:45rem}
+.table-wide{min-width:45rem}
 th{text-align:left;font-size:.65625rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted2);font-weight:700;padding:.6875rem clamp(.875rem,.7rem + .7vw,1.25rem);background:#fbfcfe;border-bottom:1px solid var(--border);white-space:nowrap}
 td{padding:.8125rem clamp(.875rem,.7rem + .7vw,1.25rem);border-bottom:1px solid var(--line);font-size:.78125rem;vertical-align:middle;overflow-wrap:break-word}
 tr:last-child td{border-bottom:none}
@@ -348,6 +348,12 @@ textarea.input{resize:vertical;min-height:5.625rem}
 .svc-row-actions{display:flex;gap:.375rem;justify-content:flex-end;flex-wrap:wrap}
 .svc-row-actions .inline-form{flex:0 0 auto}
 
+/* ============ <= 80em: keskeny desktop – a forgalmi grafikon a mérők alá kerül ============ */
+@media (max-width:80em){
+  .metrics-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .chart-wrap{grid-column:1/-1}
+}
+
 /* ============ <= 76em: icon rail ============ */
 @media (max-width:76em){
   .sidebar{width:var(--rail-w);flex-basis:var(--rail-w);padding:1.125rem .625rem}
@@ -361,13 +367,13 @@ textarea.input{resize:vertical;min-height:5.625rem}
   .metrics-row{grid-template-columns:repeat(3,minmax(0,1fr))}
   .chart-wrap{grid-column:1/-1}
   .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .grid-main,.grid-half,.settings-grid{grid-template-columns:minmax(0,1fr)}
   .record-form{grid-template-columns:repeat(3,minmax(0,1fr))}
   .record-form .field:last-child{grid-column:1/-1}
   .record-form .field:last-child .btn{width:100%}
   .filter-form{grid-template-columns:minmax(0,1fr) minmax(0,8rem) auto}
 }
 @media (max-width:64em){
+  .grid-main,.grid-half,.settings-grid{grid-template-columns:minmax(0,1fr)}
   .filter-form{grid-template-columns:minmax(0,1fr) minmax(0,8rem)}
   .filter-form .btn{grid-column:2}
 }

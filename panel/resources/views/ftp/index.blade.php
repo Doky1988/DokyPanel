@@ -3,8 +3,7 @@
 @section('subtitle', $users->count().' FTP fiók · ProFTPD · FTPS kötelező')
 
 @section('content')
-<div class="grid-main top">
-    <div class="card table-card">
+<div class="card table-card">
         <div class="toolbar">
             <div>
                 <div class="card-title"><svg class="ic"><use href="#i-folder"></use></svg>FTP fiókok</div>
@@ -63,6 +62,7 @@
         </div>
     </div>
 
+<div class="grid-half top">
     <div class="card">
         <div class="card-head">
             <div>
@@ -103,12 +103,11 @@
             @endif
         </div>
     </div>
-</div>
 
-<div class="card">
-    <div class="card-head">
-        <div>
-            <div class="card-title">Kapcsolódás</div>
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <div class="card-title">Kapcsolódás</div>
             <div class="card-sub">FTPS (explicit AUTH TLS) kötelező, titkosítatlan FTP nem engedélyezett</div>
         </div>
         <span class="icon-chip green"><svg class="ic"><use href="#i-lock"></use></svg></span>
@@ -120,5 +119,6 @@
         <div class="kv"><span class="k">Titkosítás</span><span class="v">Kötelező (TLS 1.2 / 1.3)</span></div>
         <div class="kv"><span class="k">Könyvtár</span><span class="v">az FTP fiók közvetlenül a weboldal <span class="mono">public/</span> mappájába lép be (<span class="mono">/var/www/&lt;domain&gt;/public</span>); a <span class="mono">logs/</span> mappa FTP-ről nem érhető el</span></div>
     </div>
+</div>
 </div>
 @endsection

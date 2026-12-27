@@ -125,48 +125,7 @@
     </div>
 </div>
 
-<div class="grid-half top">
-    <div class="card">
-        <div class="card-head">
-            <div>
-                <div class="card-title">Új postafiók</div>
-                <div class="card-sub">A jelszó generálható, és csak létrehozáskor jelenik meg egyszer</div>
-            </div>
-            <span class="icon-chip teal"><svg class="ic"><use href="#i-plus"></use></svg></span>
-        </div>
-        <div class="card-body">
-            <form method="POST" action="{{ route('mail.mailboxes.store', $domain) }}" data-submit-once autocomplete="off">
-                @csrf
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="local_part">Postafiók neve</label>
-                        <input id="local_part" name="local_part" type="text" class="input mono" value="{{ old('local_part') }}" placeholder="info" required maxlength="64" autocapitalize="off" spellcheck="false">
-                        @error('local_part') <span class="error-text">{{ $message }}</span> @enderror
-                        <span class="hint">A cím: <span class="mono">&lt;név&gt;@{{ $domain->domain }}</span></span>
-                    </div>
-                    <div class="field">
-                        <label for="name">Megjelenített név (opcionális)</label>
-                        <input id="name" name="name" type="text" class="input" value="{{ old('name') }}" placeholder="pl. Adminisztrátor" maxlength="120">
-                        @error('name') <span class="error-text">{{ $message }}</span> @enderror
-                    </div>
-                </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="quota_mb">Kvóta (MB)</label>
-                        <input id="quota_mb" name="quota_mb" type="number" class="input" value="{{ old('quota_mb', 1024) }}" min="64" max="102400" step="64">
-                        @error('quota_mb') <span class="error-text">{{ $message }}</span> @enderror
-                    </div>
-                    <div class="field">
-                        <label for="password">Jelszó (opcionális)</label>
-                        <input id="password" name="password" type="text" class="input mono" value="{{ old('password') }}" placeholder="Ha üres, generálunk egyet" minlength="8" maxlength="100" autocomplete="new-password" spellcheck="false">
-                        @error('password') <span class="error-text">{{ $message }}</span> @enderror
-                    </div>
-                </div>
-                <button type="submit" class="btn primary">Postafiók létrehozása</button>
-            </form>
-        </div>
-    </div>
-
+<div class="grid-main top">
     <div class="card">
         <div class="card-head">
             <div>
@@ -215,6 +174,47 @@
                     <span class="hint">Több címet vesszővel válassz el. Lehet a saját domain postafiókja vagy külső cím is.</span>
                 </div>
                 <button type="submit" class="btn">Alias létrehozása</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <div class="card-title">Új postafiók</div>
+                <div class="card-sub">A jelszó generálható, és csak létrehozáskor jelenik meg egyszer</div>
+            </div>
+            <span class="icon-chip teal"><svg class="ic"><use href="#i-plus"></use></svg></span>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('mail.mailboxes.store', $domain) }}" data-submit-once autocomplete="off">
+                @csrf
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="local_part">Postafiók neve</label>
+                        <input id="local_part" name="local_part" type="text" class="input mono" value="{{ old('local_part') }}" placeholder="info" required maxlength="64" autocapitalize="off" spellcheck="false">
+                        @error('local_part') <span class="error-text">{{ $message }}</span> @enderror
+                        <span class="hint">A cím: <span class="mono">&lt;név&gt;@{{ $domain->domain }}</span></span>
+                    </div>
+                    <div class="field">
+                        <label for="name">Megjelenített név (opcionális)</label>
+                        <input id="name" name="name" type="text" class="input" value="{{ old('name') }}" placeholder="pl. Adminisztrátor" maxlength="120">
+                        @error('name') <span class="error-text">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="quota_mb">Kvóta (MB)</label>
+                        <input id="quota_mb" name="quota_mb" type="number" class="input" value="{{ old('quota_mb', 1024) }}" min="64" max="102400" step="64">
+                        @error('quota_mb') <span class="error-text">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field">
+                        <label for="password">Jelszó (opcionális)</label>
+                        <input id="password" name="password" type="text" class="input mono" value="{{ old('password') }}" placeholder="Ha üres, generálunk egyet" minlength="8" maxlength="100" autocomplete="new-password" spellcheck="false">
+                        @error('password') <span class="error-text">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+                <button type="submit" class="btn primary">Postafiók létrehozása</button>
             </form>
         </div>
     </div>
