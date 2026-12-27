@@ -155,6 +155,8 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('panel_maintenance up', $selfupdate);
         $this->assertStringContainsString('artisan "$action" --no-interaction', $selfupdate);
         $this->assertStringContainsString("--exclude 'storage/framework/down'", $panel);
+        $this->assertStringContainsString('FPM_BACKUP_DIR', $selfupdate);
+        $this->assertStringContainsString('dokypanel-pma.conf', $selfupdate);
     }
 
     public function test_installer_installs_keyhelp_extensions_and_opcache_defaults(): void

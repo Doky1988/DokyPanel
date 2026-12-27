@@ -16,6 +16,10 @@ class PhpMyAdminIsolationTest extends TestCase
         $this->assertStringNotContainsString('${CONF_DIR}:/run/dokypanel:/usr/share/phpmyadmin', $panel);
         $this->assertSame(2, substr_count($panel, 'php_admin_value[session.save_path] = ${pma_session_dir}'));
         $this->assertStringNotContainsString('php_admin_value[session.save_path] = /var/lib/php/sessions', $panel);
+        // PHP-FPM pool konfigban csak ';' kezdetű megjegyzés lehet, a '#' hibás.
+        $this->assertStringContainsString('; A phpMyAdmin signon sessionnek', $panel);
+        $this->assertStringNotContainsString('# A phpMyAdmin signon sessionnek', $panel);
+        $this->assertStringContainsString('restore_fpm_pools', $panel);
         $this->assertStringContainsString("GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost';", $panel);
         $this->assertStringNotContainsString("'dokypanel_pma'@'localhost' WITH GRANT OPTION", $panel);
     }

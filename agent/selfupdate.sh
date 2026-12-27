@@ -34,6 +34,8 @@ DB_BACKUP=""
 OLD_VERSION=""
 PANEL_HOST=""
 SERVER_HOSTNAME=""
+FPM_POOL_DIR="/etc/php/8.4/fpm/pool.d"
+FPM_BACKUP_DIR=""
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 
@@ -94,6 +96,15 @@ rollback() {
                 setfacl -m u:www-data:--x /opt/dokypanel "$PANEL_DIR" 2>/dev/null || true
                 setfacl -R -m u:www-data:rX "$PANEL_DIR/public" 2>/dev/null || true
             fi
+            if [[ -n "${FPM_BACKUP_DIR:-}" && -d "$FPM_BACKUP_DIR" ]]; then
+                for pool in dokypanel.conf dokypanel-pma.conf; do
+                    if [[ -f "$FPM_BACKUP_DIR/$pool" ]]; then
+                        cp -a "$FPM_BACKUP_DIR/$pool" "$FPM_POOL_DIR/$pool"
+                    else
+                        rm -f "$FPM_POOL_DIR/$pool"
+                    fi
+                done
+            fi
             for unit in apache2 php8.4-fpm php8.5-fpm dokypanel-agent; do
                 systemctl try-reload-or-restart "$unit" >/dev/null 2>&1 || true
             done
@@ -110,13 +121,16 @@ fail() {
     trap - ERR
     log "HIBA: $reason"
     rollback "$reason"
-    panel_maintenance up
     write_state false false "$reason" "$ROLLED" "$(date -Iseconds)" || true
     exit 1
 }
 
+cleanup() {
+    rm -rf "${TMP_DIR:-}"
+    panel_maintenance up
+}
 trap 'fail "váratlan hiba a(z) ${LINENO}. sorban"' ERR
-trap 'rm -rf "${TMP_DIR:-}"' EXIT
+trap cleanup EXIT
 
 OLD_VERSION="$(read_version "$PANEL_DIR/config/dokypanel.php")"
 [[ -n "$OLD_VERSION" ]] || fail "a jelenlegi panelverzió nem olvasható"
@@ -147,6 +161,14 @@ mariadb-dump --single-transaction --quick "$DB_NAME" | gzip -c >"$DB_BACKUP" || 
 ROLLBACK_READY=1
 ls -1t "$BACKUP_DIR"/panel-old-*.tar.gz 2>/dev/null | tail -n +3 | xargs -r rm -f
 ls -1t "$BACKUP_DIR"/panel-db-old-*.sql.gz 2>/dev/null | tail -n +3 | xargs -r rm -f
+
+FPM_BACKUP_DIR="$BACKUP_DIR/panel-fpm-old-${OLD_VERSION}-${STAMP}"
+mkdir -p "$FPM_BACKUP_DIR"
+for pool in dokypanel.conf dokypanel-pma.conf; do
+    if [[ -f "$FPM_POOL_DIR/$pool" ]]; then
+        cp -a "$FPM_POOL_DIR/$pool" "$FPM_BACKUP_DIR/$pool"
+    fi
+done
 
 CONF_ARGS=()
 if [[ -f "$CONF" ]]; then
@@ -184,5 +206,6 @@ if [[ -n "$PANEL_HOST" ]]; then
 fi
 
 trap - ERR
+rm -rf "$FPM_BACKUP_DIR"
 log "== Kész: $OLD_VERSION -> $TARGET"
 write_state false true "" false "$(date -Iseconds)"

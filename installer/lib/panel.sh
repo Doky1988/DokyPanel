@@ -391,6 +391,26 @@ EOF
     ln -sfn /etc/phpmyadmin/config.inc.php /usr/share/phpmyadmin/config.inc.php
 
     # ---------- PHP-FPM pool ----------
+    local fpm_pool_dir="/etc/php/${DEFAULT_PHP}/fpm/pool.d"
+    local fpm_bak_dir fpm_pool_file
+    fpm_bak_dir="$(mktemp -d /tmp/dokypanel-fpm-pool.XXXXXX)"
+    for fpm_pool_file in dokypanel.conf dokypanel-pma.conf; do
+        if [[ -f "$fpm_pool_dir/$fpm_pool_file" ]]; then
+            cp -a "$fpm_pool_dir/$fpm_pool_file" "$fpm_bak_dir/$fpm_pool_file"
+        fi
+    done
+    restore_fpm_pools() {
+        local f
+        for f in dokypanel.conf dokypanel-pma.conf; do
+            if [[ -f "$fpm_bak_dir/$f" ]]; then
+                cp -a "$fpm_bak_dir/$f" "$fpm_pool_dir/$f"
+            else
+                rm -f "$fpm_pool_dir/$f"
+            fi
+        done
+        rm -rf "$fpm_bak_dir"
+    }
+
     log "PHP-FPM pool (dokypanel) beállítása"
     write_conf "/etc/php/${DEFAULT_PHP}/fpm/pool.d/dokypanel.conf" 0644 root:root <<EOF
 [dokypanel]
@@ -420,8 +440,8 @@ php_admin_value[post_max_size] = 64M
 php_admin_value[max_execution_time] = 300
 php_admin_value[expose_php] = Off
 php_admin_value[open_basedir] = ${PANEL_DIR}:/tmp:/usr/share/php:/var/lib/php/sessions:${CONF_DIR}:/run/dokypanel:${pma_session_dir}
-# A phpMyAdmin signon sessionnek a közös, csoportosított könyvtárba kell kerülnie:
-# a php_admin_value miatt a kódban lévő session_save_path() nem tudná átállítani.
+; A phpMyAdmin signon sessionnek a közös, csoportosított könyvtárba kell kerülnie:
+; a php_admin_value miatt a kódban lévő session_save_path() nem tudná átállítani.
 php_admin_value[session.save_path] = ${pma_session_dir}
 php_admin_flag[opcache.enable] = on
 EOF
@@ -458,7 +478,16 @@ php_admin_value[open_basedir] = /usr/share/phpmyadmin:/etc/phpmyadmin:/var/lib/p
 php_admin_value[session.save_path] = ${pma_session_dir}
 php_admin_flag[opcache.enable] = on
 EOF
-    "/usr/sbin/php-fpm${DEFAULT_PHP}" -t >>"$LOG_FILE" 2>&1 || die "php-fpm konfiguráció teszt sikertelen"
+    local fpm_test_out
+    if ! fpm_test_out="$("/usr/sbin/php-fpm${DEFAULT_PHP}" -t 2>&1)"; then
+        printf '%s\n' "$fpm_test_out" >>"$LOG_FILE"
+        restore_fpm_pools
+        local fpm_first_error
+        fpm_first_error="$(printf '%s\n' "$fpm_test_out" | grep -m1 -E 'ERROR:' || true)"
+        die "php-fpm konfiguráció teszt sikertelen${fpm_first_error:+: ${fpm_first_error}}"
+    fi
+    printf '%s\n' "$fpm_test_out" >>"$LOG_FILE"
+    rm -rf "$fpm_bak_dir"
     run_quiet systemctl restart "php${DEFAULT_PHP}-fpm"
     chown dokypanel:dokypanel "$LOG_DIR"
     chmod 0750 "$LOG_DIR"
