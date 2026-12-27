@@ -1,0 +1,46 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PhpMyAdminSsoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_pma_sso_writes_shared_signon_session(): void
+    {
+        $dir = sys_get_temp_dir().'/dokypanel-pma-test-'.bin2hex(random_bytes(6));
+        $envFile = tempnam(sys_get_temp_dir(), 'dokypanel-pma-env-');
+        $this->assertNotFalse(mkdir($dir, 0770, true));
+        $this->assertNotFalse(file_put_contents($envFile, "PMA_DB_USER=dokypanel_pma\nPMA_DB_PASS=secret-pass\n"));
+
+        try {
+            config([
+                'dokypanel.pma_env' => $envFile,
+                'dokypanel.pma_session_path' => $dir,
+            ]);
+
+            $user = User::factory()->create();
+            $this->actingAs($user)->get('/pma-sso')->assertRedirect('/phpmyadmin/index.php');
+
+            $files = glob($dir.'/sess_*') ?: [];
+            $this->assertCount(1, $files);
+            $data = (string) file_get_contents($files[0]);
+            $this->assertStringContainsString('PMA_single_signon_user|'.serialize('dokypanel_pma'), $data);
+            $this->assertStringContainsString('PMA_single_signon_password|'.serialize('secret-pass'), $data);
+            $this->assertStringContainsString('PMA_single_signon_host|'.serialize('127.0.0.1'), $data);
+            $this->assertSame(0660, fileperms($files[0]) & 0777);
+
+            $this->assertDatabaseHas('audit_logs', ['action' => 'phpmyadmin.open']);
+        } finally {
+            foreach (glob($dir.'/sess_*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($dir);
+            @unlink($envFile);
+        }
+    }
+}

@@ -420,7 +420,9 @@ php_admin_value[post_max_size] = 64M
 php_admin_value[max_execution_time] = 300
 php_admin_value[expose_php] = Off
 php_admin_value[open_basedir] = ${PANEL_DIR}:/tmp:/usr/share/php:/var/lib/php/sessions:${CONF_DIR}:/run/dokypanel:${pma_session_dir}
-php_admin_value[session.save_path] = /var/lib/php/sessions
+# A phpMyAdmin signon sessionnek a közös, csoportosított könyvtárba kell kerülnie:
+# a php_admin_value miatt a kódban lévő session_save_path() nem tudná átállítani.
+php_admin_value[session.save_path] = ${pma_session_dir}
 php_admin_flag[opcache.enable] = on
 EOF
 

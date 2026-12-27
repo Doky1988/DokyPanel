@@ -40,12 +40,13 @@ class PhpMyAdminController extends Controller
         // A phpMyAdmin saját, külön PHP-FPM poolban fut (dokypanel-pma user), ezért a
         // signon session egy közös, csoport-jogosultságú könyvtárban jön létre.
         $sessionDir = (string) config('dokypanel.pma_session_path');
-        $sharedSession = $sessionDir !== '' && is_dir($sessionDir);
-        if ($sharedSession) {
-            session_save_path($sessionDir);
+        if ($sessionDir === '' || ! is_dir($sessionDir)) {
+            return redirect()->route('databases.index')->with('error', 'A phpMyAdmin egyszeri bejelentkezési session könyvtára nem érhető el ('.$sessionDir.').');
         }
+        session_save_path($sessionDir);
 
         $sessionId = bin2hex(random_bytes(16));
+        $sessionFile = $sessionDir.DIRECTORY_SEPARATOR.'sess_'.$sessionId;
         session_name('dokypanel_pma');
         session_set_cookie_params([
             'lifetime' => 0,
@@ -55,7 +56,9 @@ class PhpMyAdminController extends Controller
             'samesite' => 'Lax',
         ]);
         session_id($sessionId);
-        session_start();
+        if (! @session_start()) {
+            return redirect()->route('databases.index')->with('error', 'A phpMyAdmin egyszeri bejelentkezési session nem indítható.');
+        }
         $_SESSION = [
             'PMA_single_signon_user' => $user,
             'PMA_single_signon_password' => $pass,
@@ -63,12 +66,10 @@ class PhpMyAdminController extends Controller
         ];
         session_write_close();
 
-        if ($sharedSession) {
-            $sessionFile = session_save_path().DIRECTORY_SEPARATOR.'sess_'.$sessionId;
-            if (is_file($sessionFile)) {
-                @chmod($sessionFile, 0660);
-            }
+        if (! is_file($sessionFile)) {
+            return redirect()->route('databases.index')->with('error', 'A phpMyAdmin egyszeri bejelentkezési session fájl nem jött létre a megosztott session könyvtárban ('.$sessionDir.').');
         }
+        @chmod($sessionFile, 0660);
 
         AuditLogger::log('phpmyadmin.open');
 

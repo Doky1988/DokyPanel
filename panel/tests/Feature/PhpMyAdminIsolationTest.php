@@ -14,6 +14,8 @@ class PhpMyAdminIsolationTest extends TestCase
         $this->assertStringContainsString('listen = /run/php/dokypanel-pma.sock', $panel);
         $this->assertStringContainsString('open_basedir] = /usr/share/phpmyadmin:/etc/phpmyadmin:/var/lib/phpmyadmin:${pma_session_dir}', $panel);
         $this->assertStringNotContainsString('${CONF_DIR}:/run/dokypanel:/usr/share/phpmyadmin', $panel);
+        $this->assertSame(2, substr_count($panel, 'php_admin_value[session.save_path] = ${pma_session_dir}'));
+        $this->assertStringNotContainsString('php_admin_value[session.save_path] = /var/lib/php/sessions', $panel);
         $this->assertStringContainsString("GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost';", $panel);
         $this->assertStringNotContainsString("'dokypanel_pma'@'localhost' WITH GRANT OPTION", $panel);
     }
