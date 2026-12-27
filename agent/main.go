@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -38,6 +39,23 @@ type Agent struct {
 	cache  *VersionCache
 	jobs   *JobRunner
 	logger *log.Logger
+
+	cpuMu        sync.Mutex
+	cpuPrevIdle  uint64
+	cpuPrevTotal uint64
+	cpuValue     float64
+
+	statusMu      sync.Mutex
+	statusCache   SystemStatus
+	statusExpires time.Time
+
+	servicesMu      sync.Mutex
+	servicesCache   []ServiceState
+	servicesExpires time.Time
+
+	appInfoMu      sync.Mutex
+	appInfoCache   AppInfo
+	appInfoExpires time.Time
 }
 
 func main() {
@@ -115,6 +133,7 @@ func (a *Agent) serve() error {
 
 	mux := http.NewServeMux()
 	a.routes(mux)
+	go a.cpuSampler()
 
 	srv := &http.Server{
 		Handler:           a.authMiddleware(mux),

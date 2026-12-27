@@ -69,14 +69,16 @@ async function handleNavigation(request) {
     }
     return response;
   } catch (error) {
-    const offline = await caches.match(OFFLINE_URL);
-    if (offline) {
-      return offline;
+    // Csak valódi offline állapotban mutassuk az offline oldalt. Tanúsítvány- vagy
+    // szerverhibánál a fetch hibáját továbbdobjuk, hogy a böngésző saját
+    // tanúsítvány-figyelmeztetése / hibaoldala jelenjen meg, ne az offline kártya.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const offline = await caches.match(OFFLINE_URL);
+      if (offline) {
+        return offline;
+      }
     }
-    return new Response('Nincs internetkapcsolat.', {
-      status: 503,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-    });
+    throw error;
   }
 }
 

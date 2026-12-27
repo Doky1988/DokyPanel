@@ -131,6 +131,17 @@ type AppInfo struct {
 	Certbot    string            `json:"certbot"`
 }
 
+// packageVersionCached uses the shared 10-minute VersionCache for packages that
+// are already tracked there (services and PHP), avoiding repeated dpkg-query runs.
+func (a *Agent) packageVersionCached(pkg string) string {
+	if a != nil && a.cache != nil {
+		if v := normalizeAppVersion(a.cache.packageVersion(pkg)); v != "" {
+			return v
+		}
+	}
+	return appPackageVersion(pkg)
+}
+
 func collectAppInfo(a *Agent) AppInfo {
 	php := map[string]string{}
 	if a != nil && a.cache != nil {
@@ -140,28 +151,47 @@ func collectAppInfo(a *Agent) AppInfo {
 			}
 		}
 	}
+	pkg := func(name string) string {
+		if a != nil {
+			return a.packageVersionCached(name)
+		}
+		return appPackageVersion(name)
+	}
 	pma := phpMyAdminInstalledVersion()
 	return AppInfo{
 		OS:         readOSRelease(),
 		Arch:       runtime.GOARCH,
 		Kernel:     cleanKernelVersion(readKernel()),
-		Apache:     appPackageVersion("apache2"),
-		Bind:       appPackageVersion("bind9"),
+		Apache:     pkg("apache2"),
+		Bind:       pkg("bind9"),
 		PHP:        php,
 		DefaultPHP: defaultPHPVersion(a),
-		MariaDB:    appPackageVersion("mariadb-server"),
-		ProFTPD:    appPackageVersion("proftpd-core"),
-		Postfix:    appPackageVersion("postfix"),
-		Dovecot:    appPackageVersion("dovecot-core"),
-		Rspamd:     appPackageVersion("rspamd"),
-		ClamAV:     appPackageVersion("clamav-daemon"),
+		MariaDB:    pkg("mariadb-server"),
+		ProFTPD:    pkg("proftpd-core"),
+		Postfix:    pkg("postfix"),
+		Dovecot:    pkg("dovecot-core"),
+		Rspamd:     pkg("rspamd"),
+		ClamAV:     pkg("clamav-daemon"),
 		PhpMyAdmin: pma,
 		Roundcube:  roundcubeInstalledVersion(),
-		OpenSSL:    appPackageVersion("openssl"),
-		Curl:       appPackageVersion("curl"),
-		Redis:      appPackageVersion("redis-server"),
-		Certbot:    appPackageVersion("certbot"),
+		OpenSSL:    pkg("openssl"),
+		Curl:       pkg("curl"),
+		Redis:      pkg("redis-server"),
+		Certbot:    pkg("certbot"),
 	}
+}
+
+// cachedAppInfo caches the installed application versions for 5 minutes.
+func (a *Agent) cachedAppInfo() AppInfo {
+	a.appInfoMu.Lock()
+	defer a.appInfoMu.Unlock()
+	if time.Now().Before(a.appInfoExpires) {
+		return a.appInfoCache
+	}
+	info := collectAppInfo(a)
+	a.appInfoCache = info
+	a.appInfoExpires = time.Now().Add(5 * time.Minute)
+	return info
 }
 
 // handleAppInfo returns the installed versions of the server software shown in
@@ -171,5 +201,5 @@ func (a *Agent) handleAppInfo(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "info": collectAppInfo(a)})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "info": a.cachedAppInfo()})
 }

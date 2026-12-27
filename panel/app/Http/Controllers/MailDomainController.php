@@ -36,7 +36,7 @@ class MailDomainController extends Controller
     {
         $serverIp = '';
         try {
-            $serverIp = (string) ($agent->status()['host']['public_ipv4'] ?? '');
+            $serverIp = (string) ($agent->statusCached()['host']['public_ipv4'] ?? '');
         } catch (AgentException $e) {
         }
 
@@ -95,7 +95,7 @@ class MailDomainController extends Controller
 
         $serverIp = '';
         try {
-            $serverIp = (string) ($agent->status()['host']['public_ipv4'] ?? '');
+            $serverIp = (string) ($agent->statusCached()['host']['public_ipv4'] ?? '');
         } catch (AgentException $e) {
         }
 

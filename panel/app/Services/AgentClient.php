@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -75,9 +76,30 @@ class AgentClient
         return $this->request('GET', '/v1/status', [], 15);
     }
 
+    public function statusCached(int $ttl = 15): array
+    {
+        return Cache::remember('dokypanel.agent.status', $ttl, fn () => $this->status());
+    }
+
     public function appInfo(): array
     {
         return $this->request('GET', '/v1/app-info', [], 15);
+    }
+
+    public function appInfoCached(int $ttl = 300): array
+    {
+        return Cache::remember('dokypanel.agent.appinfo', $ttl, fn () => $this->appInfo());
+    }
+
+    public static function forgetStatusCache(): void
+    {
+        Cache::forget('dokypanel.agent.status');
+        Cache::forget('dokypanel.topbar');
+    }
+
+    public static function forgetTopbarCache(): void
+    {
+        Cache::forget('dokypanel.topbar');
     }
 
     public function services(): array
@@ -258,6 +280,11 @@ class AgentClient
         return $this->request('GET', '/v1/system/phpmyadmin', [], 40);
     }
 
+    public function phpMyAdminInfoCached(int $ttl = 600): array
+    {
+        return Cache::remember('dokypanel.agent.pma', $ttl, fn () => $this->phpMyAdminInfo());
+    }
+
     public function phpMyAdminUpdateStart(): array
     {
         return $this->request('POST', '/v1/system/phpmyadmin/update', [], 30);
@@ -268,6 +295,11 @@ class AgentClient
         return $this->request('GET', '/v1/system/roundcube', [], 40);
     }
 
+    public function roundcubeInfoCached(int $ttl = 600): array
+    {
+        return Cache::remember('dokypanel.agent.roundcube', $ttl, fn () => $this->roundcubeInfo());
+    }
+
     public function roundcubeUpdateStart(): array
     {
         return $this->request('POST', '/v1/system/roundcube/update', [], 30);
@@ -276,6 +308,11 @@ class AgentClient
     public function panelInfo(): array
     {
         return $this->request('GET', '/v1/system/panel', [], 40);
+    }
+
+    public function panelInfoCached(int $ttl = 600): array
+    {
+        return Cache::remember('dokypanel.agent.panel', $ttl, fn () => $this->panelInfo());
     }
 
     public function panelUpdateStart(): array

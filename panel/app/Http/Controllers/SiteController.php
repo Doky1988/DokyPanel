@@ -42,7 +42,7 @@ class SiteController extends Controller
     private function serverIp(AgentClient $agent): string
     {
         try {
-            return (string) ($agent->status()['host']['public_ipv4'] ?? '');
+            return (string) ($agent->statusCached()['host']['public_ipv4'] ?? '');
         } catch (AgentException $e) {
             return '';
         }
@@ -196,7 +196,7 @@ class SiteController extends Controller
     private function issueCertificate(Site $site, AgentClient $agent): array
     {
         try {
-            $status = $agent->status();
+            $status = $agent->statusCached();
             $ip = (string) ($status['host']['public_ipv4'] ?? '');
         } catch (AgentException $e) {
             return [false, $e->getMessage()];
@@ -232,6 +232,7 @@ class SiteController extends Controller
 
         $site->ssl = true;
         $site->save();
+        AgentClient::forgetTopbarCache();
 
         return [true, 'A tanúsítvány elkészült.'];
     }

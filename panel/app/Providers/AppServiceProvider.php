@@ -24,10 +24,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // A topbar adatait a layout és a Beállítások oldal is használja (agent állapota).
         View::composer(['layouts.app', 'settings.index'], function ($view) {
-            $topbar = Cache::remember('dokypanel.topbar', 10, function () {
+            $topbar = Cache::remember('dokypanel.topbar', 30, function () {
                 try {
                     $agent = app(AgentClient::class);
-                    $status = $agent->status();
+                    $status = $agent->statusCached();
                     $services = $status['services'] ?? [];
                     $certCount = count($agent->certs()['certs'] ?? []);
 

@@ -32,6 +32,7 @@ class SettingsAgentStatusTest extends TestCase
     public function test_settings_page_shows_the_real_agent_state_from_the_topbar_data(): void
     {
         Cache::forget('dokypanel.topbar');
+        Cache::forget('dokypanel.agent.status');
 
         $this->actingAs($this->user)->get('/beallitasok')->assertOk()
             ->assertSee('Agent állapota')
@@ -42,6 +43,7 @@ class SettingsAgentStatusTest extends TestCase
         // Ha az agent tényleg nem érhető el, a Beállítások oldal és a fejléc is jelzi.
         $this->agent->failStatus = true;
         Cache::forget('dokypanel.topbar');
+        Cache::forget('dokypanel.agent.status');
 
         $this->actingAs($this->user)->get('/beallitasok')->assertOk()
             ->assertSee('Agent állapota')

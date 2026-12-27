@@ -43,6 +43,8 @@ class ServiceController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        AgentClient::forgetStatusCache();
+
         if (! empty($result['ok'])) {
             AuditLogger::log('service.'.$action, $name, 'A szolgáltatás állapota: '.($result['state']['state'] ?? '?'));
 

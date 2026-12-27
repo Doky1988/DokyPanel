@@ -44,7 +44,7 @@ class SystemController extends Controller
                 $job = null;
             }
             $data['check'] = $agent->systemCheck();
-            $data['status'] = $agent->status();
+            $data['status'] = $agent->statusCached();
             $data['certs'] = $agent->certs()['certs'] ?? [];
             $data['queue'] = (int) ($agent->mailStatus()['queue'] ?? 0);
         } catch (AgentException $e) {

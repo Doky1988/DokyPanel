@@ -153,6 +153,19 @@ class DashboardAppsTest extends TestCase
             ->assertSee('<div class="card-title"><svg class="ic"><use href="#i-shield-check"></use></svg>Tanúsítványok</div>', false);
     }
 
+    public function test_dashboard_uses_one_balanced_grid_with_stacked_left_cards(): void
+    {
+        $html = $this->actingAs($this->user)->get('/')->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($html, 'class="grid-main"'));
+        $this->assertSame(2, substr_count($html, '<div class="stack">'));
+        $this->assertStringContainsString('class="kpi-foot">MariaDB 11.8.9</div>', $html);
+        $this->assertMatchesRegularExpression(
+            '/<div class="grid-main">\s*<div class="stack">.*?Rendszer terhelés.*?Legutóbbi műveletek.*?Tanúsítványok.*?<\/div>\s*<div class="stack">.*?Alkalmazások.*?<\/div>\s*<\/div>/s',
+            $html
+        );
+    }
+
     public function test_services_page_remains_unchanged(): void
     {
         $this->actingAs($this->user)->get('/szolgaltatasok')->assertOk()

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -81,18 +82,49 @@ func serviceState(s ServiceDef) ServiceState {
 	return st
 }
 
+// collectServices lekérdezi az összes kezelt szolgáltatás állapotát párhuzamosan,
+// és rövid ideig cache-eli, hogy a status és a szolgáltatáslista ne hívja többször.
+func (a *Agent) collectServices() []ServiceState {
+	a.servicesMu.Lock()
+	defer a.servicesMu.Unlock()
+	if time.Now().Before(a.servicesExpires) && a.servicesCache != nil {
+		return a.servicesCache
+	}
+	out := make([]ServiceState, len(a.svcs))
+	var wg sync.WaitGroup
+	for i, s := range a.svcs {
+		wg.Add(1)
+		go func(idx int, def ServiceDef) {
+			defer wg.Done()
+			out[idx] = serviceState(def)
+		}(i, s)
+	}
+	wg.Wait()
+	if a.cache != nil {
+		for i, s := range a.svcs {
+			out[i].Version = a.cache.packageVersion(s.Pkg)
+		}
+	}
+	a.servicesCache = out
+	a.servicesExpires = time.Now().Add(2 * time.Second)
+	return out
+}
+
+func (a *Agent) invalidateCaches() {
+	a.servicesMu.Lock()
+	a.servicesExpires = time.Time{}
+	a.servicesMu.Unlock()
+	a.statusMu.Lock()
+	a.statusExpires = time.Time{}
+	a.statusMu.Unlock()
+}
+
 func (a *Agent) handleServices(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
 		return
 	}
-	out := make([]ServiceState, 0, len(a.svcs))
-	for _, s := range a.svcs {
-		st := serviceState(s)
-		st.Version = a.cache.packageVersion(s.Pkg)
-		out = append(out, st)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"services": out})
+	writeJSON(w, http.StatusOK, map[string]any{"services": a.collectServices()})
 }
 
 // handleServiceAction handles POST /v1/services/{name}/{action}
@@ -127,8 +159,11 @@ func (a *Agent) handleServiceAction(w http.ResponseWriter, r *http.Request) {
 	a.logger.Printf("service action: %s %s", action, name)
 	start := time.Now()
 	out, err := runCmdLimited(timeout, 4096, "systemctl", action, name)
+	a.invalidateCaches()
 	st := serviceState(svc)
-	st.Version = a.cache.packageVersion(svc.Pkg)
+	if a.cache != nil {
+		st.Version = a.cache.packageVersion(svc.Pkg)
+	}
 
 	resp := map[string]any{
 		"service":     name,

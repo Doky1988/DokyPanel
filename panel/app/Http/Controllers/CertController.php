@@ -38,6 +38,9 @@ class CertController extends Controller
         }
 
         AuditLogger::log('cert.renew', $name, $ok ? 'Sikeres' : 'Sikertelen');
+        if ($ok) {
+            AgentClient::forgetTopbarCache();
+        }
 
         return $ok
             ? back()->with('success', 'A(z) '.$name.' tanúsítványa érvényes és naprakész (ha lejárt volna, megújult).')

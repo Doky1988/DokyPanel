@@ -207,18 +207,22 @@ func cpuTimes() (idle, total uint64, ok bool) {
 	return 0, 0, false
 }
 
-func cpuPercent() float64 {
-	i1, t1, ok1 := cpuTimes()
-	if !ok1 {
+// cpuPercent számolja a CPU-terhelést az előző /proc/stat minta óta eltelt
+// intervallumra. Nem vár (nincs sleep) a kérés kiszolgálásában.
+func (a *Agent) cpuPercent() float64 {
+	idle, total, ok := cpuTimes()
+	if !ok {
 		return 0
 	}
-	time.Sleep(200 * time.Millisecond)
-	i2, t2, ok2 := cpuTimes()
-	if !ok2 || t2 <= t1 {
-		return 0
+	a.cpuMu.Lock()
+	defer a.cpuMu.Unlock()
+	if a.cpuPrevTotal == 0 || total <= a.cpuPrevTotal {
+		a.cpuPrevIdle = idle
+		a.cpuPrevTotal = total
+		return a.cpuValue
 	}
-	dt := float64(t2 - t1)
-	di := float64(i2 - i1)
+	dt := float64(total - a.cpuPrevTotal)
+	di := float64(idle - a.cpuPrevIdle)
 	p := (1 - di/dt) * 100
 	if p < 0 {
 		p = 0
@@ -226,7 +230,21 @@ func cpuPercent() float64 {
 	if p > 100 {
 		p = 100
 	}
-	return round1(p)
+	a.cpuPrevIdle = idle
+	a.cpuPrevTotal = total
+	a.cpuValue = round1(p)
+	return a.cpuValue
+}
+
+// cpuSampler frissíti a CPU-terhelést a háttérben, hogy az első státuszkérés
+// is már valós értéket mutasson, és a státusz ne végezzen késleltető mérést.
+func (a *Agent) cpuSampler() {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	a.cpuPercent()
+	for range ticker.C {
+		a.cpuPercent()
+	}
 }
 
 func round1(v float64) float64 {
@@ -325,13 +343,10 @@ func (a *Agent) collectStatus() SystemStatus {
 		si.Used = si.Total - mem["SwapFree"]
 	}
 
-	svcs := make([]ServiceState, 0, len(a.svcs))
-	for _, s := range a.svcs {
-		st := serviceState(s)
-		st.Version = a.cache.packageVersion(s.Pkg)
-		svcs = append(svcs, st)
+	php := map[string]string{}
+	if a.cache != nil {
+		php = a.cache.phpVersions()
 	}
-
 	return SystemStatus{
 		Host: HostInfo{
 			Hostname:   hostname,
@@ -343,14 +358,28 @@ func (a *Agent) collectStatus() SystemStatus {
 			Time:       time.Now().Format(time.RFC3339),
 			PublicIPv4: publicIPv4(),
 		},
-		CPU:      cpuPercent(),
+		CPU:      a.cpuPercent(),
 		Memory:   mi,
 		Swap:     si,
 		Disk:     readDisk("/"),
 		Net:      readNet(),
-		Services: svcs,
-		PHP:      a.cache.phpVersions(),
+		Services: a.collectServices(),
+		PHP:      php,
 	}
+}
+
+// collectStatusCached rövid ideig cache-eli a teljes státuszt, hogy az ugyanabban
+// a kérésben (topbar + dashboard) vagy gyors oldalváltásoknál ne fusson többször.
+func (a *Agent) collectStatusCached() SystemStatus {
+	a.statusMu.Lock()
+	defer a.statusMu.Unlock()
+	if time.Now().Before(a.statusExpires) {
+		return a.statusCache
+	}
+	st := a.collectStatus()
+	a.statusCache = st
+	a.statusExpires = time.Now().Add(2 * time.Second)
+	return st
 }
 
 func (a *Agent) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -358,7 +387,7 @@ func (a *Agent) handleStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
 		return
 	}
-	writeJSON(w, http.StatusOK, a.collectStatus())
+	writeJSON(w, http.StatusOK, a.collectStatusCached())
 }
 
 // currentUser is a small helper used for diagnostics.

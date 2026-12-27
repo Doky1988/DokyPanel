@@ -114,6 +114,18 @@ EOF
         </FilesMatch>
     </Directory>
 
+    # A CSS/JS/ikonok hosszan cache-elhetők: az URL-ben lévő ?v=filemtime
+    # automatikusan új verziót ad frissítéskor. A sw.js és a manifest kivétel
+    # (azokat a fenti mod_headers szabály no-cache-sel kezeli).
+    <IfModule mod_headers.c>
+        <LocationMatch "^/(css|js|pwa)/">
+            Header set Cache-Control "public, max-age=2592000"
+        </LocationMatch>
+        <FilesMatch "\.(?:svg|ico|png)$">
+            Header set Cache-Control "public, max-age=2592000"
+        </FilesMatch>
+    </IfModule>
+
     TraceEnable off
     ServerSignature Off
 

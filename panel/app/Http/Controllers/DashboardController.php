@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Database;
+use App\Models\MailDomain;
 use App\Models\MailMailbox;
 use App\Models\MetricSample;
 use App\Models\Site;
@@ -21,7 +22,7 @@ class DashboardController extends Controller
         $agentError = null;
 
         try {
-            $status = $agent->status();
+            $status = $agent->statusCached();
             $certs = $agent->certs()['certs'] ?? [];
         } catch (AgentException $e) {
             $agentError = $e->getMessage();
@@ -41,22 +42,22 @@ class DashboardController extends Controller
         $panelUpdate = false;
         if ($agentError === null) {
             try {
-                $appInfo = $agent->appInfo()['info'] ?? [];
+                $appInfo = $agent->appInfoCached()['info'] ?? [];
             } catch (AgentException $e) {
                 $appInfo = [];
             }
             try {
-                $pmaUpdate = ! empty($agent->phpMyAdminInfo()['can_update']);
+                $pmaUpdate = ! empty($agent->phpMyAdminInfoCached()['can_update']);
             } catch (AgentException $e) {
                 $pmaUpdate = false;
             }
             try {
-                $rcUpdate = ! empty($agent->roundcubeInfo()['can_update']);
+                $rcUpdate = ! empty($agent->roundcubeInfoCached()['can_update']);
             } catch (AgentException $e) {
                 $rcUpdate = false;
             }
             try {
-                $panelUpdate = ! empty($agent->panelInfo()['update_available']);
+                $panelUpdate = ! empty($agent->panelInfoCached()['update_available']);
             } catch (AgentException $e) {
                 $panelUpdate = false;
             }
@@ -76,10 +77,12 @@ class DashboardController extends Controller
             'chart' => $chart,
             'certs' => $expiring,
             'appRows' => $appRows,
+            'mariadbVersion' => trim((string) ($appInfo['mariadb'] ?? '')),
             'kpi' => [
                 'sites' => Site::count(),
                 'sites_active' => Site::where('enabled', true)->count(),
                 'mailboxes' => MailMailbox::count(),
+                'mail_domains' => MailDomain::count(),
                 'databases' => Database::count(),
                 'certs' => count($certs),
             ],

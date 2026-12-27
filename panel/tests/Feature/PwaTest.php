@@ -111,6 +111,9 @@ class PwaTest extends TestCase
         // Az átirányított (pl. /login) választ tiszta Response-ba kell csomagolni, különben a böngésző ERR_FAILED-del elutasítja.
         $this->assertStringContainsString('response.redirected', $navigation);
         $this->assertStringContainsString('new Response(body', $navigation);
+        // Önaláírt tanúsítvány / szerverhiba esetén ne az offline oldalt mutassa, hanem a böngésző hibáját.
+        $this->assertStringContainsString('navigator.onLine === false', $navigation);
+        $this->assertStringContainsString('throw error;', $navigation);
 
         $offline = public_path('offline.html');
         $this->assertFileExists($offline);
@@ -154,5 +157,6 @@ class PwaTest extends TestCase
         $this->assertStringContainsString('Header set Cache-Control "no-cache, no-store, must-revalidate"', $vhost);
         $this->assertStringContainsString('Header set Service-Worker-Allowed "/"', $vhost);
         $this->assertStringContainsString('<Files "manifest.webmanifest">', $vhost);
+        $this->assertStringContainsString('Header set Cache-Control "public, max-age=2592000"', $vhost);
     }
 }

@@ -44,7 +44,7 @@ class DnsController extends Controller
         }
 
         try {
-            $status = $agent->status();
+            $status = $agent->statusCached();
             $ip = (string) ($status['host']['public_ipv4'] ?? '');
         } catch (AgentException $e) {
             return back()->withInput()->with('error', $e->getMessage());

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\MailDomain;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 
 class MailDns
@@ -38,6 +39,16 @@ class MailDns
      * @return array{mx: bool, spf: bool, dmarc: bool, dkim: bool, ptr: bool}
      */
     public static function check(MailDomain $d, string $serverIp): array
+    {
+        $cacheKey = 'dokypanel.maildns.'.($d->id ?? 'new').'.'.strtolower($d->domain).'.'.$serverIp;
+
+        return Cache::remember($cacheKey, 300, fn (): array => self::checkUncached($d, $serverIp));
+    }
+
+    /**
+     * @return array{mx: bool, spf: bool, dmarc: bool, dkim: bool, ptr: bool}
+     */
+    private static function checkUncached(MailDomain $d, string $serverIp): array
     {
         $mailHost = strtolower($d->mailHost());
         $hostname = strtolower((string) config('dokypanel.server_hostname'));
