@@ -40,6 +40,9 @@ func (a *Agent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/mail/mailbox/delete", a.handleMailboxDelete)
 	mux.HandleFunc("/v1/mail/status", a.handleMailStatus)
 
+	// phpMyAdmin signon session ownership handover
+	mux.HandleFunc("/v1/pma/session-owner", a.handlePmaSessionOwner)
+
 	// Operations (M3)
 	mux.HandleFunc("/v1/backup/run", a.handleBackupRun)
 	mux.HandleFunc("/v1/backup/list", a.handleBackupList)

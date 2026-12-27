@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AgentClient;
+use App\Services\AgentException;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +14,7 @@ class PhpMyAdminController extends Controller
      * Single sign-on into phpMyAdmin: create the short-lived signon session that
      * phpMyAdmin's "signon" auth type reads (see /etc/phpmyadmin/config.inc.php).
      */
-    public function sso(Request $request): RedirectResponse
+    public function sso(Request $request, AgentClient $agent): RedirectResponse
     {
         $envFile = (string) config('dokypanel.pma_env');
         $vars = [];
@@ -70,6 +72,11 @@ class PhpMyAdminController extends Controller
             return redirect()->route('databases.index')->with('error', 'A phpMyAdmin egyszeri bejelentkezési session fájl nem jött létre a megosztott session könyvtárban ('.$sessionDir.').');
         }
         @chmod($sessionFile, 0660);
+        try {
+            $agent->chownPmaSession($sessionId);
+        } catch (AgentException $e) {
+            return redirect()->route('databases.index')->with('error', 'A phpMyAdmin session tulajdonjogának átadása sikertelen: '.$e->getMessage());
+        }
 
         AuditLogger::log('phpmyadmin.open');
 

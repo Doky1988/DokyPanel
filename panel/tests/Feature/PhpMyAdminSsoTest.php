@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\AgentClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\FakeAgent;
 use Tests\TestCase;
 
 class PhpMyAdminSsoTest extends TestCase
@@ -22,6 +24,8 @@ class PhpMyAdminSsoTest extends TestCase
                 'dokypanel.pma_env' => $envFile,
                 'dokypanel.pma_session_path' => $dir,
             ]);
+            $agent = new FakeAgent;
+            $this->app->instance(AgentClient::class, $agent);
 
             $user = User::factory()->create();
             $this->actingAs($user)->get('/pma-sso')->assertRedirect('/phpmyadmin/index.php');
@@ -34,7 +38,15 @@ class PhpMyAdminSsoTest extends TestCase
             $this->assertStringContainsString('PMA_single_signon_host|'.serialize('127.0.0.1'), $data);
             $this->assertSame(0660, fileperms($files[0]) & 0777);
 
+            $sessionId = preg_replace('/^sess_/', '', basename($files[0]));
+            $this->assertContains(['chownPmaSession', $sessionId], $agent->calls);
             $this->assertDatabaseHas('audit_logs', ['action' => 'phpmyadmin.open']);
+
+            // Ha az agent nem tudja átadni a tulajdonjogot, ne csendes dashboard-átirányítás legyen.
+            $agent->failPmaSession = true;
+            $this->actingAs($user)->get('/pma-sso')
+                ->assertRedirect('/adatbazisok')
+                ->assertSessionHas('error');
         } finally {
             foreach (glob($dir.'/sess_*') ?: [] as $file) {
                 @unlink($file);

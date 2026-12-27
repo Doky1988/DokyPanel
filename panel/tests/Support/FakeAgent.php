@@ -198,6 +198,18 @@ class FakeAgent extends AgentClient
         return ['ok' => true, 'queue' => 0];
     }
 
+    public bool $failPmaSession = false;
+
+    public function chownPmaSession(string $sessionId): array
+    {
+        $this->calls[] = ['chownPmaSession', $sessionId];
+        if ($this->failPmaSession) {
+            throw new AgentException('a session fájl tulajdonjogának beállítása sikertelen');
+        }
+
+        return ['ok' => true];
+    }
+
     // ---------- M3 ----------
 
     public array $backups = [];

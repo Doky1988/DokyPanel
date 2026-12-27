@@ -207,6 +207,11 @@ class AgentClient
         return $this->request('GET', '/v1/mail/status', [], 15);
     }
 
+    public function chownPmaSession(string $sessionId): array
+    {
+        return $this->request('POST', '/v1/pma/session-owner', ['id' => $sessionId], 15);
+    }
+
     // ---------- M3: operations ----------
 
     public function backupRun(): array
