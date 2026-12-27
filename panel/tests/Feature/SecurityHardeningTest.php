@@ -117,9 +117,14 @@ class SecurityHardeningTest extends TestCase
     public function test_installer_keeps_useradd_home_creation(): void
     {
         $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $base = file_get_contents(base_path('../installer/lib/base.sh'));
 
         $this->assertStringContainsString('useradd --system --create-home --home-dir "$STATE_DIR"', $common);
         $this->assertStringNotContainsString('useradd --system --no-create-home --home-dir "$STATE_DIR"', $common);
+        $this->assertStringContainsString('mkdir -p "$(dirname "$LOG_FILE")" "$CONF_DIR" "$LOG_DIR"', $common);
+        $this->assertStringNotContainsString('"$CONF_DIR" "$STATE_DIR" "$LOG_DIR"', $common);
+        $this->assertStringContainsString('if [[ -d "$STATE_DIR" ]]; then', $common);
+        $this->assertStringContainsString('install -d -m 0750 -o root -g dokypanel "$CONF_DIR" "$STATE_DIR"', $base);
     }
 
     public function test_installer_has_ram_aware_tuning_and_smart_swap(): void

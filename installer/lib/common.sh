@@ -271,8 +271,14 @@ require_root() {
 }
 
 ensure_layout() {
-    mkdir -p "$(dirname "$LOG_FILE")" "$CONF_DIR" "$STATE_DIR" "$LOG_DIR" /run/dokypanel "$ACME_WEBROOT" /opt/dokypanel
-    chmod 0750 "$CONF_DIR" "$STATE_DIR" "$LOG_DIR"
+    # A $STATE_DIR-t szándékosan nem hozzuk létre itt: a dokypanel rendszerfelhasználó
+    # useradd --create-home-ja készíti el, így friss telepítésnél nincs "already exists"
+    # figyelmeztetés, meglévő könyvtárnál viszont továbbra is látszik.
+    mkdir -p "$(dirname "$LOG_FILE")" "$CONF_DIR" "$LOG_DIR" /run/dokypanel "$ACME_WEBROOT" /opt/dokypanel
+    chmod 0750 "$CONF_DIR" "$LOG_DIR"
+    if [[ -d "$STATE_DIR" ]]; then
+        chmod 0750 "$STATE_DIR"
+    fi
 }
 
 # run CMD... – run a command, append its output to the log, abort on failure.
