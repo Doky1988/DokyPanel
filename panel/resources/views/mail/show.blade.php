@@ -109,7 +109,7 @@
                         <td data-label="">
                             <div class="row-actions">
                                 <a class="icon-action" href="{{ route('mail.mailboxes.edit', [$domain, $mb]) }}" title="Szerkesztés" aria-label="Szerkesztés"><svg class="ic"><use href="#i-gear"></use></svg></a>
-                                <form method="POST" action="{{ route('mail.mailboxes.destroy', [$domain, $mb]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $mb->email }} postafiókot és az összes levelét? Ez nem visszavonható.">
+                                <form method="POST" action="{{ route('mail.mailboxes.destroy', [$domain, $mb]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $mb->email }} postafiókot, az összes levelét és a webmail-beállításait? Ez nem visszavonható.">
                                     @csrf
                                     @method('DELETE')
                                     <button class="icon-action" type="submit" title="Törlés" aria-label="Törlés"><svg class="ic"><use href="#i-stop"></use></svg></button>

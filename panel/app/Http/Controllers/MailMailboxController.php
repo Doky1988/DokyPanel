@@ -124,7 +124,7 @@ class MailMailboxController extends Controller
         $email = $mailbox->email;
 
         try {
-            $agent->deleteMailbox($email);
+            $res = $agent->deleteMailbox($email);
         } catch (AgentException $e) {
             return back()->with('error', 'A törlés sikertelen: '.$e->getMessage());
         }
@@ -132,6 +132,12 @@ class MailMailboxController extends Controller
         $mailbox->delete();
         AuditLogger::log('mail.mailbox.delete', $email);
 
-        return redirect()->route('mail.show', $mailDomain)->with('success', 'A(z) '.$email.' postafiók és a levelei törölve.');
+        $redirect = redirect()->route('mail.show', $mailDomain)
+            ->with('success', 'A(z) '.$email.' postafiók, a levelei és a webmail-beállításai törölve.');
+        if (! empty($res['warning'])) {
+            $redirect->with('warning', (string) $res['warning']);
+        }
+
+        return $redirect;
     }
 }

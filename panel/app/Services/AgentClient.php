@@ -214,6 +214,13 @@ class AgentClient
         ], 40);
     }
 
+    public function firewallUpdate(int $number, string $action, string $port, string $proto, string $from = ''): array
+    {
+        return $this->request('POST', '/v1/firewall/update', [
+            'number' => $number, 'action' => $action, 'port' => $port, 'proto' => $proto, 'from' => $from,
+        ], 60);
+    }
+
     public function firewallDelete(int $number): array
     {
         return $this->request('POST', '/v1/firewall/delete', ['number' => $number], 40);

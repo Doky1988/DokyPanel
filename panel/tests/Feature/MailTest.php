@@ -203,7 +203,8 @@ class MailTest extends TestCase
 
         // deleting the mailbox removes the maildir through the agent
         $this->actingAs($this->user)->delete('/levelezes/'.$domain->id.'/postafiak/'.$mb->id)
-            ->assertRedirect('/levelezes/'.$domain->id);
+            ->assertRedirect('/levelezes/'.$domain->id)
+            ->assertSessionHas('success', 'A(z) admin@example.com postafiók, a levelei és a webmail-beállításai törölve.');
         $this->assertSame(0, MailMailbox::count());
         $this->assertSame(['deleteMailbox', 'admin@example.com'], end($this->agent->calls));
 
@@ -211,6 +212,22 @@ class MailTest extends TestCase
         $this->actingAs($this->user)->delete('/levelezes/'.$domain->id)->assertRedirect('/levelezes');
         $this->assertSame(0, MailDomain::count());
         $this->assertSame('deleteMailDomain', end($this->agent->calls)[0]);
+    }
+
+    public function test_mailbox_delete_shows_a_warning_when_webmail_cleanup_failed(): void
+    {
+        $domain = MailDomain::create(['domain' => 'example.com', 'dkim_selector' => 'dkim', 'dkim_public' => 'v=DKIM1; p=abc']);
+        $mb = MailMailbox::create([
+            'domain_id' => $domain->id, 'email' => 'admin@example.com', 'local_part' => 'admin',
+            'password_hash' => MailMailbox::hashPassword('valami-jelszo-1'), 'quota_mb' => 1024, 'active' => true,
+        ]);
+        $this->agent->mailboxWarning = 'A webmail-beállítások törlése nem sikerült (a postafiók és a levelei törölve).';
+
+        $this->actingAs($this->user)->delete('/levelezes/'.$domain->id.'/postafiak/'.$mb->id)
+            ->assertRedirect('/levelezes/'.$domain->id)
+            ->assertSessionHas('success')
+            ->assertSessionHas('warning', 'A webmail-beállítások törlése nem sikerült (a postafiók és a levelei törölve).');
+        $this->assertSame(0, MailMailbox::count());
     }
 
     public function test_required_dns_records(): void

@@ -46,6 +46,7 @@ func (a *Agent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/backup/restore", a.handleBackupRestore)
 	mux.HandleFunc("/v1/firewall", a.handleFirewallList)
 	mux.HandleFunc("/v1/firewall/add", a.handleFirewallAdd)
+	mux.HandleFunc("/v1/firewall/update", a.handleFirewallUpdate)
 	mux.HandleFunc("/v1/firewall/delete", a.handleFirewallDelete)
 	mux.HandleFunc("/v1/system/check", a.handleSystemCheck)
 	mux.HandleFunc("/v1/system/job", a.handleJobStatus)

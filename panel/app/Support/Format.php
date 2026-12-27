@@ -122,6 +122,10 @@ class Format
             'system.reboot' => 'Szerver újraindítása',
             'system.maintenance.config' => 'Karbantartási beállítások mentése',
             'system.maintenance.run' => 'Karbantartás futtatása',
+            'firewall.add' => 'Tűzfalszabály hozzáadása',
+            'firewall.update' => 'Tűzfalszabály módosítása',
+            'firewall.delete' => 'Tűzfalszabály törlése',
+            'mail.mailbox.delete' => 'Postafiók törlése',
             default => $action,
         };
     }
@@ -136,6 +140,7 @@ class Format
             str_starts_with($action, 'settings.') => 'i-sliders',
             str_starts_with($action, 'site.') => 'i-globe',
             str_starts_with($action, 'mail.') => 'i-mail',
+            str_starts_with($action, 'firewall.') => 'i-firewall',
             str_starts_with($action, 'dns.') => 'i-dns',
             str_starts_with($action, 'db.') => 'i-database',
             str_starts_with($action, 'ftp.') => 'i-folder',

@@ -149,11 +149,17 @@ class FakeAgent extends AgentClient
         return ['ok' => true];
     }
 
+    public string $mailboxWarning = '';
+
     public function deleteMailbox(string $email): array
     {
         $this->calls[] = ['deleteMailbox', $email];
+        $res = ['ok' => true];
+        if ($this->mailboxWarning !== '') {
+            $res['warning'] = $this->mailboxWarning;
+        }
 
-        return ['ok' => true];
+        return $res;
     }
 
     public function mailStatus(): array
@@ -166,8 +172,8 @@ class FakeAgent extends AgentClient
     public array $backups = [];
 
     public array $fwRules = [
-        ['number' => 1, 'to' => '22/tcp', 'action' => 'ALLOW IN', 'from' => 'Anywhere', 'protected' => true],
-        ['number' => 2, 'to' => '443/tcp', 'action' => 'ALLOW IN', 'from' => 'Anywhere', 'protected' => false],
+        ['number' => 1, 'to' => '22/tcp', 'action' => 'ALLOW IN', 'from' => 'Anywhere', 'protected' => true, 'editable' => false, 'ipv6' => false, 'mode' => 'allow', 'port' => '22', 'proto' => 'tcp', 'source' => ''],
+        ['number' => 2, 'to' => '443/tcp', 'action' => 'ALLOW IN', 'from' => 'Anywhere', 'protected' => false, 'editable' => true, 'ipv6' => false, 'mode' => 'allow', 'port' => '443', 'proto' => 'tcp', 'source' => ''],
     ];
 
     public function backupList(): array
@@ -220,6 +226,40 @@ class FakeAgent extends AgentClient
         $this->calls[] = ['firewallAdd', $action, $port, $proto, $from];
 
         return ['ok' => true];
+    }
+
+    public function firewallUpdate(int $number, string $action, string $port, string $proto, string $from = ''): array
+    {
+        if ($action === 'deny' && in_array($port, ['22', '22:23'], true)) {
+            throw new AgentException('az SSH portjának (22) tiltása nem engedélyezett');
+        }
+        foreach ($this->fwRules as $i => $r) {
+            if ($r['number'] !== $number) {
+                continue;
+            }
+            if (! empty($r['protected'])) {
+                throw new AgentException('az SSH-t mindenhonnan engedélyező szabály nem szerkeszthető a panelről');
+            }
+            if (isset($r['editable']) && empty($r['editable'])) {
+                throw new AgentException('ez a szabály a panelen nem szerkeszthető');
+            }
+            if (($r['mode'] ?? '') === $action && ($r['port'] ?? '') === $port && ($r['proto'] ?? '') === $proto && ($r['source'] ?? '') === $from) {
+                return ['ok' => true, 'unchanged' => true];
+            }
+            $this->calls[] = ['firewallUpdate', $number, $action, $port, $proto, $from];
+            $this->fwRules[$i] = array_merge($r, [
+                'to' => $port.'/'.$proto,
+                'action' => strtoupper($action).' IN',
+                'from' => $from !== '' ? $from : 'Anywhere',
+                'mode' => $action,
+                'port' => $port,
+                'proto' => $proto,
+                'source' => $from,
+            ]);
+
+            return ['ok' => true, 'unchanged' => false];
+        }
+        throw new AgentException('a szabály nem található');
     }
 
     public function firewallDelete(int $number): array

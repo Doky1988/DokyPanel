@@ -347,8 +347,30 @@ func (a *Agent) handleMailSieveApply(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// handleMailboxDelete removes the Maildir of a single mailbox (called after the
-// panel removed the mailbox from the database).
+func mailboxWebmailDeleteSQL(email string) string {
+	escaped := strings.ReplaceAll(email, "'", "''")
+	return "DELETE FROM dokypanel_webmail.users WHERE username = '" + escaped + "';"
+}
+
+// deleteMailboxData removes the Maildir of a mailbox and its Roundcube profile
+// row. A failure of the webmail cleanup does not undo the deletion; it is
+// reported as a warning for the panel instead.
+func deleteMailboxData(baseDir, email string, removeAll func(string) error, execSQL func(string, time.Duration) (string, error)) string {
+	parts := strings.SplitN(email, "@", 2)
+	if len(parts) == 2 {
+		home := filepath.Clean(filepath.Join(baseDir, parts[1], parts[0]))
+		if strings.HasPrefix(home, filepath.Clean(baseDir)+string(os.PathSeparator)) {
+			_ = removeAll(home)
+		}
+	}
+	if _, err := execSQL(mailboxWebmailDeleteSQL(email), 10*time.Second); err != nil {
+		return "A webmail-beállítások törlése nem sikerült (a postafiók és a levelei törölve)."
+	}
+	return ""
+}
+
+// handleMailboxDelete removes the Maildir and webmail profile of a single
+// mailbox (called after the panel removed the mailbox from the database).
 func (a *Agent) handleMailboxDelete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -366,13 +388,17 @@ func (a *Agent) handleMailboxDelete(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "érvénytelen e-mail cím")
 		return
 	}
-	parts := strings.SplitN(req.Email, "@", 2)
-	home := filepath.Join(mailBaseDir, parts[1], parts[0])
-	if strings.HasPrefix(home, mailBaseDir+"/") {
-		_ = os.RemoveAll(home)
+	warning := deleteMailboxData(mailBaseDir, req.Email, os.RemoveAll, runSQL)
+	if warning != "" {
+		a.logger.Printf("mailbox delete: %s (webmail profile cleanup failed)", req.Email)
+	} else {
+		a.logger.Printf("mailbox delete: %s", req.Email)
 	}
-	a.logger.Printf("mailbox delete: %s", req.Email)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	resp := map[string]any{"ok": true}
+	if warning != "" {
+		resp["warning"] = warning
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (a *Agent) handleMailStatus(w http.ResponseWriter, r *http.Request) {

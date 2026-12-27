@@ -13,7 +13,7 @@
 <div class="alert info">
     <svg class="ic"><use href="#i-lock"></use></svg>
     <div>
-        A tűzfal a panelről nem kapcsolható ki, és az SSH portját (<strong>{{ $sshPort }}/tcp</strong>) mindenhonnan engedélyező szabály nem törölhető, illetve az SSH portjára nem vehető fel tiltó szabály – így nem lehet kizárni magunkat a szerverről.
+        A tűzfal a panelről nem kapcsolható ki, és az SSH portját (<strong>{{ $sshPort }}/tcp</strong>) mindenhonnan engedélyező szabály nem törölhető és nem szerkeszthető, illetve az SSH portjára nem vehető fel tiltó szabály – így nem lehet kizárni magunkat a szerverről. A fogaskerék gombbal a szabály szerkeszthető (az IPv6-os párjával együtt cserélődik).
     </div>
 </div>
 
@@ -43,8 +43,11 @@
                         <td data-label="">
                             <div class="row-actions">
                                 @if (! empty($r['protected']))
-                                    <span class="badge green" title="Az SSH hozzáférést védő szabály nem törölhető"><svg class="ic"><use href="#i-lock"></use></svg>Védett</span>
+                                    <span class="badge green" title="Az SSH hozzáférést védő szabály nem törölhető és nem szerkeszthető"><svg class="ic"><use href="#i-lock"></use></svg>Védett</span>
                                 @else
+                                    @if (! empty($r['editable']))
+                                        <a class="icon-action" href="{{ route('firewall.edit', $r['number']) }}" title="Szabály szerkesztése" aria-label="Szabály szerkesztése"><svg class="ic"><use href="#i-gear"></use></svg></a>
+                                    @endif
                                     <form method="POST" action="{{ route('firewall.destroy', $r['number']) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $r['to'] }} ({{ $r['action'] }}, {{ $r['from'] }}) szabályt?">
                                         @csrf
                                         @method('DELETE')

@@ -127,6 +127,59 @@ class OperationsTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'firewall.add']);
     }
 
+    public function test_firewall_rule_can_be_edited_from_the_panel(): void
+    {
+        // szerkesztő űrlap előtöltve
+        $this->actingAs($this->user)->get('/tuzfal/2/szerkesztes')->assertOk()
+            ->assertSee('Szabály szerkesztése')
+            ->assertSee('value="443"', false)
+            ->assertSee('Módosítás mentése')
+            ->assertSee('Mégse');
+
+        // a védett SSH-szabály nem szerkeszthető
+        $this->actingAs($this->user)->get('/tuzfal/1/szerkesztes')
+            ->assertRedirect('/tuzfal')->assertSessionHas('error');
+        $this->actingAs($this->user)->from('/tuzfal')->put('/tuzfal/1', [
+            'action' => 'limit', 'port' => '22', 'proto' => 'tcp',
+        ])->assertSessionHas('error');
+        $this->assertEmpty(array_filter($this->agent->calls, fn ($c) => $c[0] === 'firewallUpdate'));
+
+        // hiányzó szabály
+        $this->actingAs($this->user)->get('/tuzfal/99/szerkesztes')
+            ->assertRedirect('/tuzfal')->assertSessionHas('error');
+
+        // sikeres módosítás (művelet, port és forrás)
+        $this->actingAs($this->user)->put('/tuzfal/2', [
+            'action' => 'limit', 'port' => '8443', 'proto' => 'tcp', 'from' => '203.0.113.0/24',
+        ])->assertRedirect('/tuzfal')->assertSessionHas('success');
+        $call = collect($this->agent->calls)->firstWhere(0, 'firewallUpdate');
+        $this->assertSame(['firewallUpdate', 2, 'limit', '8443', 'tcp', '203.0.113.0/24'], $call);
+        $this->assertSame('8443/tcp', $this->agent->fwRules[1]['to']);
+        $this->assertSame('LIMIT IN', $this->agent->fwRules[1]['action']);
+        $this->assertSame('203.0.113.0/24', $this->agent->fwRules[1]['from']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'firewall.update']);
+
+        // változatlan adatokkal mentés -> nincs módosítás
+        $this->actingAs($this->user)->put('/tuzfal/2', [
+            'action' => 'limit', 'port' => '8443', 'proto' => 'tcp', 'from' => '203.0.113.0/24',
+        ])->assertRedirect('/tuzfal')->assertSessionHas('success', 'A tűzfalszabály nem változott.');
+    }
+
+    public function test_firewall_rule_update_validates_input_and_refuses_bad_rules(): void
+    {
+        // hibás port -> validációs hiba, agent nem hívódik
+        $this->actingAs($this->user)->from('/tuzfal/2/szerkesztes')->put('/tuzfal/2', [
+            'action' => 'allow', 'port' => 'abc', 'proto' => 'tcp',
+        ])->assertSessionHasErrors('port');
+
+        // SSH tiltása -> agent elutasítja
+        $this->actingAs($this->user)->from('/tuzfal/2/szerkesztes')->put('/tuzfal/2', [
+            'action' => 'deny', 'port' => '22', 'proto' => 'tcp',
+        ])->assertSessionHas('error');
+        $this->assertSame('443/tcp', $this->agent->fwRules[1]['to']);
+        $this->assertEmpty(array_filter($this->agent->calls, fn ($c) => $c[0] === 'firewallUpdate'));
+    }
+
     // ---------- system health & logs ----------
 
     public function test_system_status_page_renders_the_security_checklist(): void

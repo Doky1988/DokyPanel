@@ -114,6 +114,8 @@ Route::middleware(['auth', '2fa'])->group(function () {
     // Firewall (M3)
     Route::get('/tuzfal', [FirewallController::class, 'index'])->name('firewall.index');
     Route::post('/tuzfal', [FirewallController::class, 'store'])->name('firewall.store');
+    Route::get('/tuzfal/{number}/szerkesztes', [FirewallController::class, 'edit'])->whereNumber('number')->name('firewall.edit');
+    Route::put('/tuzfal/{number}', [FirewallController::class, 'update'])->whereNumber('number')->name('firewall.update');
     Route::delete('/tuzfal/{number}', [FirewallController::class, 'destroy'])->whereNumber('number')->name('firewall.destroy');
 
     // System health & system logs (M3)
