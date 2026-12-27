@@ -89,7 +89,13 @@ print_thick_rule() { printf '  %s%s%s\n' "${C_TEAL_L}${C_BOLD}" "$THICK_RULE" "$
 
 print_kv() {
     local indent="$1" width="$2" label="$3" value="$4" color="${5:-$C_LIGHT}"
-    printf '%s%s%-*s%s %s%s%s\n' "$indent" "$C_MUTED" "$width" "$label" "$C_RESET" "$color" "$value" "$C_RESET"
+    local len pad
+    len="$(printf '%s' "$label" | LC_ALL=C.UTF-8 wc -m | tr -d '[:space:]')"
+    pad=$(( width - len ))
+    (( pad < 0 )) && pad=0
+    printf '%s%s%s%s' "$indent" "$C_MUTED" "$label" "$C_RESET"
+    printf '%*s' "$pad" ''
+    printf ' %s%s%s\n' "$color" "$value" "$C_RESET"
 }
 
 if [[ "${DOKYPANEL_BANNER_SHOWN:-0}" != "1" ]]; then

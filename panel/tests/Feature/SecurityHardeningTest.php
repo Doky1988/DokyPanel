@@ -107,6 +107,7 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('Telepítési adatok', $installer);
         $this->assertStringContainsString('DNS ellenőrzés', $installer);
         $this->assertStringContainsString('Panel címe:', $installer);
+        $this->assertStringContainsString('LC_ALL=C.UTF-8 wc -m', $installer);
         $this->assertStringContainsString('A szerver teljes hosztneve (FQDN)', $installer);
         $this->assertStringContainsString('Admin e-mail:', $installer);
         $this->assertStringContainsString('INITIAL_ADMIN_PASSWORD', file_get_contents(base_path('../installer/lib/panel.sh')));
