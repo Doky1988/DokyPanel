@@ -53,8 +53,11 @@ A telepítő csak akkor kérdez, ha a válasz nincs megadva:
 2. **A szerver hosztneve** (alapértelmezés: a gép hosztneve),
 3. **Kezdeti admin e-mail cím** (alapértelmezés: `admin@<szerver hosztnév>`).
 
-Utána végigfut az előellenőrzés (OS, internet, DNS és PTR figyelmeztetések), majd a hat szakasz:
-`base` → `stack` → `agent` → `panel` → `web` → `mail`.
+Utána végigfut az előellenőrzés (OS, internet, DNS és PTR figyelmeztetések), egy összegzés és
+megerősítő kérdés, majd a hat szakasz (`base` → `stack` → `agent` → `panel` → `web` → `mail`)
+számozott, színes kimenettel. A részletes napló: `/var/log/dokypanel/install.log`. A `--yes`
+kihagyja a megerősítést, a `--verbose` a parancsok kimenetét is a képernyőre írja, a `--no-color`
+(vagy `NO_COLOR=1`) kikapcsolja a színeket.
 
 ### Előre megadott válaszokkal
 

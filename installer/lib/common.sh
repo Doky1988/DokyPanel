@@ -3,6 +3,50 @@
 
 LOG_FILE="${LOG_FILE:-/var/log/dokypanel/install.log}"
 
+# Colors are used only on an interactive terminal (NO_COLOR / --no-color respected).
+if [[ -t 1 && -z "${NO_COLOR:-}" && "${DOKYPANEL_NO_COLOR:-0}" != "1" ]]; then
+    C_RESET=$'\033[0m'
+    C_BOLD=$'\033[1m'
+    C_DIM=$'\033[2m'
+    C_CYAN=$'\033[36m'
+    # A C_GREEN-t a dokypanel-install.sh használja.
+    # shellcheck disable=SC2034
+    C_GREEN=$'\033[32m'
+    C_YELLOW=$'\033[33m'
+    C_RED=$'\033[31m'
+else
+    C_RESET=""
+    C_BOLD=""
+    C_DIM=""
+    C_CYAN=""
+    # shellcheck disable=SC2034
+    C_GREEN=""
+    C_YELLOW=""
+    C_RED=""
+fi
+
+WARNINGS=()
+
+dokypanel_banner() {
+    local version="${1:-}"
+    version="${version#v}"
+    printf '%s%s' "$C_CYAN" "$C_BOLD"
+    printf '%s\n' \
+        '   ____        __         ____                  __' \
+        '  / __ \____  / /_  __  __/ __ \____ _____  ___  / /' \
+        ' / / / / __ \/ / / / / / / /_/ / __ `/ __ \/ _ \/ /' \
+        '/ /_/ / /_/ / / /_/ /_/ / ____/ /_/ / / / /  __/ /' \
+        '\____/ .___/_/\__, /\__, /_/    \__,_/_/ /_/\___/_/' \
+        '    /_/       /____//____/'
+    printf '%s\n' "$C_RESET"
+    printf '  %sDokyPanel telepítő%s' "$C_BOLD" "$C_RESET"
+    if [[ -n "$version" ]]; then
+        printf ' %s· v%s%s' "$C_DIM" "$version" "$C_RESET"
+    fi
+    printf ' %s· Debian 13 (trixie)%s\n' "$C_DIM" "$C_RESET"
+    printf '  %sMinden, amire egy szerverhez szükséged van%s\n\n' "$C_CYAN" "$C_RESET"
+}
+
 apply_defaults() {
     PANEL_HOST="${PANEL_HOST:-}"
     SERVER_HOSTNAME="${SERVER_HOSTNAME:-$(hostname -f 2>/dev/null || hostname)}"
@@ -42,9 +86,28 @@ ensure_selfsigned_cert() {
 
 _ts() { date '+%Y-%m-%d %H:%M:%S'; }
 
-log() { printf '\033[36m[%s] dokypanel:\033[0m %s\n' "$(_ts)" "$*" | tee -a "$LOG_FILE" 2>/dev/null || true; }
-warn() { printf '\033[33m[%s] dokypanel WARN:\033[0m %s\n' "$(_ts)" "$*" | tee -a "$LOG_FILE" >&2 2>/dev/null || true; }
-die() { printf '\033[31m[%s] dokypanel ERROR:\033[0m %s\n' "$(_ts)" "$*" | tee -a "$LOG_FILE" >&2 2>/dev/null || true; exit 1; }
+log() {
+    local msg="$*"
+    printf '[%s] %s\n' "$(_ts)" "$msg" >>"$LOG_FILE" 2>/dev/null || true
+    printf '  %s·%s %s\n' "$C_DIM" "$C_RESET" "$msg"
+}
+
+warn() {
+    local msg="$*"
+    WARNINGS+=("$msg")
+    printf '[%s] WARN: %s\n' "$(_ts)" "$msg" >>"$LOG_FILE" 2>/dev/null || true
+    printf '  %s! %s%s\n' "$C_YELLOW" "$msg" "$C_RESET" >&2
+}
+
+die() {
+    local msg="$*"
+    printf '[%s] ERROR: %s\n' "$(_ts)" "$msg" >>"$LOG_FILE" 2>/dev/null || true
+    printf '  %s✗ %s%s\n' "$C_RED" "$msg" "$C_RESET" >&2
+    if [[ -n "${LOG_FILE:-}" ]]; then
+        printf '  %sRészletek: %s%s\n' "$C_DIM" "$LOG_FILE" "$C_RESET" >&2
+    fi
+    exit 1
+}
 
 require_root() {
     [[ "$(id -u)" -eq 0 ]] || die "A telepítőt rootként kell futtatni."
@@ -60,8 +123,9 @@ run() {
     local out
     if ! out="$("$@" 2>&1)"; then
         printf '%s\n' "$out" >>"$LOG_FILE" 2>/dev/null || true
-        printf '\033[31m[%s] dokypanel ERROR:\033[0m parancs sikertelen: %s\n' "$(_ts)" "$*" >&2
+        printf '  %s✗ parancs sikertelen: %s%s\n' "$C_RED" "$*" "$C_RESET" >&2
         printf '%s\n' "$out" | tail -n 25 >&2
+        printf '  %sRészletek: %s%s\n' "$C_DIM" "$LOG_FILE" "$C_RESET" >&2
         exit 1
     fi
     if [[ -n "$out" ]]; then
@@ -69,8 +133,19 @@ run() {
     fi
 }
 
-# run_quiet CMD... – like run, but suppresses normal output.
+# run_quiet CMD... – like run, but suppresses normal output (--verbose streams it).
 run_quiet() {
+    if [[ "${DOKYPANEL_VERBOSE:-0}" == "1" ]]; then
+        local out
+        if ! out="$("$@" 2>&1)"; then
+            printf '%s\n' "$out" | tee -a "$LOG_FILE" >&2
+            die "parancs sikertelen: $* (részletek: $LOG_FILE)"
+        fi
+        if [[ -n "$out" ]]; then
+            printf '%s\n' "$out" | tee -a "$LOG_FILE"
+        fi
+        return 0
+    fi
     "$@" >>"$LOG_FILE" 2>&1 || die "parancs sikertelen: $* (részletek: $LOG_FILE)"
 }
 

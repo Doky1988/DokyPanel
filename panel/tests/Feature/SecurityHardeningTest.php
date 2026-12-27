@@ -83,4 +83,16 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('dig +short -x', $installer);
         $this->assertStringNotContainsString('getent hosts "$pub_ip"', $installer);
     }
+
+    public function test_installer_has_banner_and_quiet_bootstrap(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $bootstrap = file_get_contents(base_path('../install.sh'));
+
+        $this->assertStringContainsString('dokypanel_banner()', $common);
+        $this->assertStringContainsString('Minden, amire egy szerverhez szükséged van', $common);
+        $this->assertStringContainsString('dokypanel_banner', $bootstrap);
+        $this->assertStringContainsString('clone --quiet', $bootstrap);
+        $this->assertStringContainsString('--yes|-y', file_get_contents(base_path('../installer/dokypanel-install.sh')));
+    }
 }

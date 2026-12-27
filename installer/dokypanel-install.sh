@@ -12,6 +12,7 @@ CONFIG_FILE="/etc/dokypanel/install.conf"
 STAGE="all"
 NO_CONFIG=0
 NON_INTERACTIVE=0
+ASSUME_YES=0
 CLI_SKIP_ACME=0
 
 usage() {
@@ -23,6 +24,9 @@ Options:
   --no-config        Do not read a configuration file
   --stage STAGE      Run a single stage: base, stack, agent, panel, web, mail, all (default: all)
   --non-interactive  Never ask questions (PANEL_HOST must come from the config file or environment)
+  --yes, -y          Skip the confirmation summary (automation)
+  --verbose, -v      Stream command output to the console as well (still written to the log)
+  --no-color         Disable colored output (NO_COLOR=1 is also respected)
   --skip-acme        Do not request Let's Encrypt certificates; use self-signed certificates
                      (for testing or when DNS does not point to the server yet)
   --help             Show this help
@@ -63,6 +67,9 @@ while [[ $# -gt 0 ]]; do
         --stage) STAGE="$2"; shift 2 ;;
         --stage=*) STAGE="${1#*=}"; shift ;;
         --non-interactive) NON_INTERACTIVE=1; shift ;;
+        --yes|-y) ASSUME_YES=1; shift ;;
+        --verbose|-v) export DOKYPANEL_VERBOSE=1; shift ;;
+        --no-color) export DOKYPANEL_NO_COLOR=1; shift ;;
         --skip-acme) CLI_SKIP_ACME=1; shift ;;
         --help|-h) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -71,6 +78,14 @@ done
 
 # shellcheck source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
+
+if [[ "${DOKYPANEL_BANNER_SHOWN:-0}" != "1" ]]; then
+    BANNER_VERSION=""
+    if [[ -f "$REPO_DIR/panel/config/dokypanel.php" ]]; then
+        BANNER_VERSION="$(sed -nE "s/.*'version'[[:space:]]*=>[[:space:]]*'([^']+)'.*/\1/p" "$REPO_DIR/panel/config/dokypanel.php" | head -n 1)"
+    fi
+    dokypanel_banner "$BANNER_VERSION"
+fi
 
 if [[ "$NO_CONFIG" -eq 0 && -f "$CONFIG_FILE" ]]; then
     # shellcheck disable=SC1090
@@ -82,21 +97,42 @@ fi
 if [[ -t 0 && "$NON_INTERACTIVE" -eq 0 ]]; then
     if [[ -z "${PANEL_HOST:-}" ]]; then
         echo
-        echo "Néhány adat kell a telepítéshez. A válaszok erre a szerverre vonatkoznak."
+        printf '  %sNéhány adat kell a telepítéshez.%s\n' "${C_BOLD}" "${C_RESET}"
+        printf '  %sA válaszok erre a szerverre vonatkoznak.%s\n' "${C_DIM}" "${C_RESET}"
         while true; do
-            read -r -p "A panel hosztneve (pl. panel.example.com): " _panel_host || true
-            if [[ -n "${_panel_host:-}" ]]; then PANEL_HOST="$_panel_host"; break; fi
-            echo "A panel hosztneve kötelező."
+            read -r -p "  A panel hosztneve (pl. panel.example.com): " _panel_host || { echo; die "A telepítés megszakítva."; }
+            _panel_host="$(printf '%s' "$_panel_host" | tr -d '[:space:]')"
+            if [[ "$_panel_host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?\.[a-zA-Z]{2,}$ ]]; then
+                PANEL_HOST="$_panel_host"
+                break
+            fi
+            printf '  %sÉrvényes hosztnevet adj meg (pl. panel.example.com).%s\n' "$C_YELLOW" "$C_RESET" >&2
         done
     fi
     if [[ -z "${SERVER_HOSTNAME:-}" ]]; then
         _detected="$(hostname -f 2>/dev/null || hostname)"
-        read -r -p "A szerver hosztneve [${_detected}]: " _server_host || true
-        SERVER_HOSTNAME="${_server_host:-$_detected}"
+        while true; do
+            read -r -p "  A szerver hosztneve [${_detected}]: " _server_host || { echo; die "A telepítés megszakítva."; }
+            _server_host="$(printf '%s' "${_server_host:-$_detected}" | tr -d '[:space:]')"
+            [[ -z "$_server_host" ]] && _server_host="$_detected"
+            if [[ "$_server_host" == *.* && "$_server_host" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+                SERVER_HOSTNAME="$_server_host"
+                break
+            fi
+            printf '  %sÉrvényes hosztnevet adj meg (pl. server.example.com).%s\n' "$C_YELLOW" "$C_RESET" >&2
+        done
     fi
     if [[ -z "${ADMIN_EMAIL:-}" ]]; then
-        read -r -p "Kezdeti admin e-mail cím [admin@${SERVER_HOSTNAME}]: " _admin_mail || true
-        ADMIN_EMAIL="${_admin_mail:-admin@${SERVER_HOSTNAME}}"
+        while true; do
+            read -r -p "  Kezdeti admin e-mail cím [admin@${SERVER_HOSTNAME}]: " _admin_mail || { echo; die "A telepítés megszakítva."; }
+            _admin_mail="$(printf '%s' "${_admin_mail:-admin@${SERVER_HOSTNAME}}" | tr -d '[:space:]')"
+            [[ -z "$_admin_mail" ]] && _admin_mail="admin@${SERVER_HOSTNAME}"
+            if [[ "$_admin_mail" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+                ADMIN_EMAIL="$_admin_mail"
+                break
+            fi
+            printf '  %sÉrvényes e-mail címet adj meg.%s\n' "$C_YELLOW" "$C_RESET" >&2
+        done
     fi
     echo
 fi
@@ -114,6 +150,32 @@ case "$STAGE" in
     base|stack|agent|panel|web|mail) STAGES="$STAGE" ;;
     *) die "Ismeretlen szakasz: $STAGE" ;;
 esac
+
+# ---------- summary + confirmation ----------
+if [[ -t 0 && "$NON_INTERACTIVE" -eq 0 && "$ASSUME_YES" -eq 0 ]]; then
+    echo
+    printf '  %sTelepítési összegzés%s\n' "${C_BOLD}${C_CYAN}" "${C_RESET}"
+    printf '    Panel hoszt:      %s\n' "$PANEL_HOST"
+    printf '    Szerver hosztnév: %s\n' "$SERVER_HOSTNAME"
+    printf '    Admin e-mail:     %s\n' "$ADMIN_EMAIL"
+    printf '    Időzóna:          %s\n' "$TIMEZONE"
+    printf '    PHP verziók:      %s (alapértelmezett: %s)\n' "$PHP_VERSIONS" "$DEFAULT_PHP"
+    if [[ "$SKIP_ACME" == "yes" ]]; then
+        printf '    Tanúsítvány:      önaláírt (ACME kihagyva)\n'
+    else
+        printf "    Tanúsítvány:      Let's Encrypt (ha a DNS már erre a szerverre mutat)\n"
+    fi
+    printf '    Szakaszok:        %s\n' "$STAGES"
+    echo
+    read -r -p "  Indulhat a telepítés? [I/n] " _confirm || { echo; die "A telepítés megszakítva."; }
+    case "${_confirm,,}" in
+        n|nem|no)
+            echo "  A telepítés megszakítva."
+            exit 0
+            ;;
+    esac
+    echo
+fi
 
 require_root
 ensure_layout
@@ -198,17 +260,76 @@ preflight
 log "DokyPanel telepítő – szakasz(ok): $STAGES"
 log "Konfiguráció: $CONFIG_FILE (ha létezik) · Panel hoszt: $PANEL_HOST · Szerver hoszt: $SERVER_HOSTNAME"
 
-for step in $STAGES; do
-    log "=== $step ==="
+stage_label() {
+    case "$1" in
+        base) echo "Alaprendszer és biztonsági alapok" ;;
+        stack) echo "Szolgáltatások (PHP, Apache, DNS, adatbázis, levelezés)" ;;
+        agent) echo "DokyPanel agent" ;;
+        panel) echo "DokyPanel panel" ;;
+        web) echo "Webszerver és tanúsítvány" ;;
+        mail) echo "Levelezés és webmail" ;;
+        *) echo "$1" ;;
+    esac
+}
+
+print_finish_summary() {
+    local version=""
+    if [[ -f "$REPO_DIR/panel/config/dokypanel.php" ]]; then
+        version="$(sed -nE "s/.*'version'[[:space:]]*=>[[:space:]]*'([^']+)'.*/\1/p" "$REPO_DIR/panel/config/dokypanel.php" | head -n 1)"
+    fi
+
+    echo
+    printf '  %s────────────────────────────────────────────────────────────%s\n' "$C_GREEN" "$C_RESET"
+    printf '  %s✓ DokyPanel telepítés kész%s\n' "${C_BOLD}${C_GREEN}" "$C_RESET"
+    printf '  Panel:  %shttps://%s%s\n' "$C_BOLD" "$PANEL_HOST" "$C_RESET"
+    printf '  Admin:  %s\n' "$ADMIN_EMAIL"
+    if [[ -f "$CONF_DIR/credentials.txt" ]]; then
+        printf '  Jelszó: %s (csak root olvashatja)\n' "$CONF_DIR/credentials.txt"
+    else
+        printf '  Felhasználó: a meglévő admin fiók beállításai megmaradtak\n'
+    fi
+    if [[ -n "$version" ]]; then
+        printf '  Verzió: v%s\n' "$version"
+    fi
+    printf '  Napló:  %s\n' "$LOG_FILE"
+    if [[ ${#WARNINGS[@]} -gt 0 ]]; then
+        echo
+        printf '  %sFigyelmeztetések:%s\n' "$C_YELLOW" "$C_RESET"
+        local w
+        for w in "${WARNINGS[@]}"; do
+            printf '   %s! %s%s\n' "$C_YELLOW" "$w" "$C_RESET"
+        done
+    fi
+    echo
+    printf '  %sKövetkező lépések:%s\n' "$C_BOLD" "$C_RESET"
+    printf '   1. Nyisd meg: https://%s\n' "$PANEL_HOST"
+    printf '   2. Jelentkezz be az admin e-mail címmel, majd kapcsold be a 2FA-t.\n'
+    printf '   3. Ellenőrizd a Rendszerállapot oldalt és a tanúsítványokat.\n'
+    printf '  %s────────────────────────────────────────────────────────────%s\n' "$C_GREEN" "$C_RESET"
+}
+
+read -r -a _stage_array <<< "$STAGES"
+_stage_count="${#_stage_array[@]}"
+_stage_index=0
+for step in "${_stage_array[@]}"; do
+    _stage_index=$((_stage_index + 1))
+    _stage_title="$(stage_label "$step")"
+    printf '\n%s[%d/%d]%s %s%s%s\n' "${C_BOLD}${C_CYAN}" "$_stage_index" "$_stage_count" "$C_RESET" "$C_BOLD" "$_stage_title" "$C_RESET"
+    printf '[%s] === %s ===\n' "$(_ts)" "$step" >>"$LOG_FILE"
+    _stage_started="$(date +%s)"
     # shellcheck disable=SC1090
     source "$INSTALLER_DIR/lib/$step.sh"
     "stage_$step"
     if [[ "$step" == "base" && "$PTR_CHECKED" -eq 0 && -n "${PREFLIGHT_PUB_IP:-}" ]]; then
         check_ptr_record "$PREFLIGHT_PUB_IP"
     fi
+    _stage_elapsed=$(( $(date +%s) - _stage_started ))
+    printf '  %s✓%s %s kész (%ds)\n' "$C_GREEN" "$C_RESET" "$_stage_title" "$_stage_elapsed"
 done
 
-log "Kész."
+printf '[%s] Kész.\n' "$(_ts)" >>"$LOG_FILE"
+print_finish_summary
+
 if [[ "$SKIP_ACME" == "yes" ]]; then
-    log "FIGYELEM: a telepítés --skip-acme / SKIP_ACME=yes beállítással futott, önaláírt tanúsítványokkal."
+    printf '  %sFIGYELEM: a telepítés --skip-acme / SKIP_ACME=yes beállítással futott, önaláírt tanúsítványokkal.%s\n' "$C_YELLOW" "$C_RESET"
 fi
