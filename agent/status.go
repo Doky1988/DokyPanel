@@ -31,6 +31,34 @@ func currentDpkgStamp() dpkgStamp {
 	return dpkgStamp{ModTime: fi.ModTime(), Size: fi.Size()}
 }
 
+type appVersionStamp struct {
+	Dpkg    dpkgStamp
+	PmaMod  time.Time
+	PmaSize int64
+	PmaIno  uint64
+	RcMod   time.Time
+	RcSize  int64
+	RcIno   uint64
+}
+
+func dirVersionStamp(path string) (mod time.Time, size int64, ino uint64) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return
+	}
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		ino = st.Ino
+	}
+	return fi.ModTime(), fi.Size(), ino
+}
+
+func currentAppVersionStamp() appVersionStamp {
+	s := appVersionStamp{Dpkg: currentDpkgStamp()}
+	s.PmaMod, s.PmaSize, s.PmaIno = dirVersionStamp(pmaDir)
+	s.RcMod, s.RcSize, s.RcIno = dirVersionStamp(rcDir)
+	return s
+}
+
 type VersionCache struct {
 	mu      sync.Mutex
 	expires time.Time

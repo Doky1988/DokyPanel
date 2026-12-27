@@ -130,6 +130,11 @@ func (a *Agent) handleServices(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
 		return
 	}
+	if r.URL.Query().Get("refresh") == "1" {
+		a.servicesMu.Lock()
+		a.servicesExpires = time.Time{}
+		a.servicesMu.Unlock()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"services": a.collectServices()})
 }
 

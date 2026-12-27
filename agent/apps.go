@@ -185,7 +185,7 @@ func collectAppInfo(a *Agent) AppInfo {
 func (a *Agent) cachedAppInfo() AppInfo {
 	a.appInfoMu.Lock()
 	defer a.appInfoMu.Unlock()
-	stamp := currentDpkgStamp()
+	stamp := currentAppVersionStamp()
 	if time.Now().Before(a.appInfoExpires) && stamp == a.appInfoStamp {
 		return a.appInfoCache
 	}

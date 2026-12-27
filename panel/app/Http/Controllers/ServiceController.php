@@ -18,7 +18,7 @@ class ServiceController extends Controller
         $services = [];
         $error = null;
         try {
-            $services = $agent->services()['services'] ?? [];
+            $services = $agent->services(true)['services'] ?? [];
         } catch (AgentException $e) {
             $error = $e->getMessage();
         }

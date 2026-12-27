@@ -105,3 +105,34 @@ func TestCachedAppInfoRefreshesWhenDpkgStatusChanges(t *testing.T) {
 		t.Fatalf("Rspamd after dpkg change = %q", info.Rspamd)
 	}
 }
+
+func TestCachedAppInfoRefreshesWhenPmaOrRoundcubeDirChanges(t *testing.T) {
+	version := "4.3.4"
+	stubDpkgVersions(t, &version)
+	oldPma, oldRc := pmaDir, rcDir
+	t.Cleanup(func() { pmaDir, rcDir = oldPma, oldRc })
+	pmaDir = t.TempDir()
+	rcDir = t.TempDir()
+	if err := os.WriteFile(filepath.Join(pmaDir, "RELEASE-DATE-5.2.3"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	a := &Agent{cache: newVersionCache()}
+	if info := a.cachedAppInfo(); info.PhpMyAdmin != "5.2.3" {
+		t.Fatalf("initial phpMyAdmin = %q", info.PhpMyAdmin)
+	}
+
+	// A phpMyAdmin frissítés könyvtárcserével jár: az appinfo cache-nek frissülnie kell.
+	newPma := t.TempDir()
+	if err := os.WriteFile(filepath.Join(newPma, "RELEASE-DATE-5.2.4"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	pmaDir = newPma
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(newPma, future, future); err != nil {
+		t.Fatal(err)
+	}
+	if info := a.cachedAppInfo(); info.PhpMyAdmin != "5.2.4" {
+		t.Fatalf("phpMyAdmin after dir change = %q", info.PhpMyAdmin)
+	}
+}

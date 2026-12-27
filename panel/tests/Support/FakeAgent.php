@@ -79,8 +79,10 @@ class FakeAgent extends AgentClient
         return ['certs' => $this->certList];
     }
 
-    public function services(): array
+    public function services(bool $force = false): array
     {
+        $this->calls[] = ['services', $force];
+
         return ['services' => [
             ['name' => 'apache2', 'label' => 'Apache', 'role' => 'Webkiszolgáló', 'version' => '2.4.62', 'active' => true, 'enabled' => 'enabled', 'state' => 'active'],
             ['name' => 'named', 'label' => 'BIND', 'role' => 'Névkiszolgáló', 'version' => '9.20.0', 'active' => false, 'enabled' => 'enabled', 'state' => 'inactive'],

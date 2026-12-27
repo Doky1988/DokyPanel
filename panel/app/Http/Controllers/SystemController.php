@@ -134,6 +134,7 @@ class SystemController extends Controller
         if ($jobId !== '') {
             Cache::put('update_job_backup_'.$jobId, $backupId, 86400);
         }
+        AgentClient::forgetAgentCaches();
         AuditLogger::log('system.updates.apply', 'Elindítva', 'Biztonsági mentés: '.$backupId);
 
         return redirect()->route('system.index')->with('success',
@@ -182,6 +183,7 @@ class SystemController extends Controller
             return back()->with('error', 'A phpMyAdmin frissítése nem indult el: '.$e->getMessage());
         }
 
+        AgentClient::forgetAgentCaches();
         AuditLogger::log('system.phpmyadmin.update', 'Elindítva', $target !== '' ? 'Célverzió: '.$target : '');
 
         return redirect()->route('system.index')->with('success',
@@ -205,6 +207,7 @@ class SystemController extends Controller
             return back()->with('error', 'A Roundcube frissítése nem indult el: '.$e->getMessage());
         }
 
+        AgentClient::forgetAgentCaches();
         AuditLogger::log('system.roundcube.update', 'Elindítva', $target !== '' ? 'Célverzió: '.$target : '');
 
         return redirect()->route('system.index')->with('success',
@@ -258,6 +261,7 @@ class SystemController extends Controller
             return back()->with('error', 'A panel frissítése nem indult el: '.$e->getMessage());
         }
 
+        AgentClient::forgetAgentCaches();
         AuditLogger::log('system.panel.update', 'Elindítva', $target !== '' ? 'Célverzió: v'.$target : '');
 
         return redirect()->route('system.index')->with('success',

@@ -478,6 +478,43 @@ class UpdateManagementTest extends TestCase
         $this->assertStringContainsString('ellenőrzés: rendben', (string) $logs[0]->details);
     }
 
+    public function test_starting_update_clears_stale_agent_caches(): void
+    {
+        Cache::put('dokypanel.agent.status', ['stale' => true], 60);
+        Cache::put('dokypanel.agent.appinfo', ['stale' => true], 300);
+        Cache::put('dokypanel.topbar', ['stale' => true], 30);
+
+        $this->actingAs($this->user)->post('/rendszerallapot/frissites')->assertRedirect('/rendszerallapot');
+
+        $this->assertFalse(Cache::has('dokypanel.agent.status'));
+        $this->assertFalse(Cache::has('dokypanel.agent.appinfo'));
+        $this->assertFalse(Cache::has('dokypanel.topbar'));
+    }
+
+    public function test_finished_job_clears_stale_agent_caches(): void
+    {
+        $this->agent->job = [
+            'id' => '20261227-101500-updates', 'kind' => 'updates', 'running' => false,
+            'started' => '2026-12-27T10:15:00+01:00', 'finished' => '2026-12-27T10:15:30+01:00', 'ok' => true,
+            'details' => [
+                'upgraded_count' => 1, 'added_count' => 0,
+                'health' => ['ok' => true, 'problems' => []],
+            ],
+        ];
+        Cache::put('dokypanel.agent.status', ['stale' => true], 60);
+        Cache::put('dokypanel.agent.appinfo', ['stale' => true], 300);
+        Cache::put('dokypanel.agent.panel', ['stale' => true], 60);
+        Cache::put('dokypanel.topbar', ['stale' => true], 30);
+
+        $this->actingAs($this->user)->getJson('/rendszerallapot/frissites/allapot')->assertOk()
+            ->assertJsonPath('job.ok', true);
+
+        $this->assertFalse(Cache::has('dokypanel.agent.status'));
+        $this->assertFalse(Cache::has('dokypanel.agent.appinfo'));
+        $this->assertFalse(Cache::has('dokypanel.agent.panel'));
+        $this->assertFalse(Cache::has('dokypanel.topbar'));
+    }
+
     public function test_failed_and_health_flagged_jobs_are_audited_with_details(): void
     {
         $ts = fn (int $secondsAgo): string => now()->subSeconds($secondsAgo)->toIso8601String();

@@ -76,7 +76,7 @@ class AgentClient
         return $this->request('GET', '/v1/status', [], 15);
     }
 
-    public function statusCached(int $ttl = 15): array
+    public function statusCached(int $ttl = 2): array
     {
         return Cache::remember('dokypanel.agent.status', $ttl, fn () => $this->status());
     }
@@ -88,7 +88,9 @@ class AgentClient
 
     public function appInfoCached(int $ttl = 300): array
     {
-        return Cache::remember('dokypanel.agent.appinfo', $ttl, fn () => $this->appInfo());
+        // Az agent saját cache-e dpkg- és app-könyvtár-változásra invalidálódik;
+        // a panel ne tartson külön, hosszú életű másolatot.
+        return $this->appInfo();
     }
 
     public static function forgetStatusCache(): void
@@ -102,9 +104,23 @@ class AgentClient
         Cache::forget('dokypanel.topbar');
     }
 
-    public function services(): array
+    public static function forgetAgentCaches(): void
     {
-        return $this->request('GET', '/v1/services');
+        foreach ([
+            'dokypanel.agent.status',
+            'dokypanel.agent.appinfo',
+            'dokypanel.agent.pma',
+            'dokypanel.agent.roundcube',
+            'dokypanel.agent.panel',
+            'dokypanel.topbar',
+        ] as $key) {
+            Cache::forget($key);
+        }
+    }
+
+    public function services(bool $force = false): array
+    {
+        return $this->request('GET', $force ? '/v1/services?refresh=1' : '/v1/services');
     }
 
     public function serviceAction(string $name, string $action): array
@@ -292,7 +308,7 @@ class AgentClient
 
     public function phpMyAdminInfoCached(int $ttl = 600): array
     {
-        return Cache::remember('dokypanel.agent.pma', $ttl, fn () => $this->phpMyAdminInfo());
+        return $this->phpMyAdminInfo();
     }
 
     public function phpMyAdminUpdateStart(): array
@@ -307,7 +323,7 @@ class AgentClient
 
     public function roundcubeInfoCached(int $ttl = 600): array
     {
-        return Cache::remember('dokypanel.agent.roundcube', $ttl, fn () => $this->roundcubeInfo());
+        return $this->roundcubeInfo();
     }
 
     public function roundcubeUpdateStart(): array
@@ -322,20 +338,12 @@ class AgentClient
 
     public function panelInfoCached(int $ttl = 60): array
     {
-        return Cache::remember('dokypanel.agent.panel', $ttl, fn () => $this->panelInfo());
+        return $this->panelInfo();
     }
 
     public function refreshPanelInfo(): array
     {
-        try {
-            $res = $this->request('GET', '/v1/system/panel?refresh=1', [], 40);
-        } catch (AgentException $e) {
-            Cache::forget('dokypanel.agent.panel');
-            throw $e;
-        }
-        Cache::put('dokypanel.agent.panel', $res, 60);
-
-        return $res;
+        return $this->request('GET', '/v1/system/panel?refresh=1', [], 40);
     }
 
     public function panelUpdateStart(): array

@@ -20,6 +20,10 @@ class JobLogger
             return;
         }
 
+        // A háttérfeladat befejezése után a következő oldalkérés már friss
+        // szolgáltatás- és alkalmazásadatokat kapjon.
+        AgentClient::forgetAgentCaches();
+
         $kind = (string) ($job['kind'] ?? '');
         $ok = ! empty($job['ok']);
         $details = is_array($job['details'] ?? null) ? $job['details'] : [];

@@ -174,4 +174,47 @@ class DashboardAppsTest extends TestCase
             ->assertSee('2.4.62')
             ->assertDontSee('A szerveren lévő szoftverek aktuális verziói');
     }
+
+    public function test_services_page_requests_fresh_agent_data(): void
+    {
+        $this->actingAs($this->user)->get('/szolgaltatasok')->assertOk();
+
+        $serviceCalls = array_values(array_filter(
+            $this->agent->calls,
+            fn (array $call): bool => ($call[0] ?? '') === 'services'
+        ));
+        $this->assertSame([['services', true]], $serviceCalls);
+    }
+
+    public function test_dashboard_uses_fresh_agent_data_after_updates(): void
+    {
+        $this->agent->pmaInfo = array_merge($this->agent->pmaInfo, [
+            'latest' => '5.2.4', 'update_available' => true, 'can_update' => true,
+        ]);
+        $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
+            'latest' => '0.17.29', 'update_available' => true,
+        ]);
+
+        $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee('Rspamd 4.3.4')
+            ->assertSee('phpMyAdmin 5.2.3')
+            ->assertSee('Frissíthető');
+
+        // Az agent válasza frissítés után azonnal változik: a panel nem tarthat
+        // hosszú életű másolatot a régi verziókról vagy a „Frissíthető” jelzésről.
+        $this->agent->appInfo['rspamd'] = '4.3.5';
+        $this->agent->appInfo['phpmyadmin'] = '5.2.4';
+        $this->agent->pmaInfo = array_merge($this->agent->pmaInfo, [
+            'installed' => '5.2.4', 'latest' => '5.2.4', 'update_available' => false, 'can_update' => false,
+        ]);
+        $this->agent->panelInfo = array_merge($this->agent->panelInfo, [
+            'installed' => config('dokypanel.version'), 'latest' => config('dokypanel.version'),
+            'update_available' => false,
+        ]);
+
+        $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee('Rspamd 4.3.5')
+            ->assertSee('phpMyAdmin 5.2.4')
+            ->assertDontSee('Frissíthető');
+    }
 }

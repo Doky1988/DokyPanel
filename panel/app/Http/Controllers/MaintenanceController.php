@@ -128,6 +128,7 @@ class MaintenanceController extends Controller
             return back()->with('error', 'A karbantartás nem indult el: '.$e->getMessage());
         }
 
+        AgentClient::forgetAgentCaches();
         AuditLogger::log('system.maintenance.run', 'Elindítva', 'Kézi indítás a Karbantartás oldalról.');
 
         return redirect()->route('maintenance.index')->with('success',
