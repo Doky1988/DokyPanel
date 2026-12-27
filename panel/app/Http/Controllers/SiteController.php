@@ -28,7 +28,28 @@ class SiteController extends Controller
             $agentError = $e->getMessage();
         }
 
-        return view('sites.index', compact('sites', 'certMap', 'agentError'));
+        // Ha a tanúsítvány már létezik, de a DB-ben a site ssl jelzője még false
+        // (pl. régi/inkonzisztens állapot), szinkronizáljuk a HTTPS vhostot és a flaget.
+        $syncWarning = null;
+        foreach ($sites as $site) {
+            if ($site->ssl) {
+                continue;
+            }
+            $cert = $certMap->get($site->domain);
+            if (! $cert || empty($cert['valid'])) {
+                continue;
+            }
+            try {
+                $result = $agent->applySite($site->agentPayload(true));
+                $this->rememberUid($site, $result);
+                $site->ssl = true;
+                $site->save();
+            } catch (AgentException $e) {
+                $syncWarning = 'A(z) '.$site->domain.' HTTPS állapotának szinkronizálása sikertelen: '.$e->getMessage();
+            }
+        }
+
+        return view('sites.index', compact('sites', 'certMap', 'agentError', 'syncWarning'));
     }
 
     public function create(AgentClient $agent): View

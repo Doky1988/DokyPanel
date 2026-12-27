@@ -83,6 +83,99 @@ class SiteSslPublicDnsTest extends TestCase
         $this->assertNotContains('issueCert', array_column($this->agent->calls, 0));
     }
 
+    public function test_sites_page_syncs_stale_ssl_flag_when_valid_certificate_exists(): void
+    {
+        $site = Site::create([
+            'domain' => 'example.com',
+            'aliases' => [],
+            'php_version' => '8.4',
+            'user' => 'web1',
+            'uid' => 1001,
+            'gid' => 1001,
+            'enabled' => true,
+            'ssl' => false,
+        ]);
+
+        $this->agent->certList = [[
+            'name' => 'example.com',
+            'valid' => true,
+            'domains' => ['example.com'],
+            'issuer' => "Let's Encrypt",
+            'not_after' => '2027-03-01T00:00:00+00:00',
+            'days_left' => 40,
+        ]];
+
+        $this->actingAs($this->user)->get('/weboldalak')->assertOk()
+            ->assertSee('Let’s Encrypt · 40 nap')
+            ->assertDontSee('Nincs (HTTP)');
+
+        $this->assertTrue($site->fresh()->ssl);
+        $call = collect($this->agent->calls)->firstWhere(0, 'applySite');
+        $this->assertIsArray($call);
+        $this->assertTrue($call[1]['ssl']);
+        $this->assertSame('example.com', $call[1]['domain']);
+    }
+
+    public function test_sites_page_does_not_enable_https_without_a_valid_certificate(): void
+    {
+        $site = Site::create([
+            'domain' => 'example.com',
+            'aliases' => [],
+            'php_version' => '8.4',
+            'user' => 'web1',
+            'uid' => 1001,
+            'gid' => 1001,
+            'enabled' => true,
+            'ssl' => false,
+        ]);
+
+        $this->agent->certList = [[
+            'name' => 'example.com',
+            'valid' => false,
+            'domains' => ['example.com'],
+            'issuer' => "Let's Encrypt",
+            'not_after' => '2026-01-01T00:00:00+00:00',
+            'days_left' => -1,
+        ]];
+
+        $this->actingAs($this->user)->get('/weboldalak')->assertOk()
+            ->assertSee('Nincs (HTTP)');
+
+        $this->assertFalse($site->fresh()->ssl);
+        $this->assertNotContains('applySite', array_column($this->agent->calls, 0));
+    }
+
+    public function test_sites_page_reports_sync_failure_without_breaking(): void
+    {
+        $site = Site::create([
+            'domain' => 'example.com',
+            'aliases' => [],
+            'php_version' => '8.4',
+            'user' => 'web1',
+            'uid' => 1001,
+            'gid' => 1001,
+            'enabled' => true,
+            'ssl' => false,
+        ]);
+
+        $this->agent->failSites = true;
+        $this->agent->certList = [[
+            'name' => 'example.com',
+            'valid' => true,
+            'domains' => ['example.com'],
+            'issuer' => "Let's Encrypt",
+            'not_after' => '2027-03-01T00:00:00+00:00',
+            'days_left' => 40,
+        ]];
+
+        $this->actingAs($this->user)->get('/weboldalak')->assertOk()
+            ->assertSee('HTTPS állapot szinkronizálása:')
+            ->assertSee('szimulált agent hiba')
+            ->assertSee('Nincs (HTTP)');
+
+        $this->assertFalse($site->fresh()->ssl);
+    }
+
     public function test_site_ssl_reports_unreachable_public_dns_clearly(): void
     {
         $this->fakeDig('', true);

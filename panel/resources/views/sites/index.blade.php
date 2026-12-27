@@ -14,6 +14,12 @@
         <div><strong>A DokyPanel agent nem érhető el.</strong> {{ $agentError }}</div>
     </div>
 @endif
+@if (! empty($syncWarning))
+    <div class="alert" role="alert">
+        <svg class="ic"><use href="#i-alert"></use></svg>
+        <div><strong>HTTPS állapot szinkronizálása:</strong> {{ $syncWarning }}</div>
+    </div>
+@endif
 
 <div class="kpi-grid">
     <div class="kpi">
