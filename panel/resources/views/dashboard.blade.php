@@ -78,7 +78,7 @@
     <div class="card">
         <div class="card-head">
             <div>
-                <div class="card-title">Rendszer terhelés</div>
+                <div class="card-title"><svg class="ic"><use href="#i-activity"></use></svg>Rendszer terhelés</div>
                 <div class="card-sub">{{ $status ? 'Élő állapot · '.date('H:i:s', strtotime($status['host']['time'] ?? 'now')) : 'Nincs adat' }}</div>
             </div>
             @if ($status)
@@ -192,7 +192,7 @@
     <div class="card">
         <div class="card-head">
             <div>
-                <div class="card-title">Legutóbbi műveletek</div>
+                <div class="card-title"><svg class="ic"><use href="#i-clock"></use></svg>Legutóbbi műveletek</div>
                 <div class="card-sub">Automatikus napló</div>
             </div>
             <a class="link" href="{{ route('audit.index') }}">Összes napló</a>
@@ -215,7 +215,7 @@
     <div class="card">
         <div class="card-head">
             <div>
-                <div class="card-title">Tanúsítványok</div>
+                <div class="card-title"><svg class="ic"><use href="#i-shield-check"></use></svg>Tanúsítványok</div>
                 <div class="card-sub">Let’s Encrypt · automatikus megújítás</div>
             </div>
             <a class="link" href="{{ route('certs.index') }}">Kezelés <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a>

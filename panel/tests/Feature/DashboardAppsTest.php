@@ -115,6 +115,15 @@ class DashboardAppsTest extends TestCase
             ->assertDontSee('Rendszer-szolgáltatások');
     }
 
+    public function test_dashboard_card_titles_carry_icons(): void
+    {
+        $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee('<div class="card-title"><svg class="ic"><use href="#i-dashboard"></use></svg>Alkalmazások</div>', false)
+            ->assertSee('<div class="card-title"><svg class="ic"><use href="#i-activity"></use></svg>Rendszer terhelés</div>', false)
+            ->assertSee('<div class="card-title"><svg class="ic"><use href="#i-clock"></use></svg>Legutóbbi műveletek</div>', false)
+            ->assertSee('<div class="card-title"><svg class="ic"><use href="#i-shield-check"></use></svg>Tanúsítványok</div>', false);
+    }
+
     public function test_services_page_remains_unchanged(): void
     {
         $this->actingAs($this->user)->get('/szolgaltatasok')->assertOk()
