@@ -27,14 +27,17 @@ apply_defaults() {
 # Used as a fallback when Let's Encrypt is not reachable yet (DNS not pointing here) or skipped.
 ensure_selfsigned_cert() {
     local host="$1" dir="/etc/ssl/dokypanel"
-    install -d -m 0755 -o root -g root "$dir"
+    install -d -m 0700 -o root -g root "$dir"
     if [[ ! -s "$dir/$host.crt" || ! -s "$dir/$host.key" ]]; then
         openssl req -x509 -nodes -newkey rsa:2048 -days 3650 -subj "/CN=${host}" \
             -addext "subjectAltName=DNS:${host}" \
             -keyout "$dir/$host.key" -out "$dir/$host.crt" >>"$LOG_FILE" 2>&1 \
             || die "Önaláírt tanúsítvány generálása sikertelen (${host})"
     fi
-    chmod 0644 "$dir/$host.key" "$dir/$host.crt"
+    # A privát kulcs csak root számára olvasható; a tanúsítvány nyilvános lehet.
+    chown root:root "$dir/$host.key" "$dir/$host.crt"
+    chmod 0600 "$dir/$host.key"
+    chmod 0644 "$dir/$host.crt"
 }
 
 _ts() { date '+%Y-%m-%d %H:%M:%S'; }
@@ -101,6 +104,40 @@ gen_password() {
     local len="${1:-24}"
     # URL/INI/Shell safe alphabet (no quotes, no backslash, no whitespace)
     openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c "1-$len"
+}
+
+# configure_redis_auth sets up a generated Redis password (bound to localhost),
+# persists it in /etc/dokypanel/redis.env and exports REDIS_PASS / REDIS_CHANGED.
+configure_redis_auth() {
+    local redis_conf="/etc/redis/redis.conf"
+    local redis_pass="" current="" changed=0
+    if [[ -f "$CONF_DIR/redis.env" ]]; then
+        # shellcheck disable=SC1091
+        source "$CONF_DIR/redis.env"
+        redis_pass="${REDIS_PASS:-}"
+    fi
+    if [[ -z "$redis_pass" ]]; then
+        redis_pass="$(gen_password 32)"
+        write_conf "$CONF_DIR/redis.env" 0600 root:root <<EOF
+REDIS_PASS=${redis_pass}
+EOF
+    fi
+    if [[ -f "$redis_conf" ]]; then
+        if grep -qE '^#?\s*bind 127\.0\.0\.1' "$redis_conf"; then
+            sed -i -E 's/^#?\s*bind .*/bind 127.0.0.1 -::1/' "$redis_conf"
+        fi
+        sed -i -E 's/^#?\s*protected-mode .*/protected-mode yes/' "$redis_conf"
+        current="$(sed -nE 's/^[[:space:]]*requirepass[[:space:]]+([^[:space:]]+).*/\1/p' "$redis_conf" | tail -n1)"
+        if [[ "$current" != "$redis_pass" ]]; then
+            sed -i -E '/^[[:space:]]*#?[[:space:]]*requirepass[[:space:]]/d' "$redis_conf"
+            printf '\nrequirepass %s\n' "$redis_pass" >>"$redis_conf"
+            chown redis:redis "$redis_conf" 2>/dev/null || true
+            chmod 0640 "$redis_conf" 2>/dev/null || true
+            changed=1
+        fi
+    fi
+    REDIS_PASS="$redis_pass"
+    REDIS_CHANGED="$changed"
 }
 
 ensure_dokypanel_user() {

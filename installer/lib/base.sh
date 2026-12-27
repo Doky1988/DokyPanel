@@ -55,6 +55,9 @@ EOF
     write_conf /etc/apt/apt.conf.d/52dokypanel-unattended-upgrades <<'EOF'
 // DokyPanel – automatikus frissítések: Debian + Sury PHP + Rspamd. Automatikus újraindítás SOHA.
 Unattended-Upgrade::Origins-Pattern {
+    "origin=Debian,codename=${distro_codename},label=Debian";
+    "origin=Debian,codename=${distro_codename},label=Debian-Security";
+    "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
     "origin=deb.sury.org,codename=${distro_codename}";
     "origin=Rspamd,codename=${distro_codename}";
 };

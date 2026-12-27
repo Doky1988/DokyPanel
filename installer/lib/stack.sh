@@ -136,11 +136,8 @@ EOF
     run_quiet systemctl restart mariadb
 
     # ---------- Redis ----------
-    log "Redis ellenőrzése (localhost only)"
-    if grep -qE '^#?\s*bind 127\.0\.0\.1' /etc/redis/redis.conf; then
-        sed -i -E 's/^#?\s*bind .*/bind 127.0.0.1 -::1/' /etc/redis/redis.conf
-    fi
-    sed -i -E 's/^#?\s*protected-mode .*/protected-mode yes/' /etc/redis/redis.conf
+    log "Redis ellenőrzése (localhost only, jelszavas védelem)"
+    configure_redis_auth
     run_quiet systemctl restart redis-server
 
     # ---------- Postfix (base) ----------

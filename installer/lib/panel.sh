@@ -7,9 +7,17 @@ stage_panel() {
     apt_prepare
     if ! command -v composer >/dev/null 2>&1; then
         log "Composer telepítése"
-        curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
-        php "/tmp/composer-setup.php" --install-dir=/usr/local/bin --filename=composer --quiet
-        rm -f /tmp/composer-setup.php
+        local composer_tmp composer_sig composer_hash
+        composer_tmp="$(mktemp /tmp/composer-setup.XXXXXX.php)"
+        composer_sig="$(curl -fsSL https://composer.github.io/installer.sig | tr -d '\r\n')" || { rm -f "$composer_tmp"; die "A Composer installer aláírásának letöltése sikertelen"; }
+        curl -fsSL https://getcomposer.org/installer -o "$composer_tmp" || { rm -f "$composer_tmp"; die "A Composer installer letöltése sikertelen"; }
+        composer_hash="$(sha384sum "$composer_tmp" | awk '{print $1}')"
+        if [[ -z "$composer_sig" || "$composer_hash" != "$composer_sig" ]]; then
+            rm -f "$composer_tmp"
+            die "A Composer installer SHA384 ellenőrzése sikertelen"
+        fi
+        php "$composer_tmp" --install-dir=/usr/local/bin --filename=composer --quiet || { rm -f "$composer_tmp"; die "A Composer telepítése sikertelen"; }
+        rm -f "$composer_tmp"
     fi
 
     # ---------- database credentials ----------
@@ -66,6 +74,11 @@ SQL
     if [[ -z "$app_key" ]]; then
         app_key="base64:$(openssl rand -base64 32)"
     fi
+    configure_redis_auth
+    local redis_pass="$REDIS_PASS"
+    if [[ "$REDIS_CHANGED" == "1" ]]; then
+        run_quiet systemctl restart redis-server
+    fi
     write_conf "$PANEL_DIR/.env" 0640 root:dokypanel <<EOF
 APP_NAME=DokyPanel
 APP_ENV=production
@@ -102,7 +115,7 @@ QUEUE_CONNECTION=database
 CACHE_STORE=redis
 REDIS_CLIENT=predis
 REDIS_HOST=127.0.0.1
-REDIS_PASSWORD=null
+REDIS_PASSWORD=${redis_pass}
 REDIS_PORT=6379
 MAIL_MAILER=log
 MAIL_FROM_ADDRESS="noreply@${SERVER_HOSTNAME}"
@@ -204,16 +217,20 @@ SQL
 
     log "ProFTPD virtuális FTP (MariaDB + FTPS) beállítása"
     sed -i -E 's/^#LoadModule mod_sql\.c/LoadModule mod_sql.c/; s/^#LoadModule mod_sql_mysql\.c/LoadModule mod_sql_mysql.c/; s/^#LoadModule mod_tls\.c/LoadModule mod_tls.c/' /etc/proftpd/modules.conf
-    install -d -m 0755 -o proftpd -g nogroup /etc/proftpd/tls
+    install -d -m 0750 -o proftpd -g nogroup /etc/proftpd/tls
     install -d -m 0750 -o proftpd -g nogroup /var/log/proftpd
     if [[ ! -s /etc/proftpd/tls/ftp.key ]]; then
         openssl req -x509 -nodes -newkey rsa:2048 -days 3650 -subj "/CN=${SERVER_HOSTNAME}" \
             -addext "subjectAltName=DNS:${SERVER_HOSTNAME},DNS:mail.${SERVER_HOSTNAME},DNS:ftp.${SERVER_HOSTNAME},DNS:${PANEL_HOST}" \
             -keyout /etc/proftpd/tls/ftp.key -out /etc/proftpd/tls/ftp.crt >>"$LOG_FILE" 2>&1 || die "ProFTPD TLS tanúsítvány generálás sikertelen"
         chown proftpd:nogroup /etc/proftpd/tls/ftp.key /etc/proftpd/tls/ftp.crt
-        chmod 0644 /etc/proftpd/tls/ftp.key
+        chmod 0640 /etc/proftpd/tls/ftp.key
         chmod 0644 /etc/proftpd/tls/ftp.crt
     fi
+    # A meglévő kulcs jogosultságát is szigorítjuk (a régi telepítések 0644-et kaptak).
+    chown proftpd:nogroup /etc/proftpd/tls/ftp.key /etc/proftpd/tls/ftp.crt
+    chmod 0640 /etc/proftpd/tls/ftp.key
+    chmod 0644 /etc/proftpd/tls/ftp.crt
     write_conf /etc/proftpd/sql.conf 0600 proftpd:nogroup <<EOF
 # DokyPanel – ProFTPD SQL hitelesítés (virtuális felhasználók a panel adatbázisából)
 SQLBackend mysql
@@ -284,9 +301,14 @@ EOF
         local tmpd
         tmpd="$(mktemp -d)"
         curl -fsSL "https://files.phpmyadmin.net/phpMyAdmin/${pma_ver}/phpMyAdmin-${pma_ver}-all-languages.tar.gz" -o "$tmpd/pma.tar.gz" || die "phpMyAdmin letöltés sikertelen"
-        if curl -fsSL "https://files.phpmyadmin.net/phpMyAdmin/${pma_ver}/phpMyAdmin-${pma_ver}-all-languages.tar.gz.sha256" -o "$tmpd/pma.sha256" 2>/dev/null; then
-            (cd "$tmpd" && printf '%s  pma.tar.gz\n' "$(awk '{print $1}' pma.sha256)" | sha256sum -c - >>"$LOG_FILE" 2>&1) || die "phpMyAdmin SHA256 ellenőrzés sikertelen"
+        curl -fsSL "https://files.phpmyadmin.net/phpMyAdmin/${pma_ver}/phpMyAdmin-${pma_ver}-all-languages.tar.gz.sha256" -o "$tmpd/pma.sha256" || { rm -rf "$tmpd"; die "phpMyAdmin SHA256 ellenőrzőösszeg letöltése sikertelen"; }
+        local pma_sha
+        pma_sha="$(awk 'NF {print tolower($1); exit}' "$tmpd/pma.sha256")"
+        if [[ ! "$pma_sha" =~ ^[0-9a-f]{64}$ ]]; then
+            rm -rf "$tmpd"
+            die "phpMyAdmin SHA256 ellenőrzőösszeg érvénytelen"
         fi
+        (cd "$tmpd" && printf '%s  pma.tar.gz\n' "$pma_sha" | sha256sum -c - >>"$LOG_FILE" 2>&1) || { rm -rf "$tmpd"; die "phpMyAdmin SHA256 ellenőrzés sikertelen"; }
         rm -rf /usr/share/phpmyadmin
         mkdir -p /usr/share/phpmyadmin
         tar -xzf "$tmpd/pma.tar.gz" -C /usr/share/phpmyadmin --strip-components=1 || die "phpMyAdmin kicsomagolás sikertelen"
