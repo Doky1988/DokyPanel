@@ -11,6 +11,7 @@ func (a *Agent) routes(mux *http.ServeMux) {
 		})
 	})
 	mux.HandleFunc("/v1/status", a.handleStatus)
+	mux.HandleFunc("/v1/app-info", a.handleAppInfo)
 	mux.HandleFunc("/v1/services", a.handleServices)
 	mux.HandleFunc("/v1/services/", a.handleServiceAction)
 

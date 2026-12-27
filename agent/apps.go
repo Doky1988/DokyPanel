@@ -1,0 +1,135 @@
+package main
+
+import (
+	"net/http"
+	"os"
+	"regexp"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// appBootstrapFile points to the upstream Roundcube bootstrap (the installer places
+// Roundcube under /opt/roundcube; the old Debian package files are not used).
+var appBootstrapFile = "/opt/roundcube/program/lib/Roundcube/bootstrap.php"
+
+var roundcubeVersionRe = regexp.MustCompile(`define\('RCUBE_VERSION',\s*'([^']+)'\)`)
+var trailingLetterVersionRe = regexp.MustCompile(`^(\d+(?:\.\d+)+)\.([a-z])$`)
+
+// normalizeAppVersion turns a Debian package version into a short display version:
+//
+//	1:9.20.30-1~deb13u1          -> 9.20.30
+//	1:11.8.9+ds-0+deb13u1        -> 11.8.9
+//	1.3.8.c+dfsg-4+deb13u5       -> 1.3.8c
+//	1:2.4.1+dfsg1-6+deb13u7      -> 2.4.1
+//	4.3.4-1~861c9d4~trixie       -> 4.3.4
+func normalizeAppVersion(raw string) string {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return ""
+	}
+	if i := strings.Index(v, ":"); i >= 0 {
+		v = v[i+1:]
+	}
+	if i := strings.Index(v, "-"); i >= 0 {
+		v = v[:i]
+	}
+	if i := strings.Index(v, "+"); i >= 0 {
+		v = v[:i]
+	}
+	if m := trailingLetterVersionRe.FindStringSubmatch(v); m != nil {
+		v = m[1] + m[2]
+	}
+	return v
+}
+
+func cleanKernelVersion(raw string) string {
+	v := strings.TrimSpace(raw)
+	if i := strings.Index(v, "+"); i > 0 {
+		v = v[:i]
+	}
+	return v
+}
+
+func roundcubeVersionFrom(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	m := roundcubeVersionRe.FindSubmatch(data)
+	if m == nil {
+		return ""
+	}
+	return string(m[1])
+}
+
+func appPackageVersion(pkg string) string {
+	out, err := runCmd(5*time.Second, "dpkg-query", "-W", "-f=${Version}", pkg)
+	if err != nil {
+		return ""
+	}
+	return normalizeAppVersion(out)
+}
+
+type AppInfo struct {
+	OS         string            `json:"os"`
+	Arch       string            `json:"arch"`
+	Kernel     string            `json:"kernel"`
+	Apache     string            `json:"apache"`
+	Bind       string            `json:"bind"`
+	PHP        map[string]string `json:"php"`
+	MariaDB    string            `json:"mariadb"`
+	ProFTPD    string            `json:"proftpd"`
+	Postfix    string            `json:"postfix"`
+	Dovecot    string            `json:"dovecot"`
+	Rspamd     string            `json:"rspamd"`
+	ClamAV     string            `json:"clamav"`
+	PhpMyAdmin string            `json:"phpmyadmin"`
+	Roundcube  string            `json:"roundcube"`
+	OpenSSL    string            `json:"openssl"`
+	Curl       string            `json:"curl"`
+	Redis      string            `json:"redis"`
+	Certbot    string            `json:"certbot"`
+}
+
+func collectAppInfo(a *Agent) AppInfo {
+	php := map[string]string{}
+	if a != nil && a.cache != nil {
+		for k, v := range a.cache.phpVersions() {
+			if nv := normalizeAppVersion(v); nv != "" {
+				php[k] = nv
+			}
+		}
+	}
+	pma := phpMyAdminInstalledVersion()
+	return AppInfo{
+		OS:         readOSRelease(),
+		Arch:       runtime.GOARCH,
+		Kernel:     cleanKernelVersion(readKernel()),
+		Apache:     appPackageVersion("apache2"),
+		Bind:       appPackageVersion("bind9"),
+		PHP:        php,
+		MariaDB:    appPackageVersion("mariadb-server"),
+		ProFTPD:    appPackageVersion("proftpd-core"),
+		Postfix:    appPackageVersion("postfix"),
+		Dovecot:    appPackageVersion("dovecot-core"),
+		Rspamd:     appPackageVersion("rspamd"),
+		ClamAV:     appPackageVersion("clamav-daemon"),
+		PhpMyAdmin: pma,
+		Roundcube:  roundcubeVersionFrom(appBootstrapFile),
+		OpenSSL:    appPackageVersion("openssl"),
+		Curl:       appPackageVersion("curl"),
+		Redis:      appPackageVersion("redis-server"),
+		Certbot:    appPackageVersion("certbot"),
+	}
+}
+
+// handleAppInfo returns the installed versions of the server software shown in
+// the panel's "Alkalmazások" card.
+func (a *Agent) handleAppInfo(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "info": collectAppInfo(a)})
+}

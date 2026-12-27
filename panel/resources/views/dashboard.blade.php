@@ -9,14 +9,6 @@
         $c = 263.89;
         return number_format(max(0, min(100, $pct)) / 100 * $c, 1, '.', '');
     };
-    $svcIcons = [
-        'apache2' => 'i-globe', 'named' => 'i-dns', 'mariadb' => 'i-database', 'proftpd' => 'i-folder',
-        'postfix' => 'i-mail', 'dovecot' => 'i-archive', 'rspamd' => 'i-shield', 'clamav-daemon' => 'i-shield-check',
-        'redis-server' => 'i-zap',
-    ];
-    $stateLabel = fn (array $s) => $s['active'] ? 'Aktív' : match ($s['state'] ?? '') {
-        'inactive' => 'Leállítva', 'failed' => 'Hiba', 'not-found' => 'Nincs telepítve', 'activating' => 'Indul', default => 'Ismeretlen',
-    };
 @endphp
 
 @section('content')
@@ -28,7 +20,7 @@
                 @if ($activeServices === $totalServices)
                     Minden szolgáltatás fut. A szerver {{ Format::duration((int) ($status['host']['uptime'] ?? 0)) }} üzemel megszakítás nélkül.
                 @else
-                    {{ $totalServices - $activeServices }} szolgáltatás nem fut. Nézd meg a Szolgáltatások oldalt.
+                    {{ $totalServices - $activeServices }} szolgáltatás nem fut. <a class="link" href="{{ route('services.index') }}">Szolgáltatások oldal</a>
                 @endif
             </p>
         @else
@@ -170,31 +162,37 @@
         </div>
     </div>
 
-    <div class="card">
-        <div class="card-head">
+    <details class="card app-details" open>
+        <summary class="card-head app-head">
             <div>
-                <div class="card-title">Szolgáltatások</div>
-                <div class="card-sub">{{ $activeServices }} / {{ $totalServices }} aktív</div>
+                <div class="card-title"><svg class="ic"><use href="#i-dashboard"></use></svg>Alkalmazások</div>
+                <div class="card-sub">A szerveren lévő szoftverek aktuális verziói</div>
             </div>
-            <a class="link" href="{{ route('services.index') }}">Kezelés <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a>
-        </div>
+            <svg class="ic app-chev" aria-hidden="true"><use href="#i-chev"></use></svg>
+        </summary>
         <div class="card-body tight">
-            @forelse (($status['services'] ?? []) as $svc)
-                <div class="svc">
-                    <span class="svc-ic"><svg class="ic"><use href="#{{ $svcIcons[$svc['name']] ?? 'i-server' }}"></use></svg></span>
-                    <div>
-                        <div class="svc-name">{{ $svc['label'] }}</div>
-                        <div class="svc-role">{{ $svc['role'] }}@if (! empty($svc['version'])) · {{ $svc['version'] }}@endif</div>
-                    </div>
-                    <span class="svc-status {{ $svc['active'] ? '' : 'down' }}">
-                        <span class="status-dot {{ $svc['active'] ? '' : 'down' }}"></span>{{ $stateLabel($svc) }}
-                    </span>
+            @if (count($appRows))
+                <div class="app-list">
+                    @foreach ($appRows as $row)
+                        <div class="app-row">
+                            <span class="app-role">{{ $row['role'] }}</span>
+                            <span class="app-ic"><svg class="ic"><use href="#{{ $row['icon'] }}"></use></svg></span>
+                            <span class="app-val">{{ $row['value'] }}</span>
+                        </div>
+                    @endforeach
                 </div>
-            @empty
-                <div class="note">Nincs elérhető szolgáltatáslista.</div>
-            @endforelse
+            @else
+                <div class="note">Az alkalmazásverziók jelenleg nem érhetők el.</div>
+            @endif
+            <div class="app-foot">
+                <span class="app-svc">
+                    <span class="status-dot {{ $activeServices === $totalServices ? '' : 'down' }}"></span>
+                    Rendszer-szolgáltatások: {{ $activeServices }}/{{ $totalServices }} aktív
+                </span>
+                <a class="link" href="{{ route('services.index') }}">Kezelés</a>
+            </div>
         </div>
-    </div>
+    </details>
 </div>
 
 <div class="grid-main">

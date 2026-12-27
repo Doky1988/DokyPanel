@@ -35,6 +35,16 @@ class DashboardController extends Controller
             $activeServices = count(array_filter($services, fn ($s) => ! empty($s['active'])));
         }
 
+        $appInfo = [];
+        if ($agentError === null) {
+            try {
+                $appInfo = $agent->appInfo()['info'] ?? [];
+            } catch (AgentException $e) {
+                $appInfo = [];
+            }
+        }
+        $appRows = $this->buildAppRows(is_array($appInfo) ? $appInfo : []);
+
         $activities = AuditLog::with('user')->latest('id')->limit(5)->get();
         $chart = $this->buildTrafficChart();
         $expiring = collect($certs)->sortBy('days_left')->take(3)->values();
@@ -47,6 +57,7 @@ class DashboardController extends Controller
             'activities' => $activities,
             'chart' => $chart,
             'certs' => $expiring,
+            'appRows' => $appRows,
             'kpi' => [
                 'sites' => Site::count(),
                 'sites_active' => Site::where('enabled', true)->count(),
@@ -55,6 +66,63 @@ class DashboardController extends Controller
                 'certs' => count($certs),
             ],
         ]);
+    }
+
+    /**
+     * Sorok a dashboard „Alkalmazások” kártyájához az agent által jelentett
+     * telepített verziókból.
+     *
+     * @param  array<string, mixed>  $info
+     * @return list<array{icon: string, role: string, value: string}>
+     */
+    private function buildAppRows(array $info): array
+    {
+        if ($info === []) {
+            return [];
+        }
+
+        $v = fn (string $key): string => trim((string) ($info[$key] ?? ''));
+        $line = function (string $name, string $key) use ($v): string {
+            $ver = $v($key);
+
+            return $ver !== '' ? $name.' '.$ver : '';
+        };
+        $arch = match ($v('arch')) {
+            'amd64', 'x86_64' => '64-bit',
+            'arm64', 'aarch64' => '64-bit ARM',
+            default => $v('arch'),
+        };
+        $os = trim($v('os').($arch !== '' ? ' · '.$arch : ''));
+        $php = [];
+        foreach ((array) ($info['php'] ?? []) as $ver) {
+            $ver = trim((string) $ver);
+            if ($ver !== '') {
+                $php[] = 'PHP '.$ver;
+            }
+        }
+
+        $rows = [
+            ['icon' => 'i-server', 'role' => 'Operációs rendszer', 'value' => $os],
+            ['icon' => 'i-cpu', 'role' => 'Mag (Kernel)', 'value' => $v('kernel')],
+            ['icon' => 'i-globe', 'role' => 'Webszerver', 'value' => $line('Apache', 'apache')],
+            ['icon' => 'i-dns', 'role' => 'DNS-kiszolgáló', 'value' => $line('BIND', 'bind')],
+            ['icon' => 'i-terminal', 'role' => 'PHP', 'value' => implode(' · ', $php)],
+            ['icon' => 'i-database', 'role' => 'Adatbázis-kiszolgáló', 'value' => $line('MariaDB', 'mariadb')],
+            ['icon' => 'i-folder', 'role' => 'FTP-kiszolgáló', 'value' => $line('ProFTPD', 'proftpd')],
+            ['icon' => 'i-mail', 'role' => 'Levéltovábbító ügynök (MTA)', 'value' => $line('Postfix', 'postfix')],
+            ['icon' => 'i-archive', 'role' => 'Levélkézbesítő ügynök (MDA)', 'value' => $line('Dovecot', 'dovecot')],
+            ['icon' => 'i-shield', 'role' => 'E-mail biztonsági platform', 'value' => $line('Rspamd', 'rspamd')],
+            ['icon' => 'i-shield-check', 'role' => 'Víruskereső', 'value' => $line('ClamAV', 'clamav')],
+            ['icon' => 'i-database', 'role' => 'Adatbázis-adminisztráció', 'value' => $line('phpMyAdmin', 'phpmyadmin')],
+            ['icon' => 'i-mail', 'role' => 'Webmail', 'value' => $line('Roundcube', 'roundcube')],
+            ['icon' => 'i-lock', 'role' => 'Kriptográfia', 'value' => $line('OpenSSL', 'openssl')],
+            ['icon' => 'i-external', 'role' => 'Adatátvitel', 'value' => $line('curl', 'curl')],
+            ['icon' => 'i-zap', 'role' => 'Memóriában lévő adatbázis-kiszolgáló', 'value' => $line('Redis', 'redis')],
+            ['icon' => 'i-lock', 'role' => 'Tanúsítványkezelés', 'value' => $line('Certbot', 'certbot')],
+            ['icon' => 'i-gear', 'role' => 'DokyPanel panel', 'value' => 'DokyPanel '.config('dokypanel.version')],
+        ];
+
+        return array_values(array_filter($rows, fn (array $r): bool => $r['value'] !== ''));
     }
 
     /**

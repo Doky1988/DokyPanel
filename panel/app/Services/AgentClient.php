@@ -75,6 +75,11 @@ class AgentClient
         return $this->request('GET', '/v1/status', [], 15);
     }
 
+    public function appInfo(): array
+    {
+        return $this->request('GET', '/v1/app-info', [], 15);
+    }
+
     public function services(): array
     {
         return $this->request('GET', '/v1/services');

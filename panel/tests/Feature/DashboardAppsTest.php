@@ -1,0 +1,99 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\AgentClient;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\FakeAgent;
+use Tests\TestCase;
+
+class DashboardAppsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private FakeAgent $agent;
+
+    private User $user;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'dokypanel.panel_host' => 'panel.example.com',
+            'dokypanel.server_hostname' => 'server.example.com',
+        ]);
+        $this->agent = new FakeAgent;
+        $this->app->instance(AgentClient::class, $this->agent);
+        $this->user = User::factory()->create();
+    }
+
+    public function test_dashboard_replaces_the_services_card_with_the_applications_card(): void
+    {
+        $html = $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee('Alkalmazások')
+            ->assertSee('A szerveren lévő szoftverek aktuális verziói')
+            ->assertSee('<details class="card app-details" open>', false)
+            ->assertSee('Rendszer-szolgáltatások: 1/1 aktív')
+            ->assertSee(route('services.index'), false)
+            ->assertSee('Operációs rendszer')
+            ->assertSee('Debian GNU/Linux 13 (trixie) · 64-bit')
+            ->assertSee('Mag (Kernel)')
+            ->assertSee('6.12.122')
+            ->assertSee('Apache 2.4.72')
+            ->assertSee('BIND 9.20.30')
+            ->assertSee('PHP 8.4.29 · PHP 8.5.14')
+            ->assertSee('MariaDB 11.8.9')
+            ->assertSee('ProFTPD 1.3.8c')
+            ->assertSee('Postfix 3.10.13')
+            ->assertSee('Dovecot 2.4.1')
+            ->assertSee('Rspamd 4.3.4')
+            ->assertSee('ClamAV 1.4.6')
+            ->assertSee('phpMyAdmin 5.2.3')
+            ->assertSee('Roundcube 1.7.7')
+            ->assertSee('OpenSSL 3.5.10')
+            ->assertSee('curl 8.14.1')
+            ->assertSee('Redis 8.0.2')
+            ->assertSee('Certbot 4.0.0')
+            ->assertSee('DokyPanel '.config('dokypanel.version'))
+            ->assertSee('Tanúsítványkezelés')
+            ->assertDontSee('Webmail megnyitása')
+            ->assertDontSee('phpMyAdmin megnyitása')
+            ->assertDontSee('restic')
+            ->assertDontSee('rclone')
+            ->assertDontSee('Rclone')
+            ->getContent();
+
+        // a régi dashboard Szolgáltatások kártya (svc lista) eltűnt
+        $this->assertStringNotContainsString('Nincs elérhető szolgáltatáslista.', $html);
+        $this->assertStringNotContainsString('class="svc-ic"', $html);
+        // az Alkalmazások kártyán belül nincs megnyitó link
+        $this->assertMatchesRegularExpression('/<details class="card app-details" open>.*?<\/details>/s', $html);
+        preg_match('/<details class="card app-details" open>(.*?)<\/details>/s', $html, $m);
+        $card = $m[1] ?? '';
+        $this->assertStringContainsString('Alkalmazások', $card);
+        $this->assertStringNotContainsString('Webmail megnyitása', $card);
+        $this->assertStringNotContainsString('phpMyAdmin megnyitása', $card);
+        $this->assertStringNotContainsString('Megnyitás', $card);
+        $this->assertStringContainsString('Rendszer-szolgáltatások: 1/1 aktív', $card);
+        $this->assertStringContainsString(route('services.index'), $card);
+    }
+
+    public function test_dashboard_handles_unavailable_app_info_gracefully(): void
+    {
+        $this->agent->failAppInfo = true;
+
+        $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee('Az alkalmazásverziók jelenleg nem érhetők el.')
+            ->assertSee('Rendszer-szolgáltatások: 1/1 aktív');
+    }
+
+    public function test_services_page_remains_unchanged(): void
+    {
+        $this->actingAs($this->user)->get('/szolgaltatasok')->assertOk()
+            ->assertSee('Szolgáltatások')
+            ->assertSee('Verzió')
+            ->assertSee('2.4.62')
+            ->assertDontSee('A szerveren lévő szoftverek aktuális verziói');
+    }
+}

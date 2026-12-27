@@ -166,6 +166,23 @@ svg{max-width:100%}
 .svc-status{margin-left:auto;display:inline-flex;align-items:center;gap:.375rem;font-size:.6875rem;font-weight:700;color:#047857;white-space:nowrap;flex:0 0 auto}
 .svc-status.down{color:#b91c1c}
 .svc-status .status-dot{width:.375rem;height:.375rem;box-shadow:none;flex-basis:.375rem}
+
+/* ============ Alkalmazások kártya ============ */
+.app-details > summary{list-style:none;cursor:pointer;align-items:center;gap:.75rem}
+.app-details > summary::-webkit-details-marker{display:none}
+.app-details:not([open]) > summary{padding-bottom:clamp(.875rem,.7rem + .6vw,1.125rem)}
+.app-chev{color:var(--muted);transition:transform .15s ease}
+.app-details[open] .app-chev{transform:rotate(180deg)}
+.app-list{display:flex;flex-direction:column}
+.app-row{display:grid;grid-template-columns:minmax(0,1.05fr) 2.125rem minmax(0,1.35fr);align-items:center;gap:.5rem;padding:.5rem .375rem;border-bottom:1px solid var(--line)}
+.app-row:nth-child(even){background:#fafcff;border-radius:.5rem}
+.app-row:last-child{border-bottom:none}
+.app-role{font-size:.75rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.app-ic{width:1.8125rem;height:1.8125rem;border-radius:.5625rem;background:var(--line);color:#475569;display:grid;place-items:center;justify-self:center}
+.app-ic .ic{width:.9375rem;height:.9375rem}
+.app-val{font-size:.78125rem;line-height:1.3;color:#334155;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.app-foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-top:.625rem;padding-top:.625rem;border-top:1px solid var(--line);font-size:.71875rem;color:var(--muted)}
+.app-svc{display:inline-flex;align-items:center;gap:.375rem;flex-wrap:wrap}
 .activity{display:flex;gap:.75rem;padding:.6875rem 0;border-bottom:1px solid var(--line);align-items:flex-start}
 .activity:last-child{border-bottom:none;padding-bottom:.125rem}
 .activity > div{min-width:0}
@@ -414,6 +431,10 @@ textarea.input{resize:vertical;min-height:5.625rem}
   .gauge-label{font-size:.65625rem}
   .chart-wrap{grid-column:1/-1}
   .svc,.activity{padding:.625rem 0}
+  .app-row{grid-template-columns:minmax(0,1fr) 1.875rem minmax(0,1.2fr);gap:.375rem;padding:.5rem .125rem}
+  .app-ic{width:1.75rem;height:1.75rem}
+  .app-role{font-size:.75rem}
+  .app-val{font-size:.78125rem}
   .note{font-size:.75rem}
   .divider{margin:.875rem 0}
 

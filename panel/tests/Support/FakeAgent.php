@@ -34,11 +34,41 @@ class FakeAgent extends AgentClient
         }
 
         return [
-            'host' => ['hostname' => 'server.example.com', 'public_ipv4' => $this->publicIpv4],
+            'host' => [
+                'hostname' => 'server.example.com', 'os' => 'Debian GNU/Linux 13 (trixie)', 'kernel' => '6.12.122',
+                'cpus' => 4, 'uptime' => 3600, 'load' => ['0.10', '0.20', '0.30'],
+                'time' => '2026-12-27T10:00:00+01:00', 'public_ipv4' => $this->publicIpv4,
+            ],
+            'cpu_percent' => 12.5,
+            'memory' => ['total' => 4294967296, 'used' => 2147483648, 'available' => 2147483648, 'percent' => 50.0],
+            'swap' => ['total' => 1073741824, 'used' => 0],
+            'disk' => ['mount' => '/', 'total' => 42949672960, 'used' => 21474836480, 'avail' => 21474836480, 'percent' => 50.0],
+            'net' => ['rx_bytes' => 1048576, 'tx_bytes' => 524288],
             'services' => [
                 ['name' => 'apache2', 'label' => 'Apache', 'role' => 'Webkiszolgáló', 'active' => true],
             ],
+            'php_versions' => ['8.4' => '8.4.29', '8.5' => '8.5.14'],
         ];
+    }
+
+    public array $appInfo = [
+        'os' => 'Debian GNU/Linux 13 (trixie)', 'arch' => 'amd64', 'kernel' => '6.12.122',
+        'apache' => '2.4.72', 'bind' => '9.20.30',
+        'php' => ['8.4' => '8.4.29', '8.5' => '8.5.14'],
+        'mariadb' => '11.8.9', 'proftpd' => '1.3.8c', 'postfix' => '3.10.13', 'dovecot' => '2.4.1',
+        'rspamd' => '4.3.4', 'clamav' => '1.4.6', 'phpmyadmin' => '5.2.3', 'roundcube' => '1.7.7',
+        'openssl' => '3.5.10', 'curl' => '8.14.1', 'redis' => '8.0.2', 'certbot' => '4.0.0',
+    ];
+
+    public bool $failAppInfo = false;
+
+    public function appInfo(): array
+    {
+        if ($this->failAppInfo) {
+            throw new AgentException('az alkalmazásverziók nem kérdezhetők le');
+        }
+
+        return ['ok' => true, 'info' => $this->appInfo];
     }
 
     public function certs(): array
