@@ -23,8 +23,14 @@ class FakeAgent extends AgentClient
         // no socket / token needed
     }
 
+    public bool $failStatus = false;
+
     public function status(): array
     {
+        if ($this->failStatus) {
+            throw new AgentException('A DokyPanel agent nem érhető el.');
+        }
+
         return [
             'host' => ['hostname' => 'server.example.com', 'public_ipv4' => '203.0.113.10'],
             'services' => [
