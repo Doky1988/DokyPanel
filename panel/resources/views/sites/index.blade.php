@@ -13,8 +13,7 @@
         || old('domain') !== null
         || old('php_version') !== null
         || old('aliases') !== null
-        || old('ssl') !== null
-        || request()->query('uj') === 'weboldal';
+        || old('ssl') !== null;
 @endphp
 
 @if ($agentError)

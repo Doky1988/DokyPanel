@@ -143,10 +143,12 @@ class SheetFormTest extends TestCase
             ->assertSee('Domain létrehozása')
             ->assertDontSee('/levelezes/uj', false);
 
-        $this->actingAs($this->user)->get('/')->assertOk()
-            ->assertSee(route('sites.index', ['uj' => 'weboldal']), false);
+        $dashboard = $this->actingAs($this->user)->get('/')->assertOk();
+        $dashboard->assertSee('<a class="btn primary" href="'.route('sites.index').'"><svg class="ic"><use href="#i-plus"></use></svg>Új weboldal</a>', false)
+            ->assertDontSee(route('sites.index', ['uj' => 'weboldal']), false);
         $this->actingAs($this->user)->get('/weboldalak?uj=weboldal')->assertOk()
-            ->assertSee('id="site-new" data-sheet data-auto-open', false);
+            ->assertSee('data-sheet-open="site-new"', false)
+            ->assertDontSee('id="site-new" data-sheet data-auto-open', false);
     }
 
     public function test_legacy_create_pages_return_not_found(): void

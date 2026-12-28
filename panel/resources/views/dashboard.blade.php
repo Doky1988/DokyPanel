@@ -29,7 +29,7 @@
     </div>
     <div class="actions">
         <a class="btn" href="{{ route('mail.index') }}"><svg class="ic"><use href="#i-mail"></use></svg>Új postafiók</a>
-        <a class="btn primary" href="{{ route('sites.index', ['uj' => 'weboldal']) }}"><svg class="ic"><use href="#i-plus"></use></svg>Új weboldal</a>
+        <a class="btn primary" href="{{ route('sites.index') }}"><svg class="ic"><use href="#i-plus"></use></svg>Új weboldal</a>
     </div>
 </div>
 
