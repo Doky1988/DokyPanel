@@ -192,6 +192,19 @@ func (e *supportTestEnv) manager() *supportManager {
 	return newSupportManager(log.New(io.Discard, "", 0))
 }
 
+func TestSupportDiagnosticsLogPathsIncludeRspamd(t *testing.T) {
+	found := false
+	for _, p := range supportLogPaths {
+		if p == "/var/log/rspamd" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("supportLogPaths must include /var/log/rspamd so diagnostics can read the Rspamd log: %v", supportLogPaths)
+	}
+}
+
 func TestSupportKeypairProducesValidOpenSSHKey(t *testing.T) {
 	priv, pub, err := generateSupportKeypair()
 	if err != nil {

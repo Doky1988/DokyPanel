@@ -255,7 +255,20 @@ apply_postfix_local_hardening() {
         chown "root:${group}" "$resolved" 2>/dev/null || true
         chmod 2750 "$resolved" 2>/dev/null || true
     done
-    if postfix check >>"$LOG_FILE" 2>&1; then
+    if [[ -f /var/spool/postfix/etc/resolv.conf ]]; then
+        chown root:root /var/spool/postfix/etc/resolv.conf 2>/dev/null || true
+        chmod 0644 /var/spool/postfix/etc/resolv.conf 2>/dev/null || true
+    fi
+    local pcheck_out pcheck_rc=0
+    pcheck_out="$(postfix check 2>&1)" || pcheck_rc=$?
+    # A szándékosan root-only (2750) postdrop miatt a postfix check ismert
+    # figyelmeztetése nem hiba, ezért nem szemeteljük vele a telepítő naplóját.
+    if [[ -n "$pcheck_out" ]]; then
+        printf '%s\n' "$pcheck_out" \
+            | grep -vF 'postfix/postlog: warning: not set-gid or not owner+group+world executable: /usr/sbin/postdrop' \
+            >>"$LOG_FILE" || true
+    fi
+    if (( pcheck_rc == 0 )); then
         if systemctl is-active --quiet postfix 2>/dev/null; then
             run_quiet systemctl reload postfix || warn "A Postfix újratöltése sikertelen a helyi relay szűkítése után"
         fi
@@ -503,6 +516,21 @@ EOF
 apply_existing_update_migrations() {
     apply_existing_memory_tuning
     apply_existing_security_hardening
+    apply_serial_getty_fix
+}
+
+# Hibás soros konzol (VPS-eken gyakori): ha a serial-getty@ttyS0 folyamatosan
+# "failed to get terminal attributes" hibát ír a naplóba, maszkoljuk, hogy ne
+# szemetelje a journalt. Csak akkor nyúlunk hozzá, ha a hiba tényleg fennáll.
+apply_serial_getty_fix() {
+    if journalctl -u serial-getty@ttyS0.service --since '10 minutes ago' --no-pager 2>/dev/null \
+        | grep -q 'failed to get terminal attributes'; then
+        if systemctl is-active --quiet serial-getty@ttyS0.service 2>/dev/null; then
+            log "Hibás soros konzol (serial-getty@ttyS0) maszkolása"
+            run_quiet systemctl stop serial-getty@ttyS0.service || true
+            run_quiet systemctl mask serial-getty@ttyS0.service || true
+        fi
+    fi
 }
 
 # ensure_selfsigned_cert HOST – create /etc/ssl/dokypanel/<host>.{crt,key} when missing.

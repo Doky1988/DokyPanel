@@ -33,7 +33,9 @@ UseCanonicalName On
 </IfModule>
 EOF
     a2enconf zz-dokypanel-security >>"$LOG_FILE" 2>&1 || warn "Az Apache zz-dokypanel-security konfiguráció engedélyezése sikertelen"
-    a2disconf dokypanel-security >>"$LOG_FILE" 2>&1 || true
+    if [[ -e /etc/apache2/conf-available/dokypanel-security.conf || -L /etc/apache2/conf-enabled/dokypanel-security.conf ]]; then
+        a2disconf dokypanel-security >>"$LOG_FILE" 2>&1 || true
+    fi
     rm -f /etc/apache2/conf-enabled/dokypanel-security.conf /etc/apache2/conf-available/dokypanel-security.conf
     ensure_php_security_baseline
     harden_llmnr

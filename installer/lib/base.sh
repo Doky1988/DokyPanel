@@ -171,11 +171,7 @@ EOF
     # Hibás soros konzol (VPS-eken gyakori): ha a serial-getty@ttyS0 folyamatosan
     # újraindul ("failed to get terminal attributes"), maszkoljuk, hogy ne szemetelje
     # a journalt. Valódi, működő soros konzol esetén nem nyúlunk hozzá.
-    if journalctl -u serial-getty@ttyS0.service --since '10 minutes ago' --no-pager 2>/dev/null | grep -q 'failed to get terminal attributes'; then
-        log "Hibás soros konzol (serial-getty@ttyS0) maszkolása"
-        run_quiet systemctl stop serial-getty@ttyS0.service || true
-        run_quiet systemctl mask serial-getty@ttyS0.service || true
-    fi
+    apply_serial_getty_fix
 
     log "Tűzfal (ufw) alapbeállítása"
     ufw default deny incoming >>"$LOG_FILE" 2>&1

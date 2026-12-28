@@ -39,6 +39,7 @@ var (
 		"/var/log/dokypanel",
 		"/var/log/roundcube",
 		"/var/log/proftpd",
+		"/var/log/rspamd",
 		"/opt/dokypanel/panel/storage/logs",
 	}
 	supportTraversePaths = []string{

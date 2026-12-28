@@ -389,7 +389,14 @@ class SecurityHardeningTest extends TestCase
         $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
 
         $this->assertStringContainsString('apply_existing_update_migrations()', $common);
-        $this->assertStringContainsString("apply_existing_memory_tuning\n    apply_existing_security_hardening", $common);
+        $this->assertStringContainsString("apply_existing_memory_tuning\n    apply_existing_security_hardening\n    apply_serial_getty_fix", $common);
+        $this->assertStringContainsString('apply_serial_getty_fix()', $common);
+        $this->assertStringContainsString('serial-getty@ttyS0.service', $common);
+        $this->assertStringContainsString('failed to get terminal attributes', $common);
+        $this->assertStringContainsString('apply_serial_getty_fix', file_get_contents(base_path('../installer/lib/base.sh')));
+        $this->assertStringContainsString('chown root:root /var/spool/postfix/etc/resolv.conf', $common);
+        $this->assertStringContainsString('grep -vF \'postfix/postlog: warning: not set-gid', $common);
+        $this->assertStringContainsString('/etc/apache2/conf-available/dokypanel-security.conf', $web);
         $this->assertStringContainsString('stage_migrate()', $migrate);
         $this->assertStringContainsString('apply_existing_update_migrations', $migrate);
         $this->assertStringContainsString('DOKYPANEL_SKIP_MIGRATIONS', $web);
