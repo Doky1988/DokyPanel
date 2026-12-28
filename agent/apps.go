@@ -113,6 +113,7 @@ type AppInfo struct {
 	OS         string            `json:"os"`
 	Arch       string            `json:"arch"`
 	Kernel     string            `json:"kernel"`
+	Go         string            `json:"go"`
 	Apache     string            `json:"apache"`
 	Bind       string            `json:"bind"`
 	PHP        map[string]string `json:"php"`
@@ -162,6 +163,7 @@ func collectAppInfo(a *Agent) AppInfo {
 		OS:         readOSRelease(),
 		Arch:       runtime.GOARCH,
 		Kernel:     cleanKernelVersion(readKernel()),
+		Go:         normalizeGoVersion(goRuntimeVersion()),
 		Apache:     pkg("apache2"),
 		Bind:       pkg("bind9"),
 		PHP:        php,

@@ -45,6 +45,7 @@ class DesktopLayoutTest extends TestCase
         $this->assertStringNotContainsString('.table-card table,table.table-wide{min-width:45rem}', $css);
         $this->assertStringContainsString('table-wide{min-width:45rem}', $css);
         $this->assertStringContainsString('.upd-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))', $css);
+        $this->assertStringContainsString('.upd-apps-4{grid-template-columns:repeat(2,minmax(0,1fr))}', $css);
 
         $mobileStart = strpos($css, '@media (max-width:48em)');
         $mobileEnd = strpos($css, '@media (max-width:20em)', $mobileStart);

@@ -27,6 +27,8 @@ class SystemController extends Controller
         $rcError = null;
         $panel = null;
         $panelError = null;
+        $go = null;
+        $goError = null;
 
         try {
             // A feladat állapotát először kérdezzük le, hogy a lehető legfrissebb legyen.
@@ -82,6 +84,11 @@ class SystemController extends Controller
             } catch (AgentException $e) {
                 $panelError = $e->getMessage();
             }
+            try {
+                $go = $agent->goInfo();
+            } catch (AgentException $e) {
+                $goError = $e->getMessage();
+            }
         }
 
         $enabled = $data['status']['services'] ?? [];
@@ -101,6 +108,8 @@ class SystemController extends Controller
             'rcError' => $rcError,
             'panel' => is_array($panel) ? $panel : null,
             'panelError' => $panelError,
+            'go' => is_array($go) ? $go : null,
+            'goError' => $goError,
             'maint' => $maint,
             'nextMaintRun' => $nextMaintRun,
             'twoFactorEnabled' => (bool) auth()->user()?->hasTwoFactor(),

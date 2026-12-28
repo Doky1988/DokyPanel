@@ -38,6 +38,8 @@ class DashboardAppsTest extends TestCase
             ->assertSee('Operációs rendszer')
             ->assertSee('Debian 13 · 64-bit')
             ->assertSee('app-role">Panel<', false)
+            ->assertSee('app-role">Agent (Go)<', false)
+            ->assertSee('Go 1.27.5')
             ->assertSee('Mag (Kernel)')
             ->assertSee('6.12.122')
             ->assertSee('Apache 2.4.72')
@@ -69,6 +71,7 @@ class DashboardAppsTest extends TestCase
         $response->assertSeeInOrder([
             'Debian 13 · 64-bit',
             'DokyPanel '.config('dokypanel.version'),
+            'Go 1.27.5',
             '6.12.122',
             'Apache 2.4.72',
             'BIND 9.20.30',
@@ -142,6 +145,25 @@ class DashboardAppsTest extends TestCase
             ->assertSee('Frissíthető')
             ->getContent();
         $this->assertMatchesRegularExpression('/DokyPanel [0-9.]+ <span class="badge amber"[^>]*>Frissíthető<\/span>/', $html);
+    }
+
+    public function test_dashboard_marks_outdated_go_agent_build(): void
+    {
+        $this->agent->appInfo['go'] = '1.24.4';
+        $this->agent->goInfo = array_merge($this->agent->goInfo, [
+            'installed' => '1.24.4', 'latest' => '1.27.5',
+            'supported' => ['1.27.5', '1.26.12'], 'outdated' => true,
+        ]);
+
+        $html = $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee('Go 1.24.4')
+            ->assertSee('Frissítés kell')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/Agent \(Go\).*?Go 1\.24\.4 <span class="badge amber"[^>]*>Frissítés kell<\/span>/s',
+            $html
+        );
     }
 
     public function test_dashboard_card_titles_carry_icons(): void

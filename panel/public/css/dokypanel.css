@@ -249,6 +249,7 @@ svg{max-width:100%}
 .upd-section-title{font-size:.78125rem;font-weight:700}
 .upd-section-sub{font-size:.6875rem;color:var(--muted2)}
 .upd-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;align-items:stretch}
+.upd-apps-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 .upd-app{display:flex;flex-direction:column;gap:.55rem;min-width:0;padding:.7rem;border:1px solid var(--border);border-radius:.875rem;background:#fff}
 .upd-app.has-update{border-color:#fde68a;background:linear-gradient(180deg,#fffdf7,#fff)}
 .upd-app-head{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}

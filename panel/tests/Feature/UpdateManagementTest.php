@@ -64,7 +64,7 @@ class UpdateManagementTest extends TestCase
         $this->assertStringContainsString('class="upd-block"', $html);
         $this->assertStringContainsString('Csomagfrissítések', $html);
         $this->assertStringContainsString('Alkalmazások és panel', $html);
-        $this->assertSame(3, substr_count($html, 'class="upd-app '));
+        $this->assertSame(4, substr_count($html, 'class="upd-app '));
         $this->assertStringContainsString('Frissíthető csomagok (2)', $html);
         $this->assertStringContainsString('Hogyan működik az automatikus frissítés?', $html);
         $this->assertMatchesRegularExpression('/<details class="upd-details">\s*<summary>Hogyan működik az automatikus frissítés\?<\/summary>/', $html);
@@ -79,6 +79,57 @@ class UpdateManagementTest extends TestCase
             ->assertSee('Minden csomag naprakész.')
             ->assertDontSee('Összes frissítése most')
             ->assertDontSee('Frissíthető csomagok (');
+    }
+
+    public function test_system_page_shows_go_agent_build_status_and_update_guide(): void
+    {
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Agent (Go)')
+            ->assertSee('Go 1.27.5')
+            ->assertSee('Támogatott Go')
+            ->assertSee('Támogatott: 1.27.5, 1.26.12')
+            ->assertSee('Naprakész')
+            ->assertDontSee('Go frissítés kell')
+            ->assertSee('Frissítési útmutató')
+            ->assertSee('Automatikus')
+            ->assertSee('A panelről indítható')
+            ->assertSee('Kézi teendő')
+            ->assertSee('A DokyPanel frissítése hozza a Laravelt és a panel függőségeit is.')
+            ->assertSee('A szerver soha nem indul újra magától');
+
+        $this->assertContains('goInfo', array_column($this->agent->calls, 0));
+    }
+
+    public function test_go_card_warns_when_agent_go_version_is_outdated(): void
+    {
+        $this->agent->goInfo = array_merge($this->agent->goInfo, [
+            'installed' => '1.24.4', 'latest' => '1.27.5',
+            'supported' => ['1.27.5', '1.26.12'], 'outdated' => true,
+        ]);
+
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Go frissítés kell')
+            ->assertSee('Go 1.24.4')
+            ->assertSee('frissítsd a Go-t a szerveren, majd fordítsd újra az agentet')
+            ->assertSee('A panel ezt nem frissíti automatikusan.')
+            ->assertDontSee('Go frissítése (');
+    }
+
+    public function test_go_card_handles_unreachable_go_dev_and_agent_errors(): void
+    {
+        $this->agent->goInfo = array_merge($this->agent->goInfo, [
+            'reachable' => false, 'latest' => '', 'supported' => [], 'error' => 'a go.dev kiadáslista nem érhető el',
+        ]);
+
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('Agent (Go)')
+            ->assertSee('Go 1.27.5')
+            ->assertSee('nem ellenőrizhető')
+            ->assertDontSee('Go frissítés kell');
+
+        $this->agent->failGoInfo = true;
+        $this->actingAs($this->user)->get('/rendszerallapot')->assertOk()
+            ->assertSee('A Go állapota nem kérdezhető le');
     }
 
     public function test_phpmyadmin_update_button_only_appears_for_a_newer_same_major_release(): void

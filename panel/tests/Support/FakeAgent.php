@@ -55,6 +55,7 @@ class FakeAgent extends AgentClient
 
     public array $appInfo = [
         'os' => 'Debian GNU/Linux 13 (trixie)', 'arch' => 'amd64', 'kernel' => '6.12.122',
+        'go' => '1.27.5',
         'apache' => '2.4.72', 'bind' => '9.20.30',
         'php' => ['8.4' => '8.4.29', '8.5' => '8.5.14'],
         'default_php' => '8.4.29',
@@ -428,6 +429,13 @@ class FakeAgent extends AgentClient
 
     public bool $failPanelInfo = false;
 
+    public array $goInfo = [
+        'installed' => '1.27.5', 'latest' => '1.27.5',
+        'supported' => ['1.27.5', '1.26.12'], 'outdated' => false, 'reachable' => true,
+    ];
+
+    public bool $failGoInfo = false;
+
     public ?array $job = null;
 
     public bool $failUpdatesStart = false;
@@ -527,6 +535,16 @@ class FakeAgent extends AgentClient
         }
 
         return $this->panelInfo;
+    }
+
+    public function goInfo(): array
+    {
+        $this->calls[] = ['goInfo'];
+        if ($this->failGoInfo) {
+            throw new AgentException('a go.dev kiadáslista nem érhető el');
+        }
+
+        return $this->goInfo;
     }
 
     public ?array $laravelInfo = null;

@@ -232,15 +232,16 @@ func (a *Agent) updatePoller() {
 	}
 }
 
-// A külső verzióforrások (phpMyAdmin, Roundcube, GitHub) előmelegítése
+// A külső verzióforrások (phpMyAdmin, Roundcube, GitHub, Go) előmelegítése
 // agent-induláskor, hogy az első Rendszerállapot megnyitás ne várjon hálózatra.
 func (a *Agent) warmVersionCaches() {
 	var wg sync.WaitGroup
-	wg.Add(4)
+	wg.Add(5)
 	go func() { defer wg.Done(); _, _ = fetchPmaLatest(false) }()
 	go func() { defer wg.Done(); _, _ = fetchRoundcubeLatest(false) }()
 	go func() { defer wg.Done(); _, _ = fetchPanelLatest(false) }()
 	go func() { defer wg.Done(); _, _ = fetchLaravelReleases(false) }()
+	go func() { defer wg.Done(); _, _ = fetchGoReleases(false) }()
 	wg.Wait()
 }
 

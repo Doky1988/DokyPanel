@@ -39,6 +39,16 @@
     $pwAuthKnown = in_array($pwAuth, ['yes', 'no'], true);
     $f2bJailCount = count($f2b['jails'] ?? []);
     $f2bOk = $f2bJailCount > 0;
+    $go = is_array($go ?? null) ? $go : null;
+    $goError = $goError ?? null;
+    $goReachable = $go !== null && ! empty($go['reachable']);
+    $goInstalled = $go !== null ? trim((string) ($go['installed'] ?? '')) : '';
+    $goLatest = $go !== null ? trim((string) ($go['latest'] ?? '')) : '';
+    $goSupported = $go !== null
+        ? array_values(array_filter(array_map('strval', (array) ($go['supported'] ?? []))))
+        : [];
+    $goOutdated = $go !== null && ! empty($go['outdated']);
+    $goUnknown = $go !== null && (empty($go['reachable']) || ! empty($go['error']));
 @endphp
 
 @section('content')
@@ -439,7 +449,7 @@
                     <span class="upd-section-sub">Külön frissítési csatornák</span>
                 </div>
 
-                <div class="upd-apps">
+                <div class="upd-apps upd-apps-4">
                     <div class="upd-app {{ ! empty($pma['can_update']) || ! empty($pma['major_update']) ? 'has-update' : '' }}">
                         <div class="upd-app-head">
                             <div class="upd-app-name"><span class="upd-app-ic"><svg class="ic"><use href="#i-database"></use></svg></span>phpMyAdmin</div>
@@ -553,6 +563,97 @@
                     </div>
 
                     @include('system.partials.panel-update-card', ['panel' => $panel, 'panelError' => $panelError])
+
+                    <div class="upd-app {{ $goOutdated ? 'has-update' : '' }}">
+                        <div class="upd-app-head">
+                            <div class="upd-app-name"><span class="upd-app-ic"><svg class="ic"><use href="#i-terminal"></use></svg></span>Agent (Go)</div>
+                            @if ($goError)
+                                <span class="badge gray">Nem kérdezhető le</span>
+                            @elseif ($go)
+                                @if ($goOutdated)
+                                    <span class="badge amber">Go frissítés kell</span>
+                                @elseif ($goReachable && ! $goUnknown)
+                                    <span class="badge green"><span class="dot"></span>Naprakész</span>
+                                @else
+                                    <span class="badge gray">Nem ellenőrizhető</span>
+                                @endif
+                            @else
+                                <span class="badge gray">Nem elérhető</span>
+                            @endif
+                        </div>
+                        @if ($goError)
+                            <p class="upd-app-error">A Go állapota nem kérdezhető le: {{ $goError }}</p>
+                        @elseif ($go)
+                            <div class="upd-versions">
+                                <div class="upd-ver">
+                                    <span>Agent fordítása</span>
+                                    <strong class="mono">{{ $goInstalled !== '' ? 'Go '.$goInstalled : '—' }}</strong>
+                                </div>
+                                <div class="upd-ver">
+                                    <span>Támogatott Go</span>
+                                    @if (! $goReachable)
+                                        <strong class="upd-unreachable">nem ellenőrizhető</strong>
+                                    @else
+                                        <strong class="mono">{{ $goLatest !== '' ? 'Go '.$goLatest : '—' }}</strong>
+                                        @if (count($goSupported) > 0)
+                                            <small class="upd-date">Támogatott: {{ implode(', ', $goSupported) }}</small>
+                                        @endif
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="upd-app-foot">
+                                @if ($goOutdated)
+                                    <p class="upd-app-error"><strong>Teendő:</strong> frissítsd a Go-t a szerveren, majd fordítsd újra az agentet (DokyPanel frissítés vagy a telepítő agent szakasza). A panel ezt nem frissíti automatikusan.</p>
+                                @endif
+                                <details class="upd-details">
+                                    <summary>Miért számít a Go verzió?</summary>
+                                    <p>Az agentet ezzel a Go verzióval fordították. A Go hivatalosan az utolsó két ágat támogatja; ha a beépített verzió elavult, hiányozhatnak a Go standard könyvtárának biztonsági javításai. A panel csak jelez, a Go telepítését nem módosítja.</p>
+                                </details>
+                            </div>
+                        @else
+                            <p class="upd-app-error">A Go állapota nem érhető el.</p>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <div class="card-title"><svg class="ic"><use href="#i-refresh"></use></svg>Frissítési útmutató</div>
+                    <div class="card-sub">Mi történik automatikusan, mihez kell gombnyomás, és mi kézi teendő</div>
+                </div>
+                <span class="icon-chip teal"><svg class="ic"><use href="#i-shield-check"></use></svg></span>
+            </div>
+            <div class="card-body tight">
+                <div class="check-row">
+                    <svg class="ic check-ok"><use href="#i-check"></use></svg>
+                    <div class="grow">
+                        <div class="check-title">Automatikus</div>
+                        <div class="check-desc">A Debian, a PHP és a Rspamd biztonsági frissítéseit az unattended-upgrades telepíti. A napi karbantartás frissíti a csomagokat, valamint a phpMyAdmin és a Roundcube azonos főverziós kiadásait. A tanúsítványokat a certbot újítja, a napi mentés automatikus.</div>
+                    </div>
+                </div>
+                <div class="check-row">
+                    <svg class="ic check-info"><use href="#i-refresh"></use></svg>
+                    <div class="grow">
+                        <div class="check-title">A panelről indítható</div>
+                        <div class="check-desc">A maradék csomagfrissítések a Frissítések kártyán, a DokyPanel frissítése a saját kártyáján, a phpMyAdmin és a Roundcube azonos főverziós frissítése pedig szintén a saját kártyáján indítható. A DokyPanel frissítése hozza a Laravelt és a panel függőségeit is. Mindegyik mentést készít, és hiba esetén visszaállít.</div>
+                    </div>
+                </div>
+                <div class="check-row">
+                    <svg class="ic check-info"><use href="#i-terminal"></use></svg>
+                    <div class="grow">
+                        <div class="check-title">Kézi teendő</div>
+                        <div class="check-desc">A Go frissítése és az agent újrafordítása (a Go kártya jelzi), a phpMyAdmin vagy a Roundcube új főverziója, valamint a saját weboldalad, CMS-ed és egyéb PHP-alkalmazásaid frissítése.</div>
+                    </div>
+                </div>
+                <div class="check-row">
+                    <svg class="ic check-info"><use href="#i-zap"></use></svg>
+                    <div class="grow">
+                        <div class="check-title">Újraindítás</div>
+                        <div class="check-desc">Ha egy frissítés után újraindítás szükséges, a panel jelzi. A szerver soha nem indul újra magától; az újraindítás a Rendszerállapot oldalról indítható.</div>
+                    </div>
                 </div>
             </div>
         </div>

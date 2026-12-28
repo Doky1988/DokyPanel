@@ -68,6 +68,9 @@ Az alábbiakban azok a funkciók szerepelnek, amelyeket a panel használata köz
   előző állapot.
 - A phpMyAdmin és a Roundcube a panelről frissíthető, szintén mentéssel és automatikus
   visszaállítással.
+- A Rendszerállapot oldal mutatja az agentet fordító Go verzióját, jelzi, ha az már nem támogatott,
+  és egy rövid útmutató összefoglalja, mi frissül automatikusan, mi indítható a panelről, és mi kér
+  kézi lépést.
 - Az automatikus karbantartás időpontja, értesítési címe és a futásáról szóló e-mail a Karbantartás
   oldalon állítható be.
 - A panel saját magát is frissíti a GitHubon közzétett kiadásokból. Frissítés közben karbantartási

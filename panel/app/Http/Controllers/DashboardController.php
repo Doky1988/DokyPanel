@@ -37,6 +37,7 @@ class DashboardController extends Controller
         }
 
         $appInfo = [];
+        $goInfo = [];
         $pmaUpdate = false;
         $rcUpdate = false;
         $panelUpdate = false;
@@ -61,8 +62,19 @@ class DashboardController extends Controller
             } catch (AgentException $e) {
                 $panelUpdate = false;
             }
+            try {
+                $goInfo = $agent->goInfo();
+            } catch (AgentException $e) {
+                $goInfo = [];
+            }
         }
-        $appRows = $this->buildAppRows(is_array($appInfo) ? $appInfo : [], $pmaUpdate, $rcUpdate, $panelUpdate);
+        $appRows = $this->buildAppRows(
+            is_array($appInfo) ? $appInfo : [],
+            $pmaUpdate,
+            $rcUpdate,
+            $panelUpdate,
+            is_array($goInfo) ? $goInfo : []
+        );
 
         $activities = AuditLog::with('user')->latest('id')->limit(5)->get();
         $chart = $this->buildTrafficChart();
@@ -94,15 +106,23 @@ class DashboardController extends Controller
      * telepített verziókból.
      *
      * @param  array<string, mixed>  $info
-     * @return list<array{icon: string, role: string, value: string}>
+     * @param  array<string, mixed>  $goInfo
+     * @return list<array{icon: string, role: string, value: string, update?: bool, stale?: bool}>
      */
-    private function buildAppRows(array $info, bool $pmaUpdate = false, bool $rcUpdate = false, bool $panelUpdate = false): array
-    {
+    private function buildAppRows(
+        array $info,
+        bool $pmaUpdate = false,
+        bool $rcUpdate = false,
+        bool $panelUpdate = false,
+        array $goInfo = []
+    ): array {
         if ($info === []) {
             return [];
         }
 
         $v = fn (string $key): string => trim((string) ($info[$key] ?? ''));
+        $goVersion = trim((string) ($goInfo['installed'] ?? $v('go')));
+        $goOutdated = ! empty($goInfo['outdated']);
         $line = function (string $name, string $key) use ($v): string {
             $ver = $v($key);
 
@@ -135,6 +155,7 @@ class DashboardController extends Controller
         $rows = [
             ['icon' => 'i-server', 'role' => 'Operációs rendszer', 'value' => $os],
             ['icon' => 'i-gear', 'role' => 'Panel', 'value' => 'DokyPanel '.config('dokypanel.version'), 'update' => $panelUpdate],
+            ['icon' => 'i-terminal', 'role' => 'Agent (Go)', 'value' => $goVersion !== '' ? 'Go '.$goVersion : '', 'stale' => $goOutdated],
             ['icon' => 'i-cpu', 'role' => 'Mag (Kernel)', 'value' => $v('kernel')],
             ['icon' => 'i-globe', 'role' => 'Webszerver', 'value' => $line('Apache', 'apache')],
             ['icon' => 'i-dns', 'role' => 'DNS-kiszolgáló', 'value' => $line('BIND', 'bind')],

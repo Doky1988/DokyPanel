@@ -356,6 +356,11 @@ class AgentClient
         return $this->request('GET', '/v1/system/laravel?major='.rawurlencode($major), [], 20);
     }
 
+    public function goInfo(): array
+    {
+        return $this->request('GET', '/v1/system/go', [], 30);
+    }
+
     // ---------- M6: automatic maintenance ----------
 
     public function systemMaintenance(): array

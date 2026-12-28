@@ -63,6 +63,7 @@ func (a *Agent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/system/panel", a.handlePanelInfo)
 	mux.HandleFunc("/v1/system/panel/update", a.handlePanelUpdate)
 	mux.HandleFunc("/v1/system/laravel", a.handleLaravelInfo)
+	mux.HandleFunc("/v1/system/go", a.handleGoInfo)
 	mux.HandleFunc("/v1/system/maintenance", a.handleMaintenanceInfo)
 	mux.HandleFunc("/v1/system/maintenance/config", a.handleMaintenanceConfig)
 	mux.HandleFunc("/v1/system/maintenance/run", a.handleMaintenanceRun)
