@@ -2,7 +2,11 @@
 # Stage: web – Apache vhost for the panel and its Let's Encrypt certificate.
 
 stage_web() {
-    apply_existing_memory_tuning
+    # Az önfrissítő a web szakaszt migrációk nélkül futtatja, majd külön a
+    # migrate szakaszt hívja, hogy a migrációk pontosan egyszer fussanak le.
+    if [[ "${DOKYPANEL_SKIP_MIGRATIONS:-0}" != "1" ]]; then
+        apply_existing_memory_tuning
+    fi
     local cert_dir="/etc/letsencrypt/live/${PANEL_HOST}"
     local vhost="/etc/apache2/sites-available/dokypanel.conf"
     local cert_full="${cert_dir}/fullchain.pem" cert_key="${cert_dir}/privkey.pem"
@@ -33,7 +37,9 @@ EOF
     rm -f /etc/apache2/conf-enabled/dokypanel-security.conf /etc/apache2/conf-available/dokypanel-security.conf
     ensure_php_security_baseline
     harden_llmnr
-    apply_existing_security_hardening
+    if [[ "${DOKYPANEL_SKIP_MIGRATIONS:-0}" != "1" ]]; then
+        apply_existing_security_hardening
+    fi
 
     write_http_vhost() {
         write_conf "$vhost" 0644 root:root <<EOF

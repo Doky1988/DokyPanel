@@ -205,7 +205,11 @@ panel_maintenance down
 log "Telepítés: panel ($TARGET)"
 bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage panel || fail "a panel telepítése sikertelen"
 log "Telepítés: web ($TARGET)"
-bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage web || fail "a web konfiguráció frissítése sikertelen"
+DOKYPANEL_SKIP_MIGRATIONS=1 bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage web || fail "a web konfiguráció frissítése sikertelen"
+# A migrációk külön, pontosan egyszer futnak le; ide kerül minden meglévő
+# telepítésre vonatkozó rendszerbeállítás-javítás.
+log "Migrációk futtatása ($TARGET)"
+bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage migrate || fail "a migrációk futtatása sikertelen"
 log "Telepítés: agent ($TARGET)"
 bash "$SRC_DIR/installer/dokypanel-install.sh" "${CONF_ARGS[@]}" --non-interactive --stage agent || fail "az agent frissítése sikertelen"
 panel_maintenance up

@@ -147,6 +147,7 @@ ProFTPD-hez.
 | `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, admin fiók (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, fail2ban `dokypanel-auth` jail, PHP-FPM pool, cron |
 | `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), ProFTPD FTPS Let's Encrypt tanúsítvány és megújítási hook, Apache/PHP biztonsági alapok, phpMyAdmin alias |
 | `mail` | Postfix/Dovecot/Rspamd/Roundcube beállítás, mail tanúsítvány, webmail vhost, UFW levelező portok, fail2ban jail-ek |
+| `migrate` | meglévő telepítések idempotens rendszerbeállítás-migrációi (`apply_existing_update_migrations()`); az önfrissítő is ezt futtatja a `web` és az `agent` szakasz között |
 
 A szakaszok **idempotensek**: bármelyik újrafuttatható. A `panel` szakasz megőrzi az `APP_KEY`-t, az
 adatbázis-jelszavakat, a szolgáltatásfiókokat, a phpMyAdmin/ProFTPD konfigurációt és a meglévő admin

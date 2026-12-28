@@ -471,6 +471,15 @@ EOF
     apply_clamav_tuning
 }
 
+# Meglévő telepítések idempotens migrációinak központi belépési pontja.
+# Ezt futtatja a panel önfrissítője (--stage migrate), és ide kell felvenni
+# minden olyan rendszerbeállítás-javítást, amelynek meglévő szerveren is
+# érvényesülnie kell. Friss telepítésnél a megfelelő szakaszok külön is lefuttatják.
+apply_existing_update_migrations() {
+    apply_existing_memory_tuning
+    apply_existing_security_hardening
+}
+
 # ensure_selfsigned_cert HOST – create /etc/ssl/dokypanel/<host>.{crt,key} when missing.
 # Used as a fallback when Let's Encrypt is not reachable yet (DNS not pointing here) or skipped.
 ensure_selfsigned_cert() {

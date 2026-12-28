@@ -22,7 +22,7 @@ DokyPanel installer – Debian 13 (trixie)
 Options:
   --config FILE      Configuration file (default: /etc/dokypanel/install.conf)
   --no-config        Do not read a configuration file
-  --stage STAGE      Run a single stage: base, stack, agent, panel, web, mail, all (default: all)
+  --stage STAGE      Run a single stage: base, stack, agent, panel, web, mail, migrate, all (default: all)
   --non-interactive  Never ask questions (PANEL_HOST must come from the config file or environment)
   --yes, -y          Skip the confirmation summary (automation)
   --verbose, -v      Stream command output to the console as well (still written to the log)
@@ -40,6 +40,7 @@ Stages:
   panel   Deploy the DokyPanel web application (Laravel), database, PHP-FPM pool, cron
   web     Apache vhost for the panel and its TLS certificate
   mail    Postfix, Dovecot, Rspamd, ClamAV, Roundcube webmail, mail certificate, firewall
+  migrate Existing-installation migrations only (also run by the panel self-updater)
 
 Configuration file variables (all optional):
   PANEL_HOST           hostname of the panel (e.g. panel.example.com) – required
@@ -213,7 +214,7 @@ apply_defaults
 
 case "$STAGE" in
     all) STAGES="base stack agent panel web mail" ;;
-    base|stack|agent|panel|web|mail) STAGES="$STAGE" ;;
+    base|stack|agent|panel|web|mail|migrate) STAGES="$STAGE" ;;
     *) die "Ismeretlen szakasz: $STAGE" ;;
 esac
 
@@ -387,6 +388,7 @@ stage_label() {
         panel) echo "DokyPanel (Laravel)" ;;
         web) echo "Webszerver és tanúsítvány" ;;
         mail) echo "Levelezés és webmail" ;;
+        migrate) echo "Meglévő telepítés migrációi" ;;
         *) echo "$1" ;;
     esac
 }

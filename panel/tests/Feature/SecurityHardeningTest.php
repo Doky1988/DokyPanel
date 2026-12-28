@@ -375,4 +375,64 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringNotContainsString('· ACME=', $installer);
         $this->assertStringNotContainsString('Kezdeti admin e-mail', $installer);
     }
+
+    public function test_self_update_runs_existing_install_migrations_once_via_migrate_stage(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $web = file_get_contents(base_path('../installer/lib/web.sh'));
+        $migrate = file_get_contents(base_path('../installer/lib/migrate.sh'));
+        $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
+        $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
+
+        $this->assertStringContainsString('apply_existing_update_migrations()', $common);
+        $this->assertStringContainsString("apply_existing_memory_tuning\n    apply_existing_security_hardening", $common);
+        $this->assertStringContainsString('stage_migrate()', $migrate);
+        $this->assertStringContainsString('apply_existing_update_migrations', $migrate);
+        $this->assertStringContainsString('DOKYPANEL_SKIP_MIGRATIONS', $web);
+        $this->assertStringContainsString('apply_existing_memory_tuning', $web);
+        $this->assertStringContainsString('apply_existing_security_hardening', $web);
+        $this->assertStringContainsString('base|stack|agent|panel|web|mail|migrate)', $installer);
+        $this->assertStringContainsString('migrate) echo "Meglévő telepítés migrációi"', $installer);
+
+        $this->assertStringContainsString('DOKYPANEL_SKIP_MIGRATIONS=1 bash', $selfupdate);
+        $this->assertStringContainsString('--stage panel', $selfupdate);
+        $this->assertStringContainsString('--stage web', $selfupdate);
+        $this->assertStringContainsString('--stage migrate', $selfupdate);
+        $this->assertStringContainsString('--stage agent', $selfupdate);
+        $this->assertStringContainsString('a migrációk futtatása sikertelen', $selfupdate);
+        $this->assertLessThan(
+            strpos($selfupdate, '--stage migrate'),
+            strpos($selfupdate, '--stage panel')
+        );
+        $this->assertLessThan(
+            strpos($selfupdate, '--stage migrate'),
+            strpos($selfupdate, '--stage web')
+        );
+        $this->assertLessThan(
+            strpos($selfupdate, '--stage agent'),
+            strpos($selfupdate, '--stage migrate')
+        );
+    }
+
+    public function test_support_workflow_runbook_is_linked_and_documented(): void
+    {
+        $runbookPath = base_path('../docs/support-workflow.md');
+        $this->assertFileExists($runbookPath);
+        $runbook = file_get_contents($runbookPath);
+
+        foreach ([
+            'hiba reprodukálása',
+            'support-hotfix-',
+            'apply_existing_update_migrations()',
+            '--stage migrate',
+            './scripts/release.sh',
+            'Rendszerállapot',
+            'támogatási munkamenet automatikusan lezárul',
+            'Visszaellenőrzés',
+            'phpMyAdmin',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $runbook);
+        }
+        $this->assertStringContainsString('docs/support-workflow.md', file_get_contents(base_path('../README.md')));
+    }
 }
