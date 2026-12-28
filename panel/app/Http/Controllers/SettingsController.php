@@ -157,7 +157,8 @@ class SettingsController extends Controller
         } catch (AgentException $e) {
             AuditLogger::log('settings.support.stop', 'Hiba', mb_substr($e->getMessage(), 0, 500));
 
-            return back()->with('error', 'A támogatási hozzáférés megszakítása sikertelen: '.$e->getMessage());
+            return redirect()->route('settings.index')
+                ->with('error', 'A támogatási hozzáférés megszakítása sikertelen: '.$e->getMessage());
         }
 
         if (! empty($res['stopped'])) {
@@ -170,10 +171,15 @@ class SettingsController extends Controller
                 AuditLogger::log('settings.support.stop', 'Megszakítva', 'Azonnali megszakítás a panelről.');
             }
 
-            return back()->with('success', 'A támogatási hozzáférés megszakítva. A kulcs és a sudo-engedély azonnal törlődött, az aktív kapcsolatok lezárultak.');
+            return redirect()->route('settings.index')
+                ->with('success', 'A támogatási hozzáférés megszakítva. A kulcs és a sudo-engedély azonnal törlődött, az aktív kapcsolatok lezárultak.');
         }
 
-        return back()->with('warning', 'Jelenleg nincs aktív támogatási munkamenet.');
+        // Mindig GET-es oldalra irányítunk vissza: a támogatás indítása POST
+        // válaszként jeleníti meg a kulcsot, ezért a back() a POST-os címre
+        // vinne vissza, ami 405 Method Not Allowed hibát okozna.
+        return redirect()->route('settings.index')
+            ->with('warning', 'Jelenleg nincs aktív támogatási munkamenet.');
     }
 
     public function supportStatus(Request $request, AgentClient $agent): JsonResponse

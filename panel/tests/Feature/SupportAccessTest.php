@@ -294,6 +294,32 @@ class SupportAccessTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'settings.support.stop')->count());
     }
 
+    public function test_stop_redirects_to_settings_even_from_the_post_start_page(): void
+    {
+        $this->agent->support = $this->activeSupport();
+
+        $this->actingAs($this->user)
+            ->from('/beallitasok/tamogatas/inditas')
+            ->post(route('settings.support.stop'))
+            ->assertRedirect(route('settings.index'))
+            ->assertSessionHas('success');
+
+        $this->assertFalse($this->agent->support['active']);
+        $this->actingAs($this->user)->get(route('settings.index'))->assertOk()
+            ->assertSee('Kikapcsolva');
+    }
+
+    public function test_stop_from_banner_redirects_to_settings(): void
+    {
+        $this->agent->support = $this->activeSupport();
+
+        $this->actingAs($this->user)
+            ->from('/weboldalak')
+            ->post(route('settings.support.stop'))
+            ->assertRedirect(route('settings.index'))
+            ->assertSessionHas('success');
+    }
+
     public function test_status_endpoint_returns_live_html_and_logs_expiry_once(): void
     {
         $this->agent->support = $this->activeSupport([
