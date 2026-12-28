@@ -3,6 +3,13 @@
 @section('subtitle', $databases->count().' adatbázis · MariaDB 11.8 · phpMyAdmin 5.2.3')
 
 @section('content')
+@php
+    $openNewDatabase = $errors->any()
+        || old('name') !== null
+        || old('username') !== null
+        || old('password') !== null;
+@endphp
+
 <div class="kpi-grid">
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Adatbázisok</span><span class="icon-chip violet"><svg class="ic"><use href="#i-database"></use></svg></span></div>
@@ -34,7 +41,9 @@
         </div>
         <div class="grow"></div>
         <a class="btn" href="{{ route('phpmyadmin.sso') }}" target="_blank" rel="noopener"><svg class="ic"><use href="#i-external"></use></svg>phpMyAdmin megnyitása</a>
-        <a class="btn primary" href="{{ route('databases.create') }}"><svg class="ic"><use href="#i-plus"></use></svg>Új adatbázis</a>
+        <button type="button" class="btn primary" data-sheet-open="database-new" aria-haspopup="dialog" aria-controls="database-new">
+            <svg class="ic"><use href="#i-plus"></use></svg>Új adatbázis
+        </button>
     </div>
     <div class="table-scroll">
         <table>
@@ -78,4 +87,34 @@
     </div>
 </div>
 <p class="note">A phpMyAdmin a panel alatt, a <span class="mono">/phpmyadmin</span> útvonalon érhető el, és csak bejelentkezett panel-adminisztrátorként nyitható meg (egyszeri bejelentkezéssel). A jelszavak titkosítva tárolódnak, és létrehozáskor egyszer jelennek meg.</p>
+
+<x-sheet id="database-new" title="Új adatbázis" subtitle="MariaDB adatbázis és felhasználó létrehozása" icon="i-database" :open="$openNewDatabase">
+    <form method="POST" action="{{ route('databases.store') }}" data-submit-once autocomplete="off">
+        @csrf
+        <div class="form-grid">
+            <div class="field">
+                <label for="name">Adatbázis neve</label>
+                <input id="name" name="name" type="text" class="input mono" value="{{ old('name') }}" placeholder="weboldal_db" required maxlength="32" autocapitalize="off" spellcheck="false" data-sheet-autofocus>
+                @error('name') <span class="error-text">{{ $message }}</span> @enderror
+                <span class="hint">Kisbetű, szám, alulvonás; 2-32 karakter, betűvel kezdődik.</span>
+            </div>
+            <div class="field">
+                <label for="username">Felhasználónév</label>
+                <input id="username" name="username" type="text" class="input mono" value="{{ old('username') }}" placeholder="weboldal_user" required maxlength="32" autocapitalize="off" spellcheck="false">
+                @error('username') <span class="error-text">{{ $message }}</span> @enderror
+                <span class="hint">Ugyanazok a szabályok, mint az adatbázis nevére.</span>
+            </div>
+            <div class="field field-wide">
+                <label for="password">Jelszó (opcionális)</label>
+                <input id="password" name="password" type="text" class="input mono" value="{{ old('password') }}" placeholder="Ha üresen hagyod, generálunk egy erős jelszót" maxlength="64" autocomplete="new-password" spellcheck="false">
+                @error('password') <span class="error-text">{{ $message }}</span> @enderror
+                <span class="hint">10-64 karakter; szóköz, idézőjel, pontosvessző, backslash és backtick nélkül. A jelszó csak létrehozáskor jelenik meg egyszer.</span>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Adatbázis létrehozása</button>
+            <button type="button" class="btn" data-sheet-close>Mégse</button>
+        </div>
+    </form>
+</x-sheet>
 @endsection

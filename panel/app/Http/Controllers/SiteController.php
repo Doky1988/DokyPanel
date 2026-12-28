@@ -49,16 +49,9 @@ class SiteController extends Controller
             }
         }
 
-        return view('sites.index', compact('sites', 'certMap', 'agentError', 'syncWarning'));
-    }
+        $serverIp = $this->serverIp($agent);
 
-    public function create(AgentClient $agent): View
-    {
-        return view('sites.form', [
-            'site' => new Site(['php_version' => '8.4', 'enabled' => true, 'aliases' => []]),
-            'mode' => 'create',
-            'serverIp' => $this->serverIp($agent),
-        ]);
+        return view('sites.index', compact('sites', 'certMap', 'agentError', 'syncWarning', 'serverIp'));
     }
 
     private function serverIp(AgentClient $agent): string

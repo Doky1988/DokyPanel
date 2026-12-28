@@ -43,30 +43,27 @@ Route::middleware(['auth', '2fa', AuthenticateSession::class])->group(function (
 
     // Websites
     Route::get('/weboldalak', [SiteController::class, 'index'])->name('sites.index');
-    Route::get('/weboldalak/uj', [SiteController::class, 'create'])->name('sites.create');
     Route::post('/weboldalak', [SiteController::class, 'store'])->name('sites.store');
-    Route::get('/weboldalak/{site}/szerkesztes', [SiteController::class, 'edit'])->name('sites.edit');
-    Route::put('/weboldalak/{site}', [SiteController::class, 'update'])->name('sites.update');
-    Route::post('/weboldalak/{site}/ssl', [SiteController::class, 'issueSsl'])->name('sites.ssl');
-    Route::delete('/weboldalak/{site}', [SiteController::class, 'destroy'])->name('sites.destroy');
+    Route::get('/weboldalak/{site}/szerkesztes', [SiteController::class, 'edit'])->whereNumber('site')->name('sites.edit');
+    Route::put('/weboldalak/{site}', [SiteController::class, 'update'])->whereNumber('site')->name('sites.update');
+    Route::post('/weboldalak/{site}/ssl', [SiteController::class, 'issueSsl'])->whereNumber('site')->name('sites.ssl');
+    Route::delete('/weboldalak/{site}', [SiteController::class, 'destroy'])->whereNumber('site')->name('sites.destroy');
 
     // Databases + phpMyAdmin
     Route::get('/adatbazisok', [DatabaseController::class, 'index'])->name('databases.index');
-    Route::get('/adatbazisok/uj', [DatabaseController::class, 'create'])->name('databases.create');
     Route::post('/adatbazisok', [DatabaseController::class, 'store'])->name('databases.store');
-    Route::post('/adatbazisok/{database}/jelszo', [DatabaseController::class, 'password'])->name('databases.password');
-    Route::get('/adatbazisok/{database}/dump', [DatabaseController::class, 'dump'])->name('databases.dump');
-    Route::delete('/adatbazisok/{database}', [DatabaseController::class, 'destroy'])->name('databases.destroy');
+    Route::post('/adatbazisok/{database}/jelszo', [DatabaseController::class, 'password'])->whereNumber('database')->name('databases.password');
+    Route::get('/adatbazisok/{database}/dump', [DatabaseController::class, 'dump'])->whereNumber('database')->name('databases.dump');
+    Route::delete('/adatbazisok/{database}', [DatabaseController::class, 'destroy'])->whereNumber('database')->name('databases.destroy');
     Route::get('/pma-sso', [PhpMyAdminController::class, 'sso'])->name('phpmyadmin.sso');
 
     // DNS zones
     Route::get('/dns', [DnsController::class, 'index'])->name('dns.index');
-    Route::get('/dns/uj', [DnsController::class, 'create'])->name('dns.create');
     Route::post('/dns', [DnsController::class, 'store'])->name('dns.store');
-    Route::get('/dns/{zone}', [DnsController::class, 'show'])->name('dns.show');
-    Route::post('/dns/{zone}/rekordok', [DnsController::class, 'storeRecord'])->name('dns.records.store');
-    Route::delete('/dns/{zone}/rekordok/{record}', [DnsController::class, 'destroyRecord'])->name('dns.records.destroy');
-    Route::delete('/dns/{zone}', [DnsController::class, 'destroy'])->name('dns.destroy');
+    Route::get('/dns/{zone}', [DnsController::class, 'show'])->whereNumber('zone')->name('dns.show');
+    Route::post('/dns/{zone}/rekordok', [DnsController::class, 'storeRecord'])->whereNumber('zone')->name('dns.records.store');
+    Route::delete('/dns/{zone}/rekordok/{record}', [DnsController::class, 'destroyRecord'])->whereNumber('zone')->whereNumber('record')->name('dns.records.destroy');
+    Route::delete('/dns/{zone}', [DnsController::class, 'destroy'])->whereNumber('zone')->name('dns.destroy');
 
     // FTP accounts
     Route::get('/ftp', [FtpController::class, 'index'])->name('ftp.index');
@@ -76,17 +73,16 @@ Route::middleware(['auth', '2fa', AuthenticateSession::class])->group(function (
 
     // Mail (M2)
     Route::get('/levelezes', [MailDomainController::class, 'index'])->name('mail.index');
-    Route::get('/levelezes/uj', [MailDomainController::class, 'create'])->name('mail.create');
     Route::post('/levelezes', [MailDomainController::class, 'store'])->name('mail.store');
-    Route::get('/levelezes/{mailDomain}', [MailDomainController::class, 'show'])->name('mail.show');
-    Route::post('/levelezes/{mailDomain}/dns', [MailDomainController::class, 'syncDns'])->name('mail.dns.sync');
-    Route::delete('/levelezes/{mailDomain}', [MailDomainController::class, 'destroy'])->name('mail.destroy');
-    Route::post('/levelezes/{mailDomain}/postafiak', [MailMailboxController::class, 'store'])->name('mail.mailboxes.store');
-    Route::get('/levelezes/{mailDomain}/postafiak/{mailbox}/szerkesztes', [MailMailboxController::class, 'edit'])->name('mail.mailboxes.edit');
-    Route::put('/levelezes/{mailDomain}/postafiak/{mailbox}', [MailMailboxController::class, 'update'])->name('mail.mailboxes.update');
-    Route::delete('/levelezes/{mailDomain}/postafiak/{mailbox}', [MailMailboxController::class, 'destroy'])->name('mail.mailboxes.destroy');
-    Route::post('/levelezes/{mailDomain}/aliasok', [MailAliasController::class, 'store'])->name('mail.aliases.store');
-    Route::delete('/levelezes/{mailDomain}/aliasok/{alias}', [MailAliasController::class, 'destroy'])->name('mail.aliases.destroy');
+    Route::get('/levelezes/{mailDomain}', [MailDomainController::class, 'show'])->whereNumber('mailDomain')->name('mail.show');
+    Route::post('/levelezes/{mailDomain}/dns', [MailDomainController::class, 'syncDns'])->whereNumber('mailDomain')->name('mail.dns.sync');
+    Route::delete('/levelezes/{mailDomain}', [MailDomainController::class, 'destroy'])->whereNumber('mailDomain')->name('mail.destroy');
+    Route::post('/levelezes/{mailDomain}/postafiak', [MailMailboxController::class, 'store'])->whereNumber('mailDomain')->name('mail.mailboxes.store');
+    Route::get('/levelezes/{mailDomain}/postafiak/{mailbox}/szerkesztes', [MailMailboxController::class, 'edit'])->whereNumber('mailDomain')->whereNumber('mailbox')->name('mail.mailboxes.edit');
+    Route::put('/levelezes/{mailDomain}/postafiak/{mailbox}', [MailMailboxController::class, 'update'])->whereNumber('mailDomain')->whereNumber('mailbox')->name('mail.mailboxes.update');
+    Route::delete('/levelezes/{mailDomain}/postafiak/{mailbox}', [MailMailboxController::class, 'destroy'])->whereNumber('mailDomain')->whereNumber('mailbox')->name('mail.mailboxes.destroy');
+    Route::post('/levelezes/{mailDomain}/aliasok', [MailAliasController::class, 'store'])->whereNumber('mailDomain')->name('mail.aliases.store');
+    Route::delete('/levelezes/{mailDomain}/aliasok/{alias}', [MailAliasController::class, 'destroy'])->whereNumber('mailDomain')->whereNumber('alias')->name('mail.aliases.destroy');
 
     // Certificates
     Route::get('/tanusitvanyok', [CertController::class, 'index'])->name('certs.index');

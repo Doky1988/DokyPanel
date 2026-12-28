@@ -104,6 +104,109 @@ class SheetFormTest extends TestCase
             ->assertSee('Levelezési domain törlése');
     }
 
+    public function test_site_database_zone_and_mail_domain_creation_forms_live_in_sheets(): void
+    {
+        $this->site('meglevo.hu');
+
+        $this->actingAs($this->user)->get('/weboldalak')->assertOk()
+            ->assertSee('data-sheet-open="site-new"', false)
+            ->assertSee('id="site-new"', false)
+            ->assertSee('name="php_version"', false)
+            ->assertSee('name="aliases"', false)
+            ->assertSee('name="ssl"', false)
+            ->assertSee('Weboldal létrehozása')
+            ->assertSee('Mégse')
+            ->assertSee('203.0.113.10')
+            ->assertDontSee('/weboldalak/uj', false);
+
+        $this->actingAs($this->user)->get('/adatbazisok')->assertOk()
+            ->assertSee('data-sheet-open="database-new"', false)
+            ->assertSee('id="database-new"', false)
+            ->assertSee('name="username"', false)
+            ->assertSee('Adatbázis létrehozása')
+            ->assertDontSee('/adatbazisok/uj', false);
+
+        $this->actingAs($this->user)->get('/dns')->assertOk()
+            ->assertSee('data-sheet-open="dns-zone-new"', false)
+            ->assertSee('id="dns-zone-new"', false)
+            ->assertSee('name="domain"', false)
+            ->assertSee('Zóna létrehozása')
+            ->assertDontSee('/dns/uj', false);
+
+        $this->actingAs($this->user)->get('/levelezes')->assertOk()
+            ->assertSee('data-sheet-open="mail-domain-new"', false)
+            ->assertSee('id="mail-domain-new"', false)
+            ->assertSee('name="domain"', false)
+            ->assertSee('meglevo.hu')
+            ->assertSee('mail.server.example.com')
+            ->assertSee('203.0.113.10')
+            ->assertSee('Domain létrehozása')
+            ->assertDontSee('/levelezes/uj', false);
+
+        $this->actingAs($this->user)->get('/')->assertOk()
+            ->assertSee(route('sites.index', ['uj' => 'weboldal']), false);
+        $this->actingAs($this->user)->get('/weboldalak?uj=weboldal')->assertOk()
+            ->assertSee('id="site-new" data-sheet data-auto-open', false);
+    }
+
+    public function test_legacy_create_pages_return_not_found(): void
+    {
+        foreach (['/weboldalak/uj', '/adatbazisok/uj', '/dns/uj', '/levelezes/uj'] as $url) {
+            $this->actingAs($this->user)->get($url)->assertNotFound();
+        }
+    }
+
+    public function test_validation_errors_reopen_the_new_entity_sheets(): void
+    {
+        $this->actingAs($this->user)->from('/weboldalak')->post('/weboldalak', [
+            'domain' => 'nem-domain', 'php_version' => '8.4',
+        ])->assertSessionHasErrors('domain');
+        $this->actingAs($this->user)->get('/weboldalak')->assertOk()
+            ->assertSee('id="site-new" data-sheet data-auto-open', false)
+            ->assertSee('value="nem-domain"', false);
+
+        $this->actingAs($this->user)->from('/adatbazisok')->post('/adatbazisok', [
+            'name' => 'Nagy Betű', 'username' => 'rossz-név', 'password' => "rövid ' jelszó",
+        ])->assertSessionHasErrors(['name', 'username', 'password']);
+        $this->actingAs($this->user)->get('/adatbazisok')->assertOk()
+            ->assertSee('id="database-new" data-sheet data-auto-open', false)
+            ->assertSee('value="Nagy Betű"', false)
+            ->assertSee('value="rossz-név"', false);
+
+        $this->zone();
+        $this->actingAs($this->user)->from('/dns')->post('/dns', ['domain' => 'pelda.hu'])
+            ->assertSessionHasErrors('domain');
+        $this->actingAs($this->user)->get('/dns')->assertOk()
+            ->assertSee('id="dns-zone-new" data-sheet data-auto-open', false)
+            ->assertSee('value="pelda.hu"', false);
+
+        $this->mailDomain();
+        $this->actingAs($this->user)->from('/levelezes')->post('/levelezes', ['domain' => 'pelda.hu'])
+            ->assertSessionHasErrors('domain');
+        $this->actingAs($this->user)->get('/levelezes')->assertOk()
+            ->assertSee('id="mail-domain-new" data-sheet data-auto-open', false)
+            ->assertSee('value="pelda.hu"', false);
+    }
+
+    public function test_agent_errors_show_inside_the_new_entity_sheets(): void
+    {
+        $this->agent->failSites = true;
+        $this->actingAs($this->user)->from('/weboldalak')->post('/weboldalak', [
+            'domain' => 'hiba.hu', 'php_version' => '8.4',
+        ])->assertRedirect('/weboldalak')->assertSessionHas('error');
+        $this->actingAs($this->user)->get('/weboldalak')->assertOk()
+            ->assertSee('id="site-new" data-sheet data-auto-open', false)
+            ->assertSee('A weboldal létrehozása sikertelen: szimulált agent hiba');
+
+        $this->agent->failMail = true;
+        $this->actingAs($this->user)->from('/levelezes')->post('/levelezes', [
+            'domain' => 'hibamail.hu',
+        ])->assertRedirect('/levelezes')->assertSessionHas('error');
+        $this->actingAs($this->user)->get('/levelezes')->assertOk()
+            ->assertSee('id="mail-domain-new" data-sheet data-auto-open', false)
+            ->assertSee('A levelezési domain létrehozása sikertelen: szimulált mail hiba');
+    }
+
     public function test_validation_errors_reopen_only_the_matching_sheet(): void
     {
         $this->actingAs($this->user)->from('/tuzfal')->post('/tuzfal', [

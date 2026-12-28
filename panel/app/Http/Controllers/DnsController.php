@@ -23,11 +23,6 @@ class DnsController extends Controller
         ]);
     }
 
-    public function create(): View
-    {
-        return view('dns.form');
-    }
-
     public function store(Request $request, AgentClient $agent): RedirectResponse
     {
         $data = $request->validate(['domain' => ['required', 'string', 'max:253']]);

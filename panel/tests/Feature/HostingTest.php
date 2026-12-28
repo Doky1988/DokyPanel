@@ -38,9 +38,9 @@ class HostingTest extends TestCase
     public function test_reserved_and_invalid_domains_are_rejected(): void
     {
         foreach (['panel.example.com', 'mail.server.example.com', 'nem-domain', 'a..b.hu'] as $domain) {
-            $this->actingAs($this->user)->from('/weboldalak/uj')
+            $this->actingAs($this->user)->from('/weboldalak')
                 ->post('/weboldalak', ['domain' => $domain, 'php_version' => '8.4'])
-                ->assertRedirect('/weboldalak/uj')
+                ->assertRedirect('/weboldalak')
                 ->assertSessionHasErrors('domain');
         }
         $this->assertSame(0, Site::count());
@@ -65,7 +65,7 @@ class HostingTest extends TestCase
         $this->assertSame('/var/www/pelda.hu', $this->agent->calls[0][1]['home']);
 
         // duplicate domain (also as alias of the existing site) is rejected
-        $this->actingAs($this->user)->from('/weboldalak/uj')
+        $this->actingAs($this->user)->from('/weboldalak')
             ->post('/weboldalak', ['domain' => 'www.pelda.hu', 'php_version' => '8.4'])
             ->assertSessionHasErrors('domain');
 
@@ -93,9 +93,9 @@ class HostingTest extends TestCase
     {
         $this->agent->failSites = true;
 
-        $this->actingAs($this->user)->from('/weboldalak/uj')
+        $this->actingAs($this->user)->from('/weboldalak')
             ->post('/weboldalak', ['domain' => 'hiba.hu', 'php_version' => '8.4'])
-            ->assertRedirect('/weboldalak/uj')
+            ->assertRedirect('/weboldalak')
             ->assertSessionHas('error');
 
         $this->assertSame(0, Site::count());
@@ -133,13 +133,13 @@ class HostingTest extends TestCase
 
     public function test_database_names_and_passwords_are_validated(): void
     {
-        $this->actingAs($this->user)->from('/adatbazisok/uj')->post('/adatbazisok', [
+        $this->actingAs($this->user)->from('/adatbazisok')->post('/adatbazisok', [
             'name' => 'Nagy Betű',
             'username' => 'rossz-név',
             'password' => "rövid ' jelszó",
         ])->assertSessionHasErrors(['name', 'username', 'password']);
 
-        $this->actingAs($this->user)->from('/adatbazisok/uj')->post('/adatbazisok', [
+        $this->actingAs($this->user)->from('/adatbazisok')->post('/adatbazisok', [
             'name' => 'dokypanel',
             'username' => 'valid_user',
             'password' => '',
@@ -165,7 +165,7 @@ class HostingTest extends TestCase
         $this->assertSame('applyZone', $this->agent->calls[0][0]);
 
         // duplicate zone is rejected
-        $this->actingAs($this->user)->from('/dns/uj')->post('/dns', ['domain' => 'pelda.hu'])
+        $this->actingAs($this->user)->from('/dns')->post('/dns', ['domain' => 'pelda.hu'])
             ->assertSessionHasErrors('domain');
 
         // valid record

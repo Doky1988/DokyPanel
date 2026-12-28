@@ -3,6 +3,10 @@
 @section('subtitle', $zones->count().' zóna · BIND 9.20')
 
 @section('content')
+@php
+    $openNewZone = $errors->any() || old('domain') !== null;
+@endphp
+
 <div class="kpi-grid">
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Zónák</span><span class="icon-chip teal"><svg class="ic"><use href="#i-dns"></use></svg></span></div>
@@ -33,7 +37,9 @@
             <div class="card-sub">Minden zóna saját fájlként él a BIND-ben; a módosítások azonnal érvénybe lépnek</div>
         </div>
         <div class="grow"></div>
-        <a class="btn primary" href="{{ route('dns.create') }}"><svg class="ic"><use href="#i-plus"></use></svg>Új zóna</a>
+        <button type="button" class="btn primary" data-sheet-open="dns-zone-new" aria-haspopup="dialog" aria-controls="dns-zone-new">
+            <svg class="ic"><use href="#i-plus"></use></svg>Új zóna
+        </button>
     </div>
     <div class="table-scroll">
         <table>
@@ -74,4 +80,20 @@
     </div>
 </div>
 <p class="note">Ha a domain névkiszolgálói (<span class="mono">ns1.domain</span>, <span class="mono">ns2.domain</span>) magához a domainhez tartoznak, a regisztrátornál <strong>glue rekordokat</strong> is fel kell venni a szerver IPv4 címével, majd átállítani a domain NS rekordjait ezekre a névkiszolgálókra.</p>
+
+<x-sheet id="dns-zone-new" title="Új DNS zóna" subtitle="BIND zóna létrehozása alap rekordokkal" icon="i-dns" :open="$openNewZone">
+    <form method="POST" action="{{ route('dns.store') }}" data-submit-once autocomplete="off">
+        @csrf
+        <div class="field">
+            <label for="domain">Domain</label>
+            <input id="domain" name="domain" type="text" class="input" value="{{ old('domain') }}" placeholder="pelda.hu" required maxlength="253" autocapitalize="off" spellcheck="false" data-sheet-autofocus>
+            @error('domain') <span class="error-text">{{ $message }}</span> @enderror
+            <span class="hint">A létrehozott alap rekordok: ns1 és ns2 (A), @ NS ns1/ns2, @ A és www A a szerver IP-jével, mail A, valamint @ MX 10 mail.domain.</span>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Zóna létrehozása</button>
+            <button type="button" class="btn" data-sheet-close>Mégse</button>
+        </div>
+    </form>
+</x-sheet>
 @endsection

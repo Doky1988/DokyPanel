@@ -68,18 +68,18 @@ class MailTest extends TestCase
     public function test_mail_domain_creation_failure_is_rolled_back_and_duplicates_rejected(): void
     {
         $this->agent->failMail = true;
-        $this->actingAs($this->user)->from('/levelezes/uj')->post('/levelezes', ['domain' => 'hiba.com'])
-            ->assertRedirect('/levelezes/uj')->assertSessionHas('error');
+        $this->actingAs($this->user)->from('/levelezes')->post('/levelezes', ['domain' => 'hiba.com'])
+            ->assertRedirect('/levelezes')->assertSessionHas('error');
         $this->assertSame(0, MailDomain::count());
 
         $this->agent->failMail = false;
         $this->createDomain('example.com');
-        $this->actingAs($this->user)->from('/levelezes/uj')->post('/levelezes', ['domain' => 'example.com'])
+        $this->actingAs($this->user)->from('/levelezes')->post('/levelezes', ['domain' => 'example.com'])
             ->assertSessionHasErrors('domain');
         $this->assertSame(1, MailDomain::count());
 
         // reserved and invalid domains
-        $this->actingAs($this->user)->from('/levelezes/uj')->post('/levelezes', ['domain' => 'panel.example.com'])
+        $this->actingAs($this->user)->from('/levelezes')->post('/levelezes', ['domain' => 'panel.example.com'])
             ->assertSessionHasErrors('domain');
     }
 

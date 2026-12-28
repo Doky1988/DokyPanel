@@ -6,6 +6,7 @@ use App\Models\DnsRecord;
 use App\Models\DnsZone;
 use App\Models\MailDomain;
 use App\Models\MailMailbox;
+use App\Models\Site;
 use App\Services\AgentClient;
 use App\Services\AgentException;
 use App\Services\AuditLogger;
@@ -29,22 +30,16 @@ class MailDomainController extends Controller
             // shown as unavailable
         }
 
-        return view('mail.index', compact('domains', 'queue'));
-    }
-
-    public function create(AgentClient $agent): View
-    {
         $serverIp = '';
         try {
             $serverIp = (string) ($agent->statusCached()['host']['public_ipv4'] ?? '');
         } catch (AgentException $e) {
         }
 
-        return view('mail.create', [
-            'sites' => \App\Models\Site::orderBy('domain')->pluck('domain'),
-            'mailHost' => 'mail.'.config('dokypanel.server_hostname'),
-            'serverIp' => $serverIp,
-        ]);
+        $sites = Site::orderBy('domain')->pluck('domain');
+        $mailHost = 'mail.'.config('dokypanel.server_hostname');
+
+        return view('mail.index', compact('domains', 'queue', 'sites', 'mailHost', 'serverIp'));
     }
 
     public function store(Request $request, AgentClient $agent): RedirectResponse

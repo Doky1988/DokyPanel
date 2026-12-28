@@ -26,11 +26,6 @@ class DatabaseController extends Controller
         ]);
     }
 
-    public function create(): View
-    {
-        return view('databases.form');
-    }
-
     public function store(Request $request, AgentClient $agent): RedirectResponse
     {
         $data = $request->validate([

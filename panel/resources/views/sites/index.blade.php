@@ -8,6 +8,15 @@
 @endphp
 
 @section('content')
+@php
+    $openNewSite = $errors->any()
+        || old('domain') !== null
+        || old('php_version') !== null
+        || old('aliases') !== null
+        || old('ssl') !== null
+        || request()->query('uj') === 'weboldal';
+@endphp
+
 @if ($agentError)
     <div class="alert error" role="alert">
         <svg class="ic"><use href="#i-alert"></use></svg>
@@ -51,7 +60,9 @@
             <div class="card-sub">Minden weboldal saját rendszerfelhasználóval, PHP-FPM pool-lal és Apache virtuális hoszttal fut</div>
         </div>
         <div class="grow"></div>
-        <a class="btn primary" href="{{ route('sites.create') }}"><svg class="ic"><use href="#i-plus"></use></svg>Új weboldal</a>
+        <button type="button" class="btn primary" data-sheet-open="site-new" aria-haspopup="dialog" aria-controls="site-new">
+            <svg class="ic"><use href="#i-plus"></use></svg>Új weboldal
+        </button>
     </div>
     <div class="table-scroll">
         <table>
@@ -119,4 +130,40 @@
         <span>PHP-FPM · saját user · Let’s Encrypt</span>
     </div>
 </div>
+
+<x-sheet id="site-new" title="Új weboldal" subtitle="Weboldal létrehozása saját PHP-FPM pool-lal és rendszerfelhasználóval" icon="i-globe" :open="$openNewSite">
+    <form method="POST" action="{{ route('sites.store') }}" data-submit-once autocomplete="off">
+        @csrf
+        <div class="form-grid">
+            <div class="field">
+                <label for="domain">Domain</label>
+                <input id="domain" name="domain" type="text" class="input" value="{{ old('domain') }}" placeholder="pelda.hu" required maxlength="253" autocapitalize="off" spellcheck="false" data-sheet-autofocus>
+                @error('domain') <span class="error-text">{{ $message }}</span> @enderror
+                <span class="hint">Csak ASCII domainnév (nemzetközi domainnél a punycode alak). A domain A rekordjának erre a szerverre kell mutatnia @if ($serverIp) ({{ $serverIp }})@endif.</span>
+            </div>
+            <div class="field">
+                <label for="php_version">PHP verzió</label>
+                <select id="php_version" name="php_version" class="input">
+                    <option value="8.4" @selected(old('php_version', '8.4') === '8.4')>PHP 8.4</option>
+                    <option value="8.5" @selected(old('php_version') === '8.5')>PHP 8.5</option>
+                </select>
+                <span class="hint">Minden weboldal külön PHP-FPM pool-ban, saját rendszerfelhasználóval fut.</span>
+            </div>
+            <div class="field field-wide">
+                <label for="aliases">Alias domainek (opcionális)</label>
+                <textarea id="aliases" name="aliases" class="input" rows="3" placeholder="www.pelda.hu&#10;pelda2.hu" spellcheck="false">{{ old('aliases') }}</textarea>
+                @error('aliases') <span class="error-text">{{ $message }}</span> @enderror
+                <span class="hint">Soronként vagy vesszővel elválasztva. Az aliasokra is külön A rekord szükséges a szerverre, ha HTTPS-t is szeretnél rájuk.</span>
+            </div>
+        </div>
+        <div class="field">
+            <label class="check"><input type="checkbox" name="ssl" value="1" @checked(old('ssl'))> Let’s Encrypt tanúsítvány igénylése most</label>
+            <span class="hint">Csak akkor indul, ha a domain (és az aliasok) A rekordja már erre a szerverre mutat. Ha a DNS még nem áll készen, az oldal HTTP-n jön létre, és később a szerkesztőben igényelhető az SSL.</span>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Weboldal létrehozása</button>
+            <button type="button" class="btn" data-sheet-close>Mégse</button>
+        </div>
+    </form>
+</x-sheet>
 @endsection

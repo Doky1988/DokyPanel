@@ -3,6 +3,10 @@
 @section('subtitle', $domains->count().' domain · '.$domains->sum('mailboxes_count').' postafiók · '.$domains->sum('aliases_count').' alias')
 
 @section('content')
+@php
+    $openNewMailDomain = $errors->any() || old('domain') !== null;
+@endphp
+
 <div class="kpi-grid">
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Levelezési domainek</span><span class="icon-chip blue"><svg class="ic"><use href="#i-mail"></use></svg></span></div>
@@ -33,7 +37,9 @@
             <div class="card-sub">Minden domain saját DKIM kulccsal; a postafiókok és aliasok a panel adatbázisából élnek</div>
         </div>
         <div class="grow"></div>
-        <a class="btn primary" href="{{ route('mail.create') }}"><svg class="ic"><use href="#i-plus"></use></svg>Új levelezési domain</a>
+        <button type="button" class="btn primary" data-sheet-open="mail-domain-new" aria-haspopup="dialog" aria-controls="mail-domain-new">
+            <svg class="ic"><use href="#i-plus"></use></svg>Új levelezési domain
+        </button>
     </div>
     <div class="table-scroll">
         <table>
@@ -74,7 +80,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6"><div class="note">Még nincs levelezési domain. Hozz létre egyet: a panel legenerálja a DKIM kulcsot, és megmutatja, milyen DNS rekordokra van szükség az MX, SPF, DKIM és DMARC működéséhez.</div></td></tr>
+                    <tr><td colspan="6"><div class="note">Még nincs levelezési domain. Hozz létre egyet az „Új levelezési domain” gombbal: a panel legenerálja a DKIM kulcsot, és megmutatja, milyen DNS rekordokra van szükség az MX, SPF, DKIM és DMARC működéséhez.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -96,4 +102,33 @@
         <div class="kv"><span class="k">Webmail</span><span class="v"><a class="link" href="https://mail.{{ config('dokypanel.server_hostname') }}/" target="_blank" rel="noopener">https://mail.{{ config('dokypanel.server_hostname') }}/</a></span></div>
     </div>
 </div>
+
+<x-sheet id="mail-domain-new" title="Új levelezési domain" subtitle="Levelezési domain és DKIM kulcs létrehozása" icon="i-mail" :open="$openNewMailDomain">
+    <form method="POST" action="{{ route('mail.store') }}" data-submit-once autocomplete="off">
+        @csrf
+        <div class="field">
+            <label for="domain">Domain</label>
+            <input id="domain" name="domain" type="text" class="input" value="{{ old('domain') }}" placeholder="pelda.hu" required maxlength="253" autocapitalize="off" spellcheck="false" data-sheet-autofocus>
+            @error('domain') <span class="error-text">{{ $message }}</span> @enderror
+            <span class="hint">A weboldal domainje és a levelezési domain lehet ugyanaz (pl. pelda.hu). A domain MX rekordjának a <span class="mono">{{ $mailHost }}</span> hosztra kell mutatnia @if ($serverIp) (A rekord: {{ $serverIp }})@endif.</span>
+        </div>
+        @if ($sites->isNotEmpty())
+            <div class="field">
+                <span class="label">Weboldalak a szerveren</span>
+                <span class="hint">Már létező weboldalak: {{ $sites->implode(', ') }}. Ha ezek egyikét használod, a domain már a szerverre mutat – csak az MX és a TXT rekordokat kell felvenni.</span>
+            </div>
+        @endif
+        <div class="alert info">
+            <svg class="ic"><use href="#i-alert"></use></svg>
+            <div>
+                A létrehozás után a domain adatlapján látod a <strong>DNS ellenőrzést</strong> és a felvenni szükséges rekordokat (MX, SPF, DKIM, DMARC) a másolás gombbal.
+                Ha a domain a panel BIND zónáiban van, azokat a panel automatikusan be is írja; külső DNS-nél (pl. Hetzner) neked kell felvenned.
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Domain létrehozása</button>
+            <button type="button" class="btn" data-sheet-close>Mégse</button>
+        </div>
+    </form>
+</x-sheet>
 @endsection
