@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Doky1988/DokyPanel/releases/latest"><img src="https://img.shields.io/github/v/release/Doky1988/DokyPanel?label=kiadás" alt="Legfrissebb kiadás"></a>
+  <a href="https://github.com/Doky1988/DokyPanel/releases/latest"><img src="https://img.shields.io/github/v/release/Doky1988/DokyPanel?label=kiad%C3%A1s" alt="Legfrissebb kiadás"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licenc-AGPL--3.0-blue.svg" alt="AGPL-3.0 licenc"></a>
   <img src="https://img.shields.io/badge/Debian-13-A81D33?logo=debian&logoColor=white" alt="Debian 13">
 </p>
