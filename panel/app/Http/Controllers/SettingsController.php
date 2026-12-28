@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Services\AgentClient;
 use App\Services\AgentException;
 use App\Services\AuditLogger;
+use App\Support\SupportAccess;
+use App\Support\SupportAudit;
 use App\Support\Totp;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -22,6 +26,11 @@ use Illuminate\View\View;
 class SettingsController extends Controller
 {
     public function index(Request $request, AgentClient $agent): View
+    {
+        return $this->settingsView($request, $agent);
+    }
+
+    private function settingsView(Request $request, AgentClient $agent, array $overrides = []): View
     {
         $setup = null;
         if ($secret = $request->session()->get('totp_setup_secret')) {
@@ -48,6 +57,26 @@ class SettingsController extends Controller
             && ! empty($laravelInfo['reachable'])
             && version_compare($laravelLatest, $laravelInstalled, '>');
 
+        $support = $overrides['support'] ?? null;
+        $supportError = $overrides['support_error'] ?? null;
+        if ($support === null && $supportError === null) {
+            try {
+                $support = $agent->supportStatus();
+                SupportAudit::syncLastEnded($support);
+            } catch (AgentException $e) {
+                $support = null;
+                $supportError = $e->getMessage();
+            }
+        }
+        $support = is_array($support) ? $support : null;
+        $supportPrivateKey = isset($overrides['private_key']) ? (string) $overrides['private_key'] : null;
+        if ($supportPrivateKey === '') {
+            $supportPrivateKey = null;
+        }
+        $supportPackage = $support && $supportPrivateKey
+            ? SupportAccess::connectionPackage($support, $supportPrivateKey)
+            : null;
+
         return view('settings.index', [
             'user' => $request->user(),
             'setup' => $setup,
@@ -56,7 +85,123 @@ class SettingsController extends Controller
             'laravelInfo' => $laravelInfo,
             'laravelError' => $laravelError,
             'laravelUpdate' => $laravelUpdate,
+            'support' => $support,
+            'supportError' => $supportError,
+            'supportPrivateKey' => $supportPrivateKey,
+            'supportPackage' => $supportPackage,
+            'supportFingerprint' => SupportAccess::fingerprint($support),
         ]);
+    }
+
+    public function supportStart(Request $request, AgentClient $agent): View|RedirectResponse|Response
+    {
+        $this->requirePassword($request);
+
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(array_keys(SupportAccess::MODES))],
+            'duration_hours' => ['required', 'integer', Rule::in(SupportAccess::DURATIONS)],
+            'confirm_fix' => ['nullable', 'boolean'],
+        ], [
+            'mode.required' => 'Válassz támogatási módot.',
+            'mode.in' => 'Érvénytelen támogatási mód.',
+            'duration_hours.required' => 'Válassz időtartamot.',
+            'duration_hours.integer' => 'Az időtartam 1, 2, 4, 8 vagy 12 óra lehet.',
+            'duration_hours.in' => 'Az időtartam 1, 2, 4, 8 vagy 12 óra lehet.',
+            'confirm_fix.boolean' => 'Érvénytelen megerősítés.',
+        ], [
+            'mode' => 'mód',
+            'duration_hours' => 'időtartam',
+            'confirm_fix' => 'megerősítés',
+        ]);
+
+        $mode = (string) $data['mode'];
+        if ($mode === 'fix' && ! $request->boolean('confirm_fix')) {
+            throw ValidationException::withMessages([
+                'confirm_fix' => 'A javítási módhoz külön meg kell erősítened, hogy ideiglenes teljes sudo hozzáférést engedélyezel.',
+            ]);
+        }
+
+        try {
+            $res = $agent->supportStart($mode, (int) $data['duration_hours']);
+        } catch (AgentException $e) {
+            return redirect()->route('settings.index')
+                ->withInput($request->only('mode', 'duration_hours', 'confirm_fix'))
+                ->with('error', 'A támogatási hozzáférés nem indítható el: '.$e->getMessage());
+        }
+
+        $support = is_array($res['support'] ?? null) ? $res['support'] : null;
+        $privateKey = (string) ($res['private_key'] ?? '');
+        if (! $support || empty($support['active']) || $privateKey === '') {
+            return redirect()->route('settings.index')
+                ->with('error', 'Az agent hiányos választ adott a támogatási hozzáférés indításakor.');
+        }
+
+        SupportAudit::logStart($support, (int) $data['duration_hours'], $mode);
+        $request->session()->flash('success', 'A támogatási hozzáférés elindult. A privát kulcs csak ezen az oldalon, most látható – később már nem jelenik meg újra.');
+
+        $view = $this->settingsView($request, $agent, [
+            'support' => $support,
+            'private_key' => $privateKey,
+        ]);
+
+        return response()->view('settings.index', $view->getData())
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', '0');
+    }
+
+    public function supportStop(Request $request, AgentClient $agent): RedirectResponse
+    {
+        try {
+            $res = $agent->supportStop();
+        } catch (AgentException $e) {
+            AuditLogger::log('settings.support.stop', 'Hiba', mb_substr($e->getMessage(), 0, 500));
+
+            return back()->with('error', 'A támogatási hozzáférés megszakítása sikertelen: '.$e->getMessage());
+        }
+
+        if (! empty($res['stopped'])) {
+            $ended = is_array($res['ended'] ?? null)
+                ? $res['ended']
+                : (is_array($res['support']['last_ended'] ?? null) ? $res['support']['last_ended'] : null);
+            if ($ended) {
+                SupportAudit::logEnded($ended, 'Azonnali megszakítás a panelről.');
+            } else {
+                AuditLogger::log('settings.support.stop', 'Megszakítva', 'Azonnali megszakítás a panelről.');
+            }
+
+            return back()->with('success', 'A támogatási hozzáférés megszakítva. A kulcs és a sudo-engedély azonnal törlődött, az aktív kapcsolatok lezárultak.');
+        }
+
+        return back()->with('warning', 'Jelenleg nincs aktív támogatási munkamenet.');
+    }
+
+    public function supportStatus(Request $request, AgentClient $agent): JsonResponse
+    {
+        try {
+            $support = $agent->supportStatus();
+            SupportAudit::syncLastEnded($support);
+        } catch (AgentException $e) {
+            return response()->json(['error' => $e->getMessage()], 503)
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        }
+
+        $active = ! empty($support['active']);
+
+        return response()->json([
+            'active' => $active,
+            'connected' => ! empty($support['connected']),
+            'remaining_seconds' => SupportAccess::remainingSeconds($support),
+            'fingerprint' => SupportAccess::fingerprint($support),
+            'card_html' => view('settings._support_card', [
+                'support' => $support,
+                'supportError' => null,
+            ])->render(),
+            'banner_html' => $active
+                ? view('partials.support-banner', ['support' => $support])->render()
+                : '',
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     private function qrSvg(string $data): string

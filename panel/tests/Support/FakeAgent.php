@@ -662,4 +662,101 @@ class FakeAgent extends AgentClient
 
         return "-- DokyPanel dump of {$name}\nCREATE TABLE t (id INT);\n";
     }
+
+    // ---------- Temporary support access ----------
+
+    public array $supportCalls = [];
+
+    public array $support = [
+        'active' => false,
+        'user' => 'dokypanel-support',
+        'hostname' => 'server.example.com',
+        'ssh_port' => 22,
+        'host_key_type' => 'ssh-ed25519',
+        'host_key_fingerprint' => 'SHA256:testhostkeyfingerprint',
+        'connected' => false,
+        'connections' => [],
+        'remaining_seconds' => 0,
+    ];
+
+    public string $supportPrivateKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nTESTPRIVATEKEYDATA\n-----END OPENSSH PRIVATE KEY-----\n";
+
+    public bool $failSupport = false;
+
+    public bool $failSupportStart = false;
+
+    public bool $failSupportStop = false;
+
+    public function supportStatus(): array
+    {
+        if ($this->failSupport) {
+            throw new AgentException('A támogatási állapot nem kérdezhető le.');
+        }
+
+        return $this->support;
+    }
+
+    public function supportStart(string $mode, int $durationHours): array
+    {
+        $this->supportCalls[] = ['supportStart', $mode, $durationHours];
+        if ($this->failSupportStart) {
+            throw new AgentException('már aktív egy támogatási munkamenet');
+        }
+        $started = now();
+        $expires = $started->copy()->addHours($durationHours);
+        $this->support = array_merge($this->support, [
+            'active' => true,
+            'id' => 'support-session-1',
+            'mode' => $mode,
+            'started_at' => $started->toIso8601String(),
+            'expires_at' => $expires->toIso8601String(),
+            'remaining_seconds' => $durationHours * 3600,
+            'connected' => false,
+            'connections' => [],
+        ]);
+        unset($this->support['last_ended']);
+
+        return [
+            'ok' => true,
+            'support' => $this->support,
+            'private_key' => $this->supportPrivateKey,
+            'connection' => [
+                'host' => $this->support['hostname'],
+                'port' => $this->support['ssh_port'],
+                'user' => $this->support['user'],
+                'command' => 'ssh -i dokypanel-support.key -o IdentitiesOnly=yes -p '.$this->support['ssh_port'].' '.$this->support['user'].'@'.$this->support['hostname'],
+                'host_key_type' => $this->support['host_key_type'],
+                'host_key_fingerprint' => $this->support['host_key_fingerprint'],
+            ],
+        ];
+    }
+
+    public function supportStop(): array
+    {
+        $this->supportCalls[] = ['supportStop'];
+        if ($this->failSupportStop) {
+            throw new AgentException('a támogatási hozzáférés megszakítása sikertelen');
+        }
+        if (empty($this->support['active'])) {
+            return ['ok' => true, 'stopped' => false, 'support' => $this->support];
+        }
+        $ended = [
+            'id' => $this->support['id'] ?? 'support-session-1',
+            'mode' => $this->support['mode'] ?? 'diagnostics',
+            'started_at' => $this->support['started_at'] ?? now()->toIso8601String(),
+            'expires_at' => $this->support['expires_at'] ?? now()->toIso8601String(),
+            'ended_at' => now()->toIso8601String(),
+            'reason' => 'stopped',
+        ];
+        $this->support = array_merge($this->support, [
+            'active' => false,
+            'connected' => false,
+            'connections' => [],
+            'remaining_seconds' => 0,
+            'last_ended' => $ended,
+        ]);
+        unset($this->support['id'], $this->support['mode'], $this->support['started_at'], $this->support['expires_at']);
+
+        return ['ok' => true, 'stopped' => true, 'support' => $this->support, 'ended' => $ended];
+    }
 }

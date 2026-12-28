@@ -69,6 +69,9 @@ type Agent struct {
 	reloadMu       sync.Mutex
 	reloadTimer    *time.Timer
 	pendingReloads map[string]bool
+
+	supportOnce sync.Once
+	supportMgr  *supportManager
 }
 
 func main() {
@@ -136,6 +139,9 @@ func loadToken(path string) (string, error) {
 }
 
 func (a *Agent) serve() error {
+	// Agent-újraindítás után nem maradhat nyitva támogatási hozzáférés.
+	a.supportManager().startupCleanup()
+
 	if err := os.MkdirAll(dirOf(a.cfg.SocketPath), 0750); err != nil {
 		return err
 	}

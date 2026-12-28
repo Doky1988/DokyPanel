@@ -22,6 +22,17 @@
     </div>
 @endif
 
+@php
+    use App\Support\SupportAccess;
+    $supportFingerprint = $supportFingerprint ?? SupportAccess::fingerprint($support ?? null);
+@endphp
+<div class="support-card-slot" data-support-card-slot data-support-fingerprint="{{ $supportFingerprint }}" data-support-active="{{ ! empty($support['active']) ? '1' : '0' }}">
+    @include('settings._support_card', ['support' => $support ?? null, 'supportError' => $supportError ?? null])
+</div>
+@if (! empty($supportPrivateKey) && ! empty($supportPackage))
+    @include('settings._support_key', ['support' => $support, 'supportPackage' => $supportPackage])
+@endif
+
 <div class="settings-grid">
     <div class="stack">
         <div class="card">

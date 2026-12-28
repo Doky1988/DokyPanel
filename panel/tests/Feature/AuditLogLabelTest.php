@@ -19,6 +19,7 @@ class AuditLogLabelTest extends TestCase
             'service.start', 'service.stop', 'service.restart', 'service.reload',
             'settings.password_changed', 'settings.email_changed',
             'settings.2fa_enabled', 'settings.2fa_disabled', 'settings.recovery_codes_regenerated',
+            'settings.support.start', 'settings.support.stop', 'settings.support.expire', 'settings.support.closed',
             'site.create', 'site.update', 'site.delete', 'site.ssl',
             'db.create', 'db.delete', 'db.password', 'db.dump',
             'dns.zone.create', 'dns.zone.delete', 'dns.record.create', 'dns.record.delete',

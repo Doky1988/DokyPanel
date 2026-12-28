@@ -183,6 +183,10 @@ git pull                                      # vagy az új csomag kicsomagolás
   visszatölti az eredeti oldalt.
 - **SSH:** a telepítő nem módosítja az SSH beállításait; a Rendszerállapot oldal jelzi, ha root- vagy
   jelszavas belépés engedélyezett.
+- **Ideiglenes támogatási hozzáférés:** a Beállítások oldalon (alapból kikapcsolva) 1–12 órára
+  nyitható egyszeri kulcsú SSH-hozzáférés diagnosztikához vagy javításhoz, jelszavas megerősítéssel;
+  a panelen látható az aktív kapcsolat és a visszaszámláló, a megszakítás azonnali. A funkció nem
+  módosítja a `root` `authorized_keys` fájlját, az `sshd_config`-ot vagy az UFW SSH-szabályát.
 
 ## Hibakeresés
 

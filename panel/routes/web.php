@@ -109,6 +109,13 @@ Route::middleware(['auth', '2fa', AuthenticateSession::class])->group(function (
     Route::post('/beallitasok/2fa/disable', [SettingsController::class, 'totpDisable'])->name('settings.totp.disable');
     Route::post('/beallitasok/2fa/recovery', [SettingsController::class, 'recoveryCodes'])->name('settings.totp.recovery');
 
+    // Temporary support access
+    Route::get('/beallitasok/tamogatas/allapot', [SettingsController::class, 'supportStatus'])->name('settings.support.status');
+    Route::post('/beallitasok/tamogatas/inditas', [SettingsController::class, 'supportStart'])
+        ->middleware('throttle:10,1')
+        ->name('settings.support.start');
+    Route::post('/beallitasok/tamogatas/leallitas', [SettingsController::class, 'supportStop'])->name('settings.support.stop');
+
     // Backups (M3)
     Route::get('/biztonsagi-mentes', [BackupController::class, 'index'])->name('backup.index');
     Route::post('/biztonsagi-mentes/mentes', [BackupController::class, 'run'])->name('backup.run');

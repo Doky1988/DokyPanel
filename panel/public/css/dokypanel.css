@@ -413,6 +413,45 @@ textarea.input{resize:vertical;min-height:5.625rem}
 .svc-row-actions{display:flex;gap:.375rem;justify-content:flex-end;flex-wrap:wrap}
 .svc-row-actions .inline-form{flex:0 0 auto}
 
+/* ============ support access ============ */
+.support-card-open{border-color:#fde68a}
+.support-card-live{border-color:#fecaca;box-shadow:0 .625rem 1.75rem -1rem rgba(185,28,28,.28)}
+.support-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));column-gap:1.25rem;margin-top:.75rem}
+.support-section-title{display:flex;align-items:center;gap:.4375rem;font-size:.78125rem;font-weight:700;margin-top:1rem}
+.support-section-title .ic{width:.9375rem;height:.9375rem;color:var(--muted)}
+.support-connections{display:flex;flex-direction:column;gap:.5rem;margin-top:.625rem}
+.support-connection{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;padding:.6875rem .75rem;border:1px solid var(--border);border-radius:.75rem;background:#f8fafc;flex-wrap:wrap}
+.support-connection > div{min-width:0}
+.support-connection-ip{font-weight:700;font-size:.8125rem;overflow-wrap:anywhere}
+.support-stop-form{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.support-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.625rem}
+.support-option{display:flex;align-items:flex-start;gap:.625rem;border:1px solid var(--border);border-radius:.75rem;padding:.6875rem .75rem;cursor:pointer;background:#fff;min-width:0}
+.support-option:hover{border-color:#cbd5e1}
+.support-option input{margin:.1875rem 0 0;accent-color:var(--teal-d);width:1rem;height:1rem;flex:0 0 auto}
+.support-option:has(input:checked){border-color:#5eead4;background:#f0fdfa;box-shadow:0 0 0 .1875rem rgba(20,184,166,.12)}
+.support-option > span{display:flex;flex-direction:column;gap:.1875rem;min-width:0}
+.support-option strong{font-size:.78125rem}
+.support-option small{font-size:.71875rem;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.support-option-fix:has(input:checked){border-color:#fca5a5;background:#fef2f2;box-shadow:0 0 0 .1875rem rgba(220,38,38,.1)}
+.support-fix-confirm{border:1px solid #fecaca;background:#fef2f2;border-radius:.75rem;padding:.6875rem .75rem}
+.support-durations{display:flex;flex-wrap:wrap;gap:.5rem}
+.support-duration{position:relative;display:inline-flex;cursor:pointer}
+.support-duration input{position:absolute;opacity:0;pointer-events:none}
+.support-duration span{display:inline-flex;align-items:center;justify-content:center;min-width:4.5rem;padding:.5rem .75rem;border:1px solid var(--border);border-radius:999rem;font-size:.78125rem;font-weight:600;background:#fff;color:var(--text)}
+.support-duration input:checked + span{background:#0f172a;border-color:#0f172a;color:#fff}
+.support-duration input:focus-visible + span{outline:.125rem solid var(--teal);outline-offset:.125rem}
+.support-package-head{display:flex;align-items:center;justify-content:space-between;gap:.625rem;flex-wrap:wrap;margin-top:1rem}
+.support-package{margin:.5rem 0 0;padding:.75rem .8125rem;background:#0b1220;color:#e2e8f0;border-radius:.75rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.71875rem;line-height:1.5;overflow-x:auto;white-space:pre;max-width:100%;user-select:all}
+.support-key-card{border-color:#fde68a;background:linear-gradient(180deg,#fffdf5,#fff)}
+.support-banner-slot:empty{display:none}
+.support-banner{display:flex;align-items:flex-start;gap:.625rem;padding:.75rem .875rem;border-radius:.8125rem;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:.78125rem;line-height:1.5;flex-wrap:wrap}
+.support-banner.live{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+.support-banner > .ic{width:1.125rem;height:1.125rem;flex:0 0 1.125rem;margin-top:.0625rem}
+.support-banner-text{flex:1 1 18rem;min-width:0;display:flex;flex-wrap:wrap;gap:.25rem .625rem;align-items:baseline;overflow-wrap:anywhere}
+.support-banner-text strong{font-weight:800}
+.support-banner-actions{display:flex;align-items:center;gap:.375rem;flex-wrap:wrap;flex:0 0 auto}
+.support-banner-actions form{margin:0}
+
 /* ============ <= 90em: a tűzfal űrlap a táblázat alá kerül ============ */
 @media (max-width:90em){
   .firewall-layout{grid-template-columns:minmax(0,1fr)}
@@ -552,6 +591,14 @@ textarea.input{resize:vertical;min-height:5.625rem}
   .check input{width:1.25rem;height:1.25rem;margin-top:.0625rem}
   .form-actions{flex-direction:column;align-items:stretch}
   .form-actions .btn{width:100%}
+  .support-banner-actions{width:100%}
+  .support-banner-actions .btn{flex:1 1 auto}
+  .support-banner-actions form{flex:1 1 auto;display:flex}
+  .support-banner-actions form .btn{width:100%}
+  .support-durations .support-duration{flex:1 1 5.5rem}
+  .support-duration span{width:100%}
+  .support-package{font-size:.6875rem}
+  .support-stop-form .btn{width:100%}
   .form-grid.lg{gap:1rem}
   .record-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
   .record-form .field:first-child,.record-form .field:nth-child(5),.record-form .field:last-child{grid-column:1/-1}

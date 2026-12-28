@@ -69,6 +69,11 @@ func (a *Agent) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/system/maintenance/test-email", a.handleMaintenanceTestEmail)
 	mux.HandleFunc("/v1/logs", a.handleLogs)
 
+	// Temporary support access
+	mux.HandleFunc("/v1/support/status", a.handleSupportStatus)
+	mux.HandleFunc("/v1/support/start", a.handleSupportStart)
+	mux.HandleFunc("/v1/support/stop", a.handleSupportStop)
+
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "not found"})
 	})

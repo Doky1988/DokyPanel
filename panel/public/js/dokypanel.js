@@ -308,6 +308,158 @@
     });
   }
 
+  // Támogatási hozzáférés: mód választó, visszaszámláló és élő állapotfrissítés
+  function initSupportForm(root) {
+    if (!root) {
+      return;
+    }
+    var modes = root.querySelectorAll('[data-support-mode]');
+    var confirmBox = root.querySelector('[data-support-fix-confirm]');
+    var confirmCheckbox = root.querySelector('[data-support-fix-checkbox]');
+    if (!modes.length || !confirmBox || !confirmCheckbox) {
+      return;
+    }
+    var sync = function () {
+      var selected = root.querySelector('[data-support-mode]:checked');
+      var isFix = !!(selected && selected.value === 'fix');
+      confirmBox.hidden = !isFix;
+      confirmCheckbox.required = isFix;
+      if (!isFix) {
+        confirmCheckbox.checked = false;
+      }
+    };
+    modes.forEach(function (input) { input.addEventListener('change', sync); });
+    sync();
+  }
+
+  function formatSupportCountdown(total) {
+    var s = Math.max(0, Math.floor(total));
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var sec = s % 60;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return pad(h) + ':' + pad(m) + ':' + pad(sec);
+  }
+
+  var supportStatusUrl = document.body.getAttribute('data-support-status-url');
+  var supportCardSlot = document.querySelector('[data-support-card-slot]');
+  var supportBannerSlot = document.querySelector('[data-support-banner-slot]');
+  var supportTicker = null;
+  var supportDeadline = null;
+  var supportPolling = false;
+
+  initSupportForm(supportCardSlot);
+
+  function supportSlotIsActive(slot) {
+    return !!(slot && slot.getAttribute('data-support-active') === '1');
+  }
+
+  function supportActiveNow() {
+    return supportSlotIsActive(supportCardSlot) || supportSlotIsActive(supportBannerSlot);
+  }
+
+  function updateSupportCountdowns() {
+    if (supportDeadline === null) {
+      return;
+    }
+    var left = Math.max(0, Math.round((supportDeadline - Date.now()) / 1000));
+    document.querySelectorAll('[data-support-countdown]').forEach(function (el) {
+      el.textContent = formatSupportCountdown(left);
+    });
+    if (left <= 0 && supportActiveNow()) {
+      pollSupportStatus();
+    }
+  }
+
+  function refreshSupportDeadlineFromDom() {
+    var countdown = document.querySelector('[data-support-countdown]');
+    if (!countdown) {
+      supportDeadline = null;
+      return;
+    }
+    var seconds = parseInt(countdown.getAttribute('data-seconds') || '0', 10);
+    if (isNaN(seconds)) {
+      seconds = 0;
+    }
+    supportDeadline = Date.now() + Math.max(0, seconds) * 1000;
+    updateSupportCountdowns();
+    if (!supportTicker) {
+      supportTicker = window.setInterval(updateSupportCountdowns, 1000);
+    }
+  }
+
+  function applySupportStatus(data) {
+    if (!data) {
+      return;
+    }
+    var fingerprint = String(data.fingerprint || '');
+    var active = !!data.active;
+
+    if (supportCardSlot && supportCardSlot.getAttribute('data-support-fingerprint') !== fingerprint) {
+      supportCardSlot.innerHTML = data.card_html || '';
+      supportCardSlot.setAttribute('data-support-fingerprint', fingerprint);
+      supportCardSlot.setAttribute('data-support-active', active ? '1' : '0');
+      initSupportForm(supportCardSlot);
+    }
+    if (supportBannerSlot && supportBannerSlot.getAttribute('data-support-fingerprint') !== fingerprint) {
+      supportBannerSlot.innerHTML = data.banner_html || '';
+      supportBannerSlot.setAttribute('data-support-fingerprint', fingerprint);
+      supportBannerSlot.setAttribute('data-support-active', active ? '1' : '0');
+    }
+    if (!active) {
+      var keyCard = document.querySelector('[data-support-key-card]');
+      if (keyCard) {
+        keyCard.remove();
+      }
+    }
+    if (active) {
+      if (typeof data.remaining_seconds === 'number') {
+        supportDeadline = Date.now() + Math.max(0, data.remaining_seconds) * 1000;
+        updateSupportCountdowns();
+      }
+      if (!supportTicker) {
+        supportTicker = window.setInterval(updateSupportCountdowns, 1000);
+      }
+    } else if (supportTicker) {
+      window.clearInterval(supportTicker);
+      supportTicker = null;
+      supportDeadline = null;
+    }
+  }
+
+  function pollSupportStatus() {
+    if (!supportStatusUrl || supportPolling || !supportActiveNow()) {
+      return;
+    }
+    supportPolling = true;
+    fetch(supportStatusUrl, {
+      headers: { 'Accept': 'application/json' },
+      credentials: 'same-origin',
+      cache: 'no-store'
+    }).then(function (response) {
+      if (!response.ok) {
+        throw new Error('status');
+      }
+      return response.json();
+    }).then(function (data) {
+      supportPolling = false;
+      applySupportStatus(data);
+      if (supportActiveNow()) {
+        window.setTimeout(pollSupportStatus, 5000);
+      }
+    }).catch(function () {
+      supportPolling = false;
+      if (supportActiveNow()) {
+        window.setTimeout(pollSupportStatus, 8000);
+      }
+    });
+  }
+
+  if (supportActiveNow()) {
+    refreshSupportDeadlineFromDom();
+    window.setTimeout(pollSupportStatus, 5000);
+  }
+
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!(form instanceof HTMLFormElement)) {

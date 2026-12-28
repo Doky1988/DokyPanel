@@ -117,6 +117,10 @@ class Format
             'settings.2fa_enabled' => 'Kétfaktoros hitelesítés bekapcsolva',
             'settings.2fa_disabled' => 'Kétfaktoros hitelesítés kikapcsolva',
             'settings.recovery_codes_regenerated' => 'Helyreállítási kódok újragenerálva',
+            'settings.support.start' => 'Támogatási hozzáférés indítása',
+            'settings.support.stop' => 'Támogatási hozzáférés megszakítása',
+            'settings.support.expire' => 'Támogatási hozzáférés lejárta',
+            'settings.support.closed' => 'Támogatási hozzáférés automatikus lezárása',
             'site.create' => 'Weboldal létrehozása',
             'site.update' => 'Weboldal módosítása',
             'site.delete' => 'Weboldal törlése',
@@ -165,6 +169,11 @@ class Format
         return match (true) {
             str_starts_with($action, 'login') => 'i-key',
             $action === 'logout' => 'i-logout',
+            str_starts_with($action, 'settings.support.') => match ($action) {
+                'settings.support.start' => 'i-key',
+                'settings.support.expire' => 'i-clock',
+                default => 'i-lock',
+            },
             str_starts_with($action, 'service.') => 'i-zap',
             str_starts_with($action, 'system.') => 'i-refresh',
             str_starts_with($action, 'settings.') => 'i-sliders',
@@ -185,6 +194,8 @@ class Format
     {
         return match (true) {
             $action === 'login.failed', $action === 'login.2fa_failed' => 'rose',
+            $action === 'settings.support.start' => 'amber',
+            str_starts_with($action, 'settings.support.') => 'rose',
             str_starts_with($action, 'settings.') => 'violet',
             str_starts_with($action, 'backup.') => 'violet',
             str_starts_with($action, 'service.') => 'blue',

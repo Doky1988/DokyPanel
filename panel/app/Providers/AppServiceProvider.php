@@ -67,7 +67,18 @@ class AppServiceProvider extends ServiceProvider
                     ->count();
             }
 
-            $view->with('topbar', $topbar)->with('nav', $nav)->with('unreadAudit', $unreadAudit);
+            $supportBanner = null;
+            try {
+                $supportBanner = app(AgentClient::class)->supportStatus();
+            } catch (AgentException $e) {
+                $supportBanner = null;
+            }
+
+            $view->with('topbar', $topbar)
+                ->with('nav', $nav)
+                ->with('unreadAudit', $unreadAudit)
+                ->with('supportBanner', is_array($supportBanner) ? $supportBanner : null)
+                ->with('supportBannerFingerprint', \App\Support\SupportAccess::fingerprint(is_array($supportBanner) ? $supportBanner : null));
         });
     }
 }

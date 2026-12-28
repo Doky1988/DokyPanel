@@ -383,6 +383,26 @@ class AgentClient
         return $this->request('GET', '/v1/logs?name='.rawurlencode($name).'&lines='.$lines, [], 30);
     }
 
+    // ---------- Temporary support access ----------
+
+    public function supportStatus(): array
+    {
+        return $this->request('GET', '/v1/support/status', [], 15);
+    }
+
+    public function supportStart(string $mode, int $durationHours): array
+    {
+        return $this->request('POST', '/v1/support/start', [
+            'mode' => $mode,
+            'duration_hours' => $durationHours,
+        ], 60);
+    }
+
+    public function supportStop(): array
+    {
+        return $this->request('POST', '/v1/support/stop', [], 60);
+    }
+
     public function dumpDatabase(string $name): string
     {
         $response = $this->send('POST', '/v1/db/dump', ['name' => $name], 180);

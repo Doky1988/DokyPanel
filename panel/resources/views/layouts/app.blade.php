@@ -11,7 +11,7 @@
     <link rel="alternate icon" href="{{ asset('favicon.ico') }}" sizes="16x16 32x32 48x48">
     <link rel="stylesheet" href="{{ asset('css/dokypanel.css') }}?v={{ filemtime(public_path('css/dokypanel.css')) }}">
 </head>
-<body>
+<body data-support-status-url="{{ route('settings.support.status') }}">
 @include('partials.icons')
 @php
     $user = auth()->user();
@@ -145,6 +145,15 @@
         </header>
 
         <main class="content">
+            @php
+                $currentSupportBanner = is_array($supportBanner ?? null) ? $supportBanner : null;
+                $currentSupportBannerFingerprint = $supportBannerFingerprint ?? \App\Support\SupportAccess::fingerprint($currentSupportBanner);
+            @endphp
+            <div class="support-banner-slot" data-support-banner-slot data-support-fingerprint="{{ $currentSupportBannerFingerprint }}" data-support-active="{{ ! empty($currentSupportBanner['active']) ? '1' : '0' }}">
+                @if (! empty($currentSupportBanner['active']))
+                    @include('partials.support-banner', ['support' => $currentSupportBanner])
+                @endif
+            </div>
             @if (session('success') || session('error') || session('warning'))
                 <div class="flash-stack">
                     @if (session('success'))
