@@ -148,9 +148,10 @@
             @php
                 $currentSupportBanner = is_array($supportBanner ?? null) ? $supportBanner : null;
                 $currentSupportBannerFingerprint = $supportBannerFingerprint ?? \App\Support\SupportAccess::fingerprint($currentSupportBanner);
+                $supportBannerHidden = ! empty($hideSupportBanner);
             @endphp
-            <div class="support-banner-slot" data-support-banner-slot data-support-fingerprint="{{ $currentSupportBannerFingerprint }}" data-support-active="{{ ! empty($currentSupportBanner['active']) ? '1' : '0' }}">
-                @if (! empty($currentSupportBanner['active']))
+            <div class="support-banner-slot" data-support-banner-slot data-support-banner-hidden="{{ $supportBannerHidden ? '1' : '0' }}" data-support-fingerprint="{{ $currentSupportBannerFingerprint }}" data-support-active="{{ ! empty($currentSupportBanner['active']) ? '1' : '0' }}">
+                @if (! $supportBannerHidden && ! empty($currentSupportBanner['active']))
                     @include('partials.support-banner', ['support' => $currentSupportBanner])
                 @endif
             </div>

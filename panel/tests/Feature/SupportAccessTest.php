@@ -151,7 +151,15 @@ class SupportAccessTest extends TestCase
             ->assertSee('Felhasználó: dokypanel-support')
             ->assertSee('Hostkulcs ujjlenyomat: SHA256:testhostkeyfingerprint')
             ->assertSee('ssh -i dokypanel-support.key -o IdentitiesOnly=yes -p 22 dokypanel-support@server.example.com')
-            ->assertSee('Nyitva – nincs kapcsolat');
+            ->assertSee('data-support-key-card', false)
+            ->assertSee('Csomag másolása')
+            ->assertSee('Csak most látható')
+            ->assertSee('data-support-banner-hidden="1"', false)
+            ->assertDontSee('data-support-banner"', false)
+            ->assertDontSee('Fiók adatai')
+            ->assertDontSee('Kétfaktoros hitelesítés')
+            ->assertDontSee('Mobilalkalmazás')
+            ->assertDontSee('A támogatási hozzáférés elindult');
 
         $cacheControl = (string) $response->headers->get('Cache-Control');
         $this->assertStringContainsString('no-store', $cacheControl);
@@ -173,6 +181,7 @@ class SupportAccessTest extends TestCase
         $this->actingAs($this->user)->get('/beallitasok')->assertOk()
             ->assertDontSee('TESTPRIVATEKEYDATA')
             ->assertDontSee('-----BEGIN OPENSSH PRIVATE KEY-----')
+            ->assertDontSee('data-support-key-card', false)
             ->assertSee('Nyitva – nincs kapcsolat');
     }
 
@@ -215,6 +224,8 @@ class SupportAccessTest extends TestCase
         $this->actingAs($this->user)->get('/beallitasok')->assertOk()
             ->assertSee('Aktív kapcsolat')
             ->assertSee('Aktív támogatási kapcsolat van bejelentkezve.')
+            ->assertSee('<details class="support-details">', false)
+            ->assertSee('<summary>Kapcsolat részletei</summary>', false)
             ->assertSee('203.0.113.24')
             ->assertSee('2026. 12. 27. 14:32:10')
             ->assertSee('02:05:18')

@@ -402,7 +402,8 @@
       initSupportForm(supportCardSlot);
     }
     if (supportBannerSlot && supportBannerSlot.getAttribute('data-support-fingerprint') !== fingerprint) {
-      supportBannerSlot.innerHTML = data.banner_html || '';
+      var hideBanner = supportBannerSlot.getAttribute('data-support-banner-hidden') === '1';
+      supportBannerSlot.innerHTML = hideBanner ? '' : (data.banner_html || '');
       supportBannerSlot.setAttribute('data-support-fingerprint', fingerprint);
       supportBannerSlot.setAttribute('data-support-active', active ? '1' : '0');
     }

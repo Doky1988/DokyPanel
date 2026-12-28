@@ -30,7 +30,7 @@ class SettingsController extends Controller
         return $this->settingsView($request, $agent);
     }
 
-    private function settingsView(Request $request, AgentClient $agent, array $overrides = []): View
+    private function settingsView(Request $request, AgentClient $agent): View
     {
         $setup = null;
         if ($secret = $request->session()->get('totp_setup_secret')) {
@@ -57,25 +57,16 @@ class SettingsController extends Controller
             && ! empty($laravelInfo['reachable'])
             && version_compare($laravelLatest, $laravelInstalled, '>');
 
-        $support = $overrides['support'] ?? null;
-        $supportError = $overrides['support_error'] ?? null;
-        if ($support === null && $supportError === null) {
-            try {
-                $support = $agent->supportStatus();
-                SupportAudit::syncLastEnded($support);
-            } catch (AgentException $e) {
-                $support = null;
-                $supportError = $e->getMessage();
-            }
+        $support = null;
+        $supportError = null;
+        try {
+            $support = $agent->supportStatus();
+            SupportAudit::syncLastEnded($support);
+        } catch (AgentException $e) {
+            $support = null;
+            $supportError = $e->getMessage();
         }
         $support = is_array($support) ? $support : null;
-        $supportPrivateKey = isset($overrides['private_key']) ? (string) $overrides['private_key'] : null;
-        if ($supportPrivateKey === '') {
-            $supportPrivateKey = null;
-        }
-        $supportPackage = $support && $supportPrivateKey
-            ? SupportAccess::connectionPackage($support, $supportPrivateKey)
-            : null;
 
         return view('settings.index', [
             'user' => $request->user(),
@@ -87,8 +78,6 @@ class SettingsController extends Controller
             'laravelUpdate' => $laravelUpdate,
             'support' => $support,
             'supportError' => $supportError,
-            'supportPrivateKey' => $supportPrivateKey,
-            'supportPackage' => $supportPackage,
             'supportFingerprint' => SupportAccess::fingerprint($support),
         ]);
     }
@@ -137,15 +126,12 @@ class SettingsController extends Controller
         }
 
         SupportAudit::logStart($support, (int) $data['duration_hours'], $mode);
-        $request->session()->flash('success', 'A támogatási hozzáférés elindult. A privát kulcs csak ezen az oldalon, most látható – később már nem jelenik meg újra.');
 
-        $view = $this->settingsView($request, $agent, [
+        return response()->view('settings.support-key', [
             'support' => $support,
-            'private_key' => $privateKey,
-        ]);
-
-        return response()->view('settings.index', $view->getData())
-            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            'supportPackage' => SupportAccess::connectionPackage($support, $privateKey),
+            'hideSupportBanner' => true,
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             ->header('Pragma', 'no-cache')
             ->header('Expires', '0');
     }

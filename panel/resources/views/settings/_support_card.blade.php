@@ -49,14 +49,10 @@
                 </div>
             </div>
 
-            <div class="support-meta">
-                <div class="kv"><span class="k">Mód</span><span class="v">{{ SupportAccess::modeLabel($mode) }}</span></div>
-                <div class="kv"><span class="k">Felhasználó</span><span class="v mono">{{ $details['user'] }}</span></div>
-                <div class="kv"><span class="k">Szerver és port</span><span class="v mono">{{ $details['host'] }}:{{ $details['port'] }}</span></div>
-                <div class="kv"><span class="k">Hostkulcs ujjlenyomat</span><span class="v mono break-any">{{ $details['host_key_fingerprint'] ?: '—' }}@if ($details['host_key_type']) <span class="muted">({{ $details['host_key_type'] }})</span>@endif</span></div>
-                <div class="kv"><span class="k">Indítva</span><span class="v">{{ SupportAccess::formatDateTime($details['started_at']) }}</span></div>
-                <div class="kv"><span class="k">Lejár</span><span class="v">{{ SupportAccess::formatDateTime($details['expires_at']) }}</span></div>
-            </div>
+            <p class="support-active-meta">
+                <span><strong>Mód:</strong> {{ SupportAccess::modeLabel($mode) }}</span>
+                <span><strong>Lejár:</strong> {{ SupportAccess::formatDateTime($details['expires_at']) }}</span>
+            </p>
 
             @if ($mode === 'fix')
                 <p class="note mt-1"><strong>Javítási mód:</strong> a <span class="mono">dokypanel-support</span> felhasználó ideiglenesen jelszó nélküli, teljes sudo hozzáféréssel rendelkezik. A munkamenet végén ez automatikusan törlődik.</p>
@@ -81,9 +77,19 @@
             <form method="POST" action="{{ route('settings.support.stop') }}" class="support-stop-form">
                 @csrf
                 <button type="submit" class="btn danger"><svg class="ic"><use href="#i-stop"></use></svg>Támogatás megszakítása</button>
-                <span class="note">Azonnal törli a kulcsot, a sudo-engedélyt és a napló-ACL-okat, majd kilépteti az aktív kapcsolatokat. Nem kér jelszót.</span>
+                <span class="note">Azonnali visszavonás, jelszó nélkül.</span>
             </form>
-            <p class="note mt-2 mb-0">Meghosszabbítás csak úgy lehetséges, ha megszakítod a munkamenetet, és új jelszavas megerősítéssel újat indítasz.</p>
+
+            <details class="support-details">
+                <summary>Kapcsolat részletei</summary>
+                <div class="support-meta">
+                    <div class="kv"><span class="k">Felhasználó</span><span class="v mono">{{ $details['user'] }}</span></div>
+                    <div class="kv"><span class="k">Szerver és port</span><span class="v mono">{{ $details['host'] }}:{{ $details['port'] }}</span></div>
+                    <div class="kv"><span class="k">Hostkulcs ujjlenyomat</span><span class="v mono break-any">{{ $details['host_key_fingerprint'] ?: '—' }}@if ($details['host_key_type']) <span class="muted">({{ $details['host_key_type'] }})</span>@endif</span></div>
+                    <div class="kv"><span class="k">Indítva</span><span class="v">{{ SupportAccess::formatDateTime($details['started_at']) }}</span></div>
+                </div>
+                <p class="note mt-2 mb-0">Az azonnali megszakítás törli a kulcsot, a sudo-engedélyt és a napló-ACL-okat, majd kilépteti az aktív kapcsolatokat. Meghosszabbítás csak új munkamenet indításával lehetséges.</p>
+            </details>
         @else
             <div class="alert info" role="status">
                 <svg class="ic"><use href="#i-lock"></use></svg>
