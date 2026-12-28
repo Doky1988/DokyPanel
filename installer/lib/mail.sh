@@ -252,7 +252,7 @@ EOF
 
     RewriteEngine On
     RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
-    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+    RewriteRule ^ https://${mail_host}%{REQUEST_URI} [R=301,L]
 
     ErrorLog \${APACHE_LOG_DIR}/dokypanel-mail.error.log
     CustomLog \${APACHE_LOG_DIR}/dokypanel-mail.access.log combined
@@ -306,7 +306,8 @@ EOF
         "mydestination = localhost, localhost.localdomain" \
         "inet_interfaces = all" \
         "inet_protocols = ipv4" \
-        "mynetworks = 127.0.0.0/8 [::1]/128" \
+        "mynetworks =" \
+        "authorized_submit_users = root" \
         "virtual_mailbox_domains = proxy:mysql:/etc/postfix/mysql-virtual-domains.cfg" \
         "virtual_mailbox_maps = proxy:mysql:/etc/postfix/mysql-virtual-mailboxes.cfg" \
         "virtual_alias_maps = proxy:mysql:/etc/postfix/mysql-virtual-aliases.cfg" \
@@ -325,8 +326,8 @@ EOF
         "smtp_tls_security_level = may" \
         "smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt" \
         "smtp_tls_session_cache_database = btree:\${data_directory}/smtp_scache" \
-        "smtpd_relay_restrictions = permit_mynetworks permit_sasl_authenticated defer_unauth_destination" \
-        "smtpd_recipient_restrictions = permit_mynetworks permit_sasl_authenticated reject_unauth_destination" \
+        "smtpd_relay_restrictions = permit_sasl_authenticated defer_unauth_destination" \
+        "smtpd_recipient_restrictions = permit_sasl_authenticated reject_unauth_destination" \
         "smtpd_milters = inet:127.0.0.1:11332" \
         "non_smtpd_milters = inet:127.0.0.1:11332" \
         "milter_protocol = 6" \
@@ -481,7 +482,7 @@ EOF
     </Directory>
     RewriteEngine On
     RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
-    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+    RewriteRule ^ https://${mail_host}%{REQUEST_URI} [R=301,L]
     ErrorLog \${APACHE_LOG_DIR}/dokypanel-mail.error.log
     CustomLog \${APACHE_LOG_DIR}/dokypanel-mail.access.log combined
 </VirtualHost>
@@ -526,6 +527,9 @@ EOF
     apache2ctl configtest >>"$LOG_FILE" 2>&1 || die "apache2ctl configtest hiba (mail vhost)"
     run_quiet systemctl reload "php${DEFAULT_PHP}-fpm"
     run_quiet systemctl reload apache2
+
+    apply_postfix_local_hardening
+    apply_clamav_socket_hardening
 
     # ---------- fail2ban + firewall ----------
     log "Levelezés: fail2ban és tűzfal"

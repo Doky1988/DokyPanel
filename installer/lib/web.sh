@@ -18,12 +18,22 @@ stage_web() {
 ServerTokens Prod
 ServerSignature Off
 TraceEnable Off
+UseCanonicalName On
+
+<IfModule mod_headers.c>
+    Header always setifempty Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    Header always setifempty X-Content-Type-Options "nosniff"
+    Header always setifempty Referrer-Policy "same-origin"
+    Header always setifempty X-Frame-Options "SAMEORIGIN"
+    Header always setifempty Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
 EOF
     a2enconf zz-dokypanel-security >>"$LOG_FILE" 2>&1 || warn "Az Apache zz-dokypanel-security konfiguráció engedélyezése sikertelen"
     a2disconf dokypanel-security >>"$LOG_FILE" 2>&1 || true
     rm -f /etc/apache2/conf-enabled/dokypanel-security.conf /etc/apache2/conf-available/dokypanel-security.conf
     ensure_php_security_baseline
     harden_llmnr
+    apply_existing_security_hardening
 
     write_http_vhost() {
         write_conf "$vhost" 0644 root:root <<EOF
@@ -72,7 +82,7 @@ EOF
     </Directory>
     RewriteEngine On
     RewriteCond %{REQUEST_URI} !^/\\.well-known/acme-challenge/
-    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+    RewriteRule ^ https://${PANEL_HOST}%{REQUEST_URI} [R=301,L]
     ErrorLog \${APACHE_LOG_DIR}/dokypanel.error.log
     CustomLog \${APACHE_LOG_DIR}/dokypanel.access.log combined
 </VirtualHost>

@@ -212,7 +212,16 @@ func TestPanelInfoRefreshForcesNewTagCheck(t *testing.T) {
 
 func TestPanelSelfUpdateScriptSafety(t *testing.T) {
 	for _, want := range []string{
-		"https://github.com/Doky1988/DokyPanel/archive/refs/tags/",
+		"https://github.com/Doky1988/DokyPanel/releases/download/",
+		"RELEASE_PUBKEY=",
+		"ssh-keygen -Y verify",
+		"-n dokypanel-release",
+		"release.sha256",
+		"release.sig",
+		"EXPECTED_SHA",
+		"ACTUAL_SHA",
+		"sha256sum",
+		"aláírása érvénytelen",
 		"ROLLBACK_READY=1",
 		"panel-old-",
 		"export HOME=",

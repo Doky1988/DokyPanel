@@ -26,8 +26,9 @@ var supportedPHPVersions = map[string]bool{"8.4": true, "8.5": true}
 var siteFSMu sync.Mutex
 
 var (
-	siteIsolationMarker = "/var/lib/dokypanel/site-isolation-v1"
-	siteVhostDir        = "/etc/apache2/sites-available"
+	siteIsolationMarker      = "/var/lib/dokypanel/site-isolation-v1"
+	siteVhostHardeningMarker = "/var/lib/dokypanel/site-vhost-hardening-v2"
+	siteVhostDir             = "/etc/apache2/sites-available"
 
 	siteWWWIDs = func() (uid, gid int, err error) {
 		u, err := user.Lookup("www-data")
@@ -612,7 +613,7 @@ func siteVhostTemplate(p SitePayload) string {
 
     RewriteEngine On
     RewriteCond %%{REQUEST_URI} !^/\.well-known/acme-challenge/
-    RewriteRule ^ https://%%{HTTP_HOST}%%{REQUEST_URI} [R=301,L]
+    RewriteRule ^ https://%%{SERVER_NAME}%%{REQUEST_URI} [R=301,L]
 
     ErrorLog %s
     CustomLog %s combined
@@ -661,6 +662,9 @@ func hardenSiteVhostContent(content string) (string, bool) {
 	updated = strings.ReplaceAll(updated,
 		"AllowOverride All",
 		"AllowOverride FileInfo AuthConfig Limit Indexes Options=Indexes")
+	updated = strings.ReplaceAll(updated,
+		"https://%{HTTP_HOST}%{REQUEST_URI}",
+		"https://%{SERVER_NAME}%{REQUEST_URI}")
 	return updated, updated != content
 }
 
@@ -721,11 +725,20 @@ func hardenSiteVhostsAt(dir string) (int, error) {
 }
 
 // migrateSiteIsolation updates existing installations once:
-// - removes www-data from every site group,
-// - narrows www-data access to home (traverse) and public/ (read),
-// - rewrites legacy Apache vhosts to SymLinksIfOwnerMatch and no Options override.
+//   - removes www-data from every site group,
+//   - narrows www-data access to home (traverse) and public/ (read),
+//   - rewrites legacy Apache vhosts to SymLinksIfOwnerMatch, no Options override,
+//     canonical Host redirect and no HTTP_HOST based redirects.
 func (a *Agent) migrateSiteIsolation() {
+	siteMarkerDone := false
 	if _, err := os.Stat(siteIsolationMarker); err == nil {
+		siteMarkerDone = true
+	}
+	vhostMarkerDone := false
+	if _, err := os.Stat(siteVhostHardeningMarker); err == nil {
+		vhostMarkerDone = true
+	}
+	if siteMarkerDone && vhostMarkerDone {
 		return
 	}
 	// Önfrissítés közben a panel karbantartási módban van. Várjuk meg, amíg
@@ -745,82 +758,89 @@ func (a *Agent) migrateSiteIsolation() {
 	siteFSMu.Lock()
 	defer siteFSMu.Unlock()
 
-	wwwUID, wwwGID, err := siteWWWIDs()
-	if err != nil {
-		if a.logger != nil {
-			a.logger.Printf("site isolation migration skipped: %v", err)
-		}
-		return
-	}
-
-	groupsChanged := false
-	entries, err := os.ReadDir(sitesBase)
-	if err == nil {
-		for _, e := range entries {
-			if !e.IsDir() || !validDomain(e.Name()) {
-				continue
-			}
-			home := filepath.Join(sitesBase, e.Name())
-			fi, err := os.Lstat(home)
-			if err != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
-				continue
-			}
-			st, ok := fi.Sys().(*syscall.Stat_t)
-			if !ok {
-				continue
-			}
-			u, err := user.LookupId(strconv.Itoa(int(st.Uid)))
-			if err != nil || !userRe.MatchString(u.Username) {
-				continue
-			}
-			if removed, err := removeGroupMember(u.Username, "www-data"); err != nil {
-				if a.logger != nil {
-					a.logger.Printf("site isolation: group cleanup for %s failed: %v", u.Username, err)
-				}
-			} else if removed {
-				groupsChanged = true
-			}
-			if err := ensureSiteDirsWithIDs(sitesBase, home, e.Name(), int(st.Uid), int(st.Gid), wwwUID, wwwGID); err != nil {
-				if a.logger != nil {
-					a.logger.Printf("site isolation: %s not hardened: %v", e.Name(), err)
-				}
-			}
-		}
-	}
-
-	vhostsChanged, verr := hardenSiteVhostsAt(siteVhostDir)
-	if verr != nil {
-		if a.logger != nil {
-			a.logger.Printf("site isolation: vhost hardening failed: %v", verr)
-		}
-	} else if vhostsChanged > 0 && a.logger != nil {
-		a.logger.Printf("site isolation: hardened %d legacy site vhost(s)", vhostsChanged)
-	}
-
-	if groupsChanged {
-		// A futó Apache és webmail PHP-FPM folyamatok csak újraindítással
-		// veszik át a megváltozott csoporttagságot (a reload nem elég).
-		if err := siteApacheRestart(); err != nil {
+	if !siteMarkerDone {
+		if wwwUID, wwwGID, err := siteWWWIDs(); err != nil {
 			if a.logger != nil {
-				a.logger.Printf("site isolation: Apache restart failed: %v", err)
+				a.logger.Printf("site isolation migration skipped: %v", err)
 			}
-		}
-		for _, v := range []string{"8.4", "8.5"} {
-			if _, err := os.Stat("/etc/php/" + v + "/fpm/pool.d/dokypanel-webmail.conf"); err == nil {
-				if err := siteFPMRestart(v); err != nil && a.logger != nil {
-					a.logger.Printf("site isolation: php%s-fpm restart failed: %v", v, err)
+		} else {
+			groupsChanged := false
+			entries, err := os.ReadDir(sitesBase)
+			if err == nil {
+				for _, e := range entries {
+					if !e.IsDir() || !validDomain(e.Name()) {
+						continue
+					}
+					home := filepath.Join(sitesBase, e.Name())
+					fi, err := os.Lstat(home)
+					if err != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+						continue
+					}
+					st, ok := fi.Sys().(*syscall.Stat_t)
+					if !ok {
+						continue
+					}
+					u, err := user.LookupId(strconv.Itoa(int(st.Uid)))
+					if err != nil || !userRe.MatchString(u.Username) {
+						continue
+					}
+					if removed, err := removeGroupMember(u.Username, "www-data"); err != nil {
+						if a.logger != nil {
+							a.logger.Printf("site isolation: group cleanup for %s failed: %v", u.Username, err)
+						}
+					} else if removed {
+						groupsChanged = true
+					}
+					if err := ensureSiteDirsWithIDs(sitesBase, home, e.Name(), int(st.Uid), int(st.Gid), wwwUID, wwwGID); err != nil {
+						if a.logger != nil {
+							a.logger.Printf("site isolation: %s not hardened: %v", e.Name(), err)
+						}
+					}
 				}
 			}
-		}
-	} else if vhostsChanged > 0 && verr == nil {
-		if err := siteApacheReload(); err != nil && a.logger != nil {
-			a.logger.Printf("site isolation: Apache reload failed: %v", err)
+			if groupsChanged {
+				// A futó Apache és webmail PHP-FPM folyamatok csak újraindítással
+				// veszik át a megváltozott csoporttagságot (a reload nem elég).
+				if err := siteApacheRestart(); err != nil {
+					if a.logger != nil {
+						a.logger.Printf("site isolation: Apache restart failed: %v", err)
+					}
+				}
+				for _, v := range []string{"8.4", "8.5"} {
+					if _, err := os.Stat("/etc/php/" + v + "/fpm/pool.d/dokypanel-webmail.conf"); err == nil {
+						if err := siteFPMRestart(v); err != nil && a.logger != nil {
+							a.logger.Printf("site isolation: php%s-fpm restart failed: %v", v, err)
+						}
+					}
+				}
+			}
+			_ = os.MkdirAll(filepath.Dir(siteIsolationMarker), 0750)
+			if err := os.WriteFile(siteIsolationMarker, []byte("1\n"), 0644); err != nil && a.logger != nil {
+				a.logger.Printf("site isolation: marker write failed: %v", err)
+			}
 		}
 	}
 
-	_ = os.MkdirAll(filepath.Dir(siteIsolationMarker), 0750)
-	if err := os.WriteFile(siteIsolationMarker, []byte("1\n"), 0644); err != nil && a.logger != nil {
-		a.logger.Printf("site isolation: marker write failed: %v", err)
+	if !vhostMarkerDone {
+		vhostsChanged, verr := hardenSiteVhostsAt(siteVhostDir)
+		if verr != nil {
+			if a.logger != nil {
+				a.logger.Printf("site isolation: vhost hardening failed: %v", verr)
+			}
+		} else {
+			if vhostsChanged > 0 && a.logger != nil {
+				a.logger.Printf("site isolation: hardened %d legacy site vhost(s)", vhostsChanged)
+			}
+			if vhostsChanged > 0 {
+				if err := siteApacheReload(); err != nil && a.logger != nil {
+					a.logger.Printf("site isolation: Apache reload failed: %v", err)
+				}
+			}
+			_ = os.MkdirAll(filepath.Dir(siteVhostHardeningMarker), 0750)
+			if err := os.WriteFile(siteVhostHardeningMarker, []byte("1\n"), 0644); err != nil && a.logger != nil {
+				a.logger.Printf("site vhost hardening marker write failed: %v", err)
+			}
+		}
 	}
 }
 

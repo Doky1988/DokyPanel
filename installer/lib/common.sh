@@ -232,6 +232,89 @@ apply_clamav_tuning() {
     rm -f "$tmp"
 }
 
+# A helyi Postfix ne legyen nyílt relay a weboldalak/unprivileged folyamatok felé.
+# A karbantartási leveleket az agent rootként a sendmail wrapperen keresztül adja fel.
+apply_postfix_local_hardening() {
+    command -v postconf >/dev/null 2>&1 || return 0
+    [[ -f /etc/postfix/main.cf ]] || return 0
+    if ! postconf -e \
+        "mynetworks =" \
+        "authorized_submit_users = root" \
+        "smtpd_relay_restrictions = permit_sasl_authenticated defer_unauth_destination" \
+        "smtpd_recipient_restrictions = permit_sasl_authenticated reject_unauth_destination" >>"$LOG_FILE" 2>&1; then
+        warn "A Postfix helyi relay szűkítése sikertelen"
+        return 0
+    fi
+    local p resolved group
+    group="postdrop"
+    getent group postdrop >/dev/null 2>&1 || group="root"
+    for p in /usr/sbin/sendmail /usr/sbin/postdrop; do
+        [[ -e "$p" ]] || continue
+        resolved="$(readlink -f "$p" 2>/dev/null || printf '%s' "$p")"
+        [[ -n "$resolved" && -e "$resolved" ]] || continue
+        chown "root:${group}" "$resolved" 2>/dev/null || true
+        chmod 2750 "$resolved" 2>/dev/null || true
+    done
+    if postfix check >>"$LOG_FILE" 2>&1; then
+        if systemctl is-active --quiet postfix 2>/dev/null; then
+            run_quiet systemctl reload postfix || warn "A Postfix újratöltése sikertelen a helyi relay szűkítése után"
+        fi
+    else
+        warn "A Postfix konfiguráció ellenőrzése sikertelen a helyi relay szűkítése után"
+    fi
+}
+
+# A ClamAV socket csak a clamav csoport számára legyen elérhető; a Rspamd _rspamd
+# felhasználója tagként kap hozzáférést (a ClamAV AppArmor profilja miatt Unix socket).
+apply_clamav_socket_hardening() {
+    local conf="/etc/clamav/clamd.conf"
+    [[ -f "$conf" ]] || return 0
+    if ! getent group clamav >/dev/null 2>&1; then
+        warn "A clamav csoport nem található, a ClamAV socket jogosultsága nem szűkíthető"
+        return 0
+    fi
+    local tmp changed=0 rspamd_changed=0
+    tmp="$(mktemp)"
+    grep -vE '^[[:space:]]*LocalSocket(Mode|Group)([[:space:]]|$)' "$conf" >"$tmp" || true
+    printf '\n# DokyPanel: a ClamAV socket csak a clamav csoportnak legyen elérhető\nLocalSocketGroup clamav\nLocalSocketMode 0660\n' >>"$tmp"
+    if ! cmp -s "$tmp" "$conf"; then
+        cat "$tmp" >"$conf"
+        changed=1
+    fi
+    rm -f "$tmp"
+    if id _rspamd >/dev/null 2>&1; then
+        if ! id -nG _rspamd 2>/dev/null | tr ' ' '\n' | grep -qx clamav; then
+            if usermod -aG clamav _rspamd >>"$LOG_FILE" 2>&1; then
+                rspamd_changed=1
+            else
+                warn "A _rspamd felvétele a clamav csoportba sikertelen"
+            fi
+        fi
+    fi
+    if (( changed == 1 )) && systemctl is-active --quiet clamav-daemon 2>/dev/null; then
+        run_quiet systemctl restart clamav-daemon || warn "A ClamAV újraindítása sikertelen a socket jogosultság beállítása után"
+    fi
+    if (( changed == 1 || rspamd_changed == 1 )) && systemctl is-active --quiet rspamd 2>/dev/null; then
+        run_quiet systemctl restart rspamd || warn "A Rspamd újraindítása sikertelen a ClamAV socket frissítése után"
+    fi
+}
+
+# Meglévő szerverek biztonsági beállításainak frissítése panel-önfrissítéskor.
+apply_existing_security_hardening() {
+    apply_postfix_local_hardening
+    apply_clamav_socket_hardening
+    # A régi webmail-vhost Host-header alapú átirányításának kanonizálása.
+    local mail_vhost="/etc/apache2/sites-available/dokypanel-mail.conf"
+    if [[ -f "$mail_vhost" ]] && grep -qF 'https://%{HTTP_HOST}%{REQUEST_URI}' "$mail_vhost"; then
+        sed -i -E 's#https://%\{HTTP_HOST\}%\{REQUEST_URI\}#https://%{SERVER_NAME}%{REQUEST_URI}#g' "$mail_vhost"
+        if apache2ctl configtest >>"$LOG_FILE" 2>&1; then
+            run_quiet systemctl reload apache2 || warn "Az Apache újratöltése sikertelen a webmail átirányítás javítása után"
+        else
+            warn "Az Apache konfigurációtesztje sikertelen a webmail átirányítás javítása után"
+        fi
+    fi
+}
+
 # Meglévő szerverek memória-beállításainak frissítése panel-önfrissítéskor.
 apply_existing_memory_tuning() {
     local mem_mb db_pool_mb apcu_mb conf tmp

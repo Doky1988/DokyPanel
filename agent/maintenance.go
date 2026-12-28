@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,8 +9,8 @@ import (
 	"log"
 	"net/http"
 	"net/mail"
-	"net/smtp"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -454,35 +455,29 @@ func formatHuTime(iso, fallback string) string {
 	return t.Local().Format("2006. 01. 02. 15:04:05")
 }
 
+var localSendmailPath = "/usr/sbin/sendmail"
+
 // sendLocalMail delivers a multipart (plain text + HTML) mail through the local
-// Postfix (127.0.0.1:25, loopback relay).
+// Postfix by invoking its sendmail wrapper as root. The loopback SMTP port is not
+// trusted for relaying anymore, so unprivileged local processes cannot abuse it.
 func sendLocalMail(to, subject, textBody, htmlBody string) error {
-	from, helo := maintenanceFromAddress()
+	from, _ := maintenanceFromAddress()
 	msg := buildMimeMessage(from, to, subject, textBody, htmlBody, time.Now())
 
-	c, err := smtp.Dial("127.0.0.1:25")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, localSendmailPath, "-i", "-f", from, "-t")
+	cmd.Stdin = strings.NewReader(msg)
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("a helyi levelező szerver (127.0.0.1:25) nem érhető el: %v", err)
+		detail := lastLines(string(out), 3)
+		if detail == "" {
+			detail = err.Error()
+		}
+		return fmt.Errorf("a helyi levelező szerver (sendmail) nem fogadta el a levelet: %s", detail)
 	}
-	defer c.Close()
-	_ = c.Hello(helo)
-	if err := c.Mail(from); err != nil {
-		return fmt.Errorf("feladó elutasítva: %v", err)
-	}
-	if err := c.Rcpt(to); err != nil {
-		return fmt.Errorf("címzett elutasítva: %v", err)
-	}
-	w, err := c.Data()
-	if err != nil {
-		return err
-	}
-	if _, err := w.Write([]byte(msg)); err != nil {
-		return err
-	}
-	if err := w.Close(); err != nil {
-		return err
-	}
-	return c.Quit()
+	return nil
 }
 
 // ---------- futtatás ----------

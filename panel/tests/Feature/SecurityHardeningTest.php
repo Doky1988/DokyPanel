@@ -98,6 +98,7 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('maxretry = 10', $panel);
         $this->assertStringContainsString('/etc/logrotate.d/dokypanel-auth', $panel);
         $this->assertStringContainsString('DOKYPANEL_AUTH_LOG=${LOG_DIR}/auth.log', $panel);
+        $this->assertStringContainsString('php_admin_value[open_basedir] = ${PANEL_DIR}:/tmp:/usr/share/php:/var/lib/php/sessions:${CONF_DIR}:/run/dokypanel:${pma_session_dir}:${LOG_DIR}', $panel);
     }
 
     public function test_web_php_apache_and_llmnr_hardening_are_installed(): void
@@ -109,11 +110,18 @@ class SecurityHardeningTest extends TestCase
 
         foreach ([
             '/etc/apache2/conf-available/zz-dokypanel-security.conf', 'ServerTokens Prod',
-            'ServerSignature Off', 'TraceEnable Off', 'a2enconf zz-dokypanel-security',
+            'ServerSignature Off', 'TraceEnable Off', 'UseCanonicalName On',
+            'Header always setifempty Strict-Transport-Security "max-age=31536000; includeSubDomains"',
+            'Header always setifempty X-Content-Type-Options "nosniff"',
+            'Header always setifempty Referrer-Policy "same-origin"',
+            'Header always setifempty X-Frame-Options "SAMEORIGIN"',
+            'a2enconf zz-dokypanel-security',
             'a2disconf dokypanel-security', 'ensure_php_security_baseline', 'harden_llmnr',
+            'apply_existing_security_hardening', 'RewriteRule ^ https://${PANEL_HOST}%{REQUEST_URI}',
         ] as $needle) {
             $this->assertStringContainsString($needle, $web);
         }
+        $this->assertStringNotContainsString('https://%{HTTP_HOST}%{REQUEST_URI}', $web);
         // A Debian security.conf-ja után kell betöltődnie, különben felülírja a ServerTokens-t.
         $this->assertGreaterThan(0, strcmp('zz-dokypanel-security.conf', 'security.conf'));
         $this->assertStringContainsString('harden_llmnr', $base);
@@ -224,6 +232,62 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString("--exclude 'storage/framework/down'", $panel);
         $this->assertStringContainsString('FPM_BACKUP_DIR', $selfupdate);
         $this->assertStringContainsString('dokypanel-pma.conf', $selfupdate);
+    }
+
+    public function test_self_update_verifies_signed_release_artifacts(): void
+    {
+        $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
+        $release = file_get_contents(base_path('../scripts/release.sh'));
+
+        foreach ([
+            'RELEASE_PUBKEY="ssh-ed25519 ',
+            'releases/download/${TAG}',
+            'release.sha256',
+            'release.sig',
+            'ssh-keygen -Y verify',
+            '-I dokypanel-release -n dokypanel-release',
+            'EXPECTED_SHA',
+            'ACTUAL_SHA',
+            'sha256sum "$TMP_DIR/release.tar.gz"',
+            'a kiadás aláírása érvénytelen',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $selfupdate);
+        }
+        $this->assertStringNotContainsString('archive/refs/tags/', $selfupdate);
+        $this->assertStringContainsString('git archive --format=tar.gz', $release);
+        $this->assertStringContainsString('ssh-keygen -Y sign', $release);
+        $this->assertStringContainsString('gh release create', $release);
+        $this->assertStringContainsString('DOKYPANEL_RELEASE_KEY', $release);
+    }
+
+    public function test_postfix_local_relay_and_clamav_socket_are_hardened(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $mail = file_get_contents(base_path('../installer/lib/mail.sh'));
+        $web = file_get_contents(base_path('../installer/lib/web.sh'));
+        $stack = file_get_contents(base_path('../installer/lib/stack.sh'));
+
+        foreach ([
+            'apply_postfix_local_hardening', 'apply_clamav_socket_hardening',
+            'apply_existing_security_hardening',
+            '"mynetworks ="', 'authorized_submit_users = root',
+            'smtpd_relay_restrictions = permit_sasl_authenticated defer_unauth_destination',
+            'smtpd_recipient_restrictions = permit_sasl_authenticated reject_unauth_destination',
+            'chmod 2750', 'LocalSocketGroup clamav', 'LocalSocketMode 0660',
+            'usermod -aG clamav _rspamd',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $common);
+        }
+        $this->assertStringContainsString('apply_postfix_local_hardening', $mail);
+        $this->assertStringContainsString('apply_clamav_socket_hardening', $mail);
+        $this->assertStringContainsString('RewriteRule ^ https://${mail_host}%{REQUEST_URI}', $mail);
+        $this->assertStringNotContainsString('https://%{HTTP_HOST}%{REQUEST_URI}', $mail);
+        $this->assertStringContainsString('permit_sasl_authenticated defer_unauth_destination', $mail);
+        $this->assertStringNotContainsString('permit_mynetworks', $mail);
+        $this->assertStringContainsString('"mynetworks ="', $stack);
+        $this->assertStringNotContainsString('mynetworks = 127.0.0.0/8', $mail);
+        $this->assertStringNotContainsString('mynetworks = 127.0.0.0/8', $stack);
+        $this->assertStringContainsString('apply_existing_security_hardening', $web);
     }
 
     public function test_installer_installs_keyhelp_extensions_and_opcache_defaults(): void

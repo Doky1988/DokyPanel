@@ -42,6 +42,7 @@ func TestHardenSiteVhostContent(t *testing.T) {
         Options FollowSymLinks
         AllowOverride None
 </Directory>
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 `
 	updated, changed := hardenSiteVhostContent(old)
 	if !changed {
@@ -51,12 +52,13 @@ func TestHardenSiteVhostContent(t *testing.T) {
 		"Options -Indexes -Includes -ExecCGI -MultiViews -FollowSymLinks +SymLinksIfOwnerMatch",
 		"Options -FollowSymLinks +SymLinksIfOwnerMatch",
 		"AllowOverride FileInfo AuthConfig Limit Indexes Options=Indexes",
+		"RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [R=301,L]",
 	} {
 		if !strings.Contains(updated, want) {
 			t.Errorf("hardened vhost missing %q:\n%s", want, updated)
 		}
 	}
-	if strings.Contains(updated, "+FollowSymLinks") || strings.Contains(updated, "AllowOverride All") {
+	if strings.Contains(updated, "+FollowSymLinks") || strings.Contains(updated, "AllowOverride All") || strings.Contains(updated, "%{HTTP_HOST}") {
 		t.Errorf("hardened vhost still contains legacy directives:\n%s", updated)
 	}
 	if again, changed := hardenSiteVhostContent(updated); changed || again != updated {

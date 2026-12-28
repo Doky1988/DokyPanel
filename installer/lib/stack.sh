@@ -201,7 +201,8 @@ EOF
         "mydestination = \$myhostname, localhost, localhost.localdomain" \
         "inet_interfaces = all" \
         "inet_protocols = ipv4" \
-        "mynetworks = 127.0.0.0/8 [::1]/128" \
+        "mynetworks =" \
+        "authorized_submit_users = root" \
         "smtpd_banner = \$myhostname ESMTP" \
         "disable_vrfy_command = yes" \
         "smtpd_helo_required = yes" \
