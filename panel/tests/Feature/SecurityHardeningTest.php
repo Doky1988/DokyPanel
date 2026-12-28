@@ -446,26 +446,14 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('will retry on next agent start', $sites);
     }
 
-    public function test_support_workflow_runbook_is_linked_and_documented(): void
+    public function test_internal_docs_are_not_exposed_in_the_public_repo(): void
     {
-        $runbookPath = base_path('../docs/support-workflow.md');
-        $this->assertFileExists($runbookPath);
-        $runbook = file_get_contents($runbookPath);
+        $this->assertFileDoesNotExist(base_path('../docs/support-workflow.md'));
+        $this->assertFileDoesNotExist(base_path('../docs/architecture.md'));
 
-        foreach ([
-            'hiba reprodukálása',
-            'support-hotfix-',
-            'apply_existing_update_migrations()',
-            '--stage migrate',
-            './scripts/release.sh',
-            'Rendszerállapot',
-            'támogatási munkamenet automatikusan lezárul',
-            'Visszaellenőrzés',
-            'phpMyAdmin',
-        ] as $needle) {
-            $this->assertStringContainsString($needle, $runbook);
-        }
-        $this->assertStringContainsString('docs/support-workflow.md', file_get_contents(base_path('../README.md')));
+        $readme = file_get_contents(base_path('../README.md'));
+        $this->assertStringNotContainsString('docs/support-workflow.md', $readme);
+        $this->assertStringNotContainsString('docs/architecture.md', $readme);
     }
 
     public function test_readme_is_the_landing_page_with_a_version_marker_updated_by_release_script(): void
@@ -476,7 +464,8 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('**Aktuális verzió:** v'.config('dokypanel.version'), $readme);
         $this->assertStringContainsString('docs/features.md', $readme);
         $this->assertStringContainsString('docs/install.md', $readme);
-        $this->assertStringContainsString('docs/architecture.md', $readme);
+        $this->assertStringNotContainsString('docs/architecture.md', $readme);
+        $this->assertStringNotContainsString('docs/support-workflow.md', $readme);
         $this->assertStringNotContainsString('M0–M6 kész', $readme);
         $this->assertStringContainsString('docs/screenshots/dashboard-desktop.png', $readme);
         $this->assertStringContainsString('docs/screenshots/weboldalak-desktop.png', $readme);
