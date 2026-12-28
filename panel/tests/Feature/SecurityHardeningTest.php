@@ -368,6 +368,7 @@ class SecurityHardeningTest extends TestCase
             "\$config['smtp_host'] = 'tls://127.0.0.1:587';",
             "'peer_name' => '\${mail_host}'",
             "\$config['log_logins'] = true;",
+            "Header always set Content-Security-Policy \"frame-ancestors 'self'\"",
         ] as $needle) {
             $this->assertStringContainsString($needle, $mail);
         }
@@ -414,6 +415,28 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('chown "$owner" "$tmp"', $common);
         $this->assertStringContainsString('mv -f "$tmp" "$dst"', $common);
         $this->assertStringNotContainsString('cat >"$dst"', $common);
+    }
+
+    public function test_rspamd_uses_local_bind_for_dnsbl_checks_and_safer_task_timeout(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+
+        foreach ([
+            'rspamd_install_local_file "$local_dir/options.inc"',
+            'nameserver = ["127.0.0.1"];',
+            'task_timeout = 20s;',
+            'DNSBL-ellenőrzésekhez a helyi BIND-et használjuk',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $common);
+        }
+    }
+
+    public function test_self_update_creates_private_backup_files(): void
+    {
+        $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
+
+        $this->assertStringContainsString("set -Eeuo pipefail\numask 077", $selfupdate);
+        $this->assertStringContainsString('chmod 0600 "$BACKUP_TAR" "$DB_BACKUP"', $selfupdate);
     }
 
     public function test_laravel_tinker_is_a_development_dependency_only(): void

@@ -46,5 +46,6 @@ class PhpMyAdminIsolationTest extends TestCase
             $this->assertStringContainsString("<Directory {$deniedDir}>\n        Require all denied\n    </Directory>", $web);
         }
         $this->assertStringContainsString('<Files "config.inc.php">'."\n".'            Require all denied', $web);
+        $this->assertStringContainsString("Header always set Content-Security-Policy \"frame-ancestors 'self'\"", $web);
     }
 }

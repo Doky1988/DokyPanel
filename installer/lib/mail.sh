@@ -552,6 +552,7 @@ EOF
         AllowOverride None
         DirectoryIndex index.php
         Require all granted
+        Header always set Content-Security-Policy "frame-ancestors 'self'"
     </Directory>
 
     <FilesMatch \\.php$>

@@ -370,6 +370,15 @@ allow_file_and_shm_inputs = false;"
     for worker in normal controller proxy; do
         rspamd_install_local_file "$local_dir/worker-$worker.inc" 0644 root "$worker_content"
     done
+    # A systemd-resolved stub (127.0.0.53) NOERROR-t adott a DNSBL tesztekre a várt
+    # NXDOMAIN helyett, ezért a Rspamd közvetlenül a helyi BIND-et kérdezze.
+    rspamd_install_local_file "$local_dir/options.inc" 0644 root '# DokyPanel: DNSBL-ellenőrzésekhez a helyi BIND-et használjuk
+# (a systemd-resolved stub 127.0.0.53 a DNSBL tesztekre NOERROR-t adott NXDOMAIN helyett).
+dns {
+  nameserver = ["127.0.0.1"];
+}
+# A CLAMAV és más szimbólumok lehetnek 10-17 mp-esek, ezért ne 8 mp legyen a végrehajtási keret.
+task_timeout = 20s;'
     local redis_pass=""
     if [[ -f "$CONF_DIR/redis.env" ]]; then
         redis_pass="$(sed -nE 's/^REDIS_PASS=([^[:space:]]+).*/\1/p' "$CONF_DIR/redis.env" | tail -n1)"

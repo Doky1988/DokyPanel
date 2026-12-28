@@ -160,6 +160,7 @@ EOF
         <Files "config.inc.php">
             Require all denied
         </Files>
+        Header always set Content-Security-Policy "frame-ancestors 'self'"
     </Directory>
     # A phpMyAdmin belső könyvtárai és a webes setup ne legyenek közvetlenül elérhetők.
     <Directory /usr/share/phpmyadmin/setup>

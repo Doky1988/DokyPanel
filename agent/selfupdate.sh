@@ -3,6 +3,7 @@
 # Az agent systemd-run segítségével külön unitban indítja, hogy az agent újraindulása
 # ne szakítsa meg a folyamatot.
 set -Eeuo pipefail
+umask 077
 # systemd-run üres környezettel indít: a composer/php/git működéséhez kell a HOME.
 export HOME="${HOME:-/root}"
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -174,6 +175,7 @@ DB_BACKUP="$BACKUP_DIR/panel-db-old-${OLD_VERSION}-${STAMP}.sql.gz"
 log "Mentés: $BACKUP_TAR és $DB_BACKUP"
 tar --acls --xattrs -czf "$BACKUP_TAR" -C /opt/dokypanel panel agent || fail "a panel mentése sikertelen"
 mariadb-dump --single-transaction --quick "$DB_NAME" | gzip -c >"$DB_BACKUP" || fail "az adatbázis mentése sikertelen"
+chmod 0600 "$BACKUP_TAR" "$DB_BACKUP"
 ROLLBACK_READY=1
 ls -1t "$BACKUP_DIR"/panel-old-*.tar.gz 2>/dev/null | tail -n +3 | xargs -r rm -f
 ls -1t "$BACKUP_DIR"/panel-db-old-*.sql.gz 2>/dev/null | tail -n +3 | xargs -r rm -f
