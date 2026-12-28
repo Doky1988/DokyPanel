@@ -152,7 +152,7 @@ ProFTPD-hez.
 | `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, admin fiók (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, fail2ban `dokypanel-auth` jail, PHP-FPM pool, cron |
 | `web` | panel vhost, TLS tanúsítvány (Let's Encrypt vagy önaláírt), ProFTPD FTPS Let's Encrypt tanúsítvány és megújítási hook, Apache/PHP biztonsági alapok, phpMyAdmin alias |
 | `mail` | Postfix/Dovecot/Rspamd/Roundcube beállítás, mail tanúsítvány, webmail vhost, UFW levelező portok, fail2ban jail-ek |
-| `migrate` | meglévő telepítések idempotens rendszerbeállítás-migrációi (`apply_existing_update_migrations()`); az önfrissítő is ezt futtatja a `web` és az `agent` szakasz között |
+| `migrate` | meglévő telepítések rendszerbeállítás-frissítései; az önfrissítő is automatikusan lefuttatja |
 
 A szakaszok **idempotensek**: bármelyik újrafuttatható. A `panel` szakasz megőrzi az `APP_KEY`-t, az
 adatbázis-jelszavakat, a szolgáltatásfiókokat, a phpMyAdmin/ProFTPD konfigurációt és a meglévő admin
@@ -224,22 +224,6 @@ a rekordokat a „BIND zóna frissítése” gomb írja be.
   újrafuttatásával kérhető. A ProFTPD tanúsítványa a `web` szakasz futtatásakor, a `SERVER_HOSTNAME`
   névre készül (`dokypanel-ftp` cert), és a certbot timer automatikusan megújítja.
 
-## Ellenőrzött telepítés (clean-room teszt)
-
-A telepítő teljes folyamata végig van tesztelve egy tiszta Debian 13 konténerben (`debootstrap` +
-`systemd-nspawn`, csak a git-tárból származó fájlokkal – `.env`, `vendor/` és adat nélkül –
-`--skip-acme` kapcsolóval):
-
-- mind a 13 szolgáltatás aktív, a panel, a weboldal és a webmail elérhető (önaláírt tanúsítvánnyal),
-- weboldal (PHP 8.4 + FPM), adatbázis, DNS zóna és rekord (BIND), levelezési domain + postafiók +
-  alias (SMTP 587 → IMAP 993, DKIM aláírással) és FTP (FTPS) létrehozása és működése a panelről,
-- phpMyAdmin egyszeri bejelentkezés, biztonsági mentés, tűzfal-, rendszerállapot- és naplóoldalak,
-- a `panel` szakasz újrafuttatása után is 1 admin és változatlan adatok (idempotencia),
-- a konténer újraindítása után minden szolgáltatás és adat visszaállt.
-
-A valódi Let's Encrypt igénylés nyilvános IP-t és a szerverre mutató DNS-t igényel; ez éles VPS-en
-(másik gépen) az első telepítésnél ellenőrizhető.
-
 ## Ismert korlátok
 
 - Támogatott rendszer: **Debian 13 (trixie)** (x86_64 vagy arm64). Más disztribúció nem támogatott.
@@ -248,5 +232,3 @@ A valódi Let's Encrypt igénylés nyilvános IP-t és a szerverre mutató DNS-t
   Külső másolat később rclone/restic alapon adható hozzá.
 - A panel egy adminisztrátorra készült (nincs ügyfél/reseller kezelés).
 - A telepítő a teljes szervert átállítja: tiszta, erre a célra szánt gépen használd.
-- A **tiszta konténeres teszt** (debootstrap + systemd-nspawn) a telepítő teljes folyamatát lefedi
-  `--skip-acme` mellett; a valódi Let's Encrypt igényléshez nyilvános IP és oda mutató DNS kell.
