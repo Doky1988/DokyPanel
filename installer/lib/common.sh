@@ -273,7 +273,7 @@ apply_clamav_socket_hardening() {
         warn "A clamav csoport nem található, a ClamAV socket jogosultsága nem szűkíthető"
         return 0
     fi
-    local tmp changed=0 rspamd_changed=0
+    local tmp changed=0 rspamd_changed=0 socket_changed=0
     tmp="$(mktemp)"
     grep -vE '^[[:space:]]*LocalSocket(Mode|Group)([[:space:]]|$)' "$conf" >"$tmp" || true
     printf '\n# DokyPanel: a ClamAV socket csak a clamav csoportnak legyen elérhető\nLocalSocketGroup clamav\nLocalSocketMode 0660\n' >>"$tmp"
@@ -282,6 +282,25 @@ apply_clamav_socket_hardening() {
         changed=1
     fi
     rm -f "$tmp"
+
+    # Debian 13-on a socketet a clamav-daemon.socket systemd unit aktiválja,
+    # ilyenkor a clamd.conf LocalSocketMode beállítását a systemd felülírja
+    # (alapértelmezésben 0666). Ezért a socket unitnak külön drop-in kell.
+    local socket_dropin="/etc/systemd/system/clamav-daemon.socket.d/10-dokypanel.conf"
+    install -d -m 0755 /etc/systemd/system/clamav-daemon.socket.d
+    tmp="$(mktemp)"
+    cat >"$tmp" <<'EOF'
+[Socket]
+SocketUser=clamav
+SocketGroup=clamav
+SocketMode=0660
+EOF
+    if [[ ! -f "$socket_dropin" ]] || ! cmp -s "$tmp" "$socket_dropin"; then
+        install -m 0644 -o root -g root "$tmp" "$socket_dropin"
+        socket_changed=1
+    fi
+    rm -f "$tmp"
+
     if id _rspamd >/dev/null 2>&1; then
         if ! id -nG _rspamd 2>/dev/null | tr ' ' '\n' | grep -qx clamav; then
             if usermod -aG clamav _rspamd >>"$LOG_FILE" 2>&1; then
@@ -291,10 +310,16 @@ apply_clamav_socket_hardening() {
             fi
         fi
     fi
-    if (( changed == 1 )) && systemctl is-active --quiet clamav-daemon 2>/dev/null; then
-        run_quiet systemctl restart clamav-daemon || warn "A ClamAV újraindítása sikertelen a socket jogosultság beállítása után"
+    if (( socket_changed == 1 )); then
+        run_quiet systemctl daemon-reload || warn "A systemd daemon-reload sikertelen a ClamAV socket beállítása után"
+        if systemctl cat clamav-daemon.socket >/dev/null 2>&1; then
+            run_quiet systemctl try-restart clamav-daemon.socket || warn "A ClamAV socket újraindítása sikertelen a jogosultság beállítása után"
+        fi
     fi
-    if (( changed == 1 || rspamd_changed == 1 )) && systemctl is-active --quiet rspamd 2>/dev/null; then
+    if (( changed == 1 || socket_changed == 1 )) && systemctl is-active --quiet clamav-daemon 2>/dev/null; then
+        run_quiet systemctl try-restart clamav-daemon || warn "A ClamAV újraindítása sikertelen a socket jogosultság beállítása után"
+    fi
+    if (( changed == 1 || socket_changed == 1 || rspamd_changed == 1 )) && systemctl is-active --quiet rspamd 2>/dev/null; then
         run_quiet systemctl restart rspamd || warn "A Rspamd újraindítása sikertelen a ClamAV socket frissítése után"
     fi
 }

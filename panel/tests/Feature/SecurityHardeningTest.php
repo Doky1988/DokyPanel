@@ -275,6 +275,10 @@ class SecurityHardeningTest extends TestCase
             'smtpd_recipient_restrictions = permit_sasl_authenticated reject_unauth_destination',
             'chmod 2750', 'LocalSocketGroup clamav', 'LocalSocketMode 0660',
             'usermod -aG clamav _rspamd',
+            '/etc/systemd/system/clamav-daemon.socket.d/10-dokypanel.conf',
+            'SocketMode=0660', 'SocketUser=clamav', 'SocketGroup=clamav',
+            'systemctl daemon-reload', 'systemctl try-restart clamav-daemon.socket',
+            'systemctl try-restart clamav-daemon',
         ] as $needle) {
             $this->assertStringContainsString($needle, $common);
         }
@@ -412,6 +416,18 @@ class SecurityHardeningTest extends TestCase
             strpos($selfupdate, '--stage agent'),
             strpos($selfupdate, '--stage migrate')
         );
+    }
+
+    public function test_agent_unit_allows_setgid_and_site_migration_retries_after_failure(): void
+    {
+        $agentUnit = file_get_contents(base_path('../installer/lib/agent.sh'));
+        $sites = file_get_contents(base_path('../agent/sites.go'));
+
+        $this->assertStringContainsString('ProtectHome=true', $agentUnit);
+        $this->assertStringNotContainsString('RestrictSUIDSGID=true', $agentUnit);
+        $this->assertStringContainsString('/var/lib/dokypanel/site-isolation-v2', $sites);
+        $this->assertStringNotContainsString('/var/lib/dokypanel/site-isolation-v1', $sites);
+        $this->assertStringContainsString('will retry on next agent start', $sites);
     }
 
     public function test_support_workflow_runbook_is_linked_and_documented(): void

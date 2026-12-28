@@ -241,3 +241,11 @@ func TestEnsureSiteDirsBuildsPublicAccessWithoutWWWDataGroup(t *testing.T) {
 		t.Errorf("public setgid propagation missing: %v", findArgs)
 	}
 }
+
+func TestSiteIsolationMigrationMarkerIsBumpedToV2(t *testing.T) {
+	// A v1 marker a setgid hibás migráció után is kiíródott, ezért a javított
+	// migrációnak új markernel kell újra lefutnia a meglévő szervereken.
+	if siteIsolationMarker != "/var/lib/dokypanel/site-isolation-v2" {
+		t.Fatalf("siteIsolationMarker = %q, want /var/lib/dokypanel/site-isolation-v2", siteIsolationMarker)
+	}
+}

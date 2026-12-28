@@ -26,7 +26,7 @@ var supportedPHPVersions = map[string]bool{"8.4": true, "8.5": true}
 var siteFSMu sync.Mutex
 
 var (
-	siteIsolationMarker      = "/var/lib/dokypanel/site-isolation-v1"
+	siteIsolationMarker      = "/var/lib/dokypanel/site-isolation-v2"
 	siteVhostHardeningMarker = "/var/lib/dokypanel/site-vhost-hardening-v2"
 	siteVhostDir             = "/etc/apache2/sites-available"
 
@@ -765,36 +765,47 @@ func (a *Agent) migrateSiteIsolation() {
 			}
 		} else {
 			groupsChanged := false
+			siteFailures := 0
 			entries, err := os.ReadDir(sitesBase)
-			if err == nil {
-				for _, e := range entries {
-					if !e.IsDir() || !validDomain(e.Name()) {
-						continue
+			if err != nil {
+				if !errors.Is(err, os.ErrNotExist) {
+					siteFailures++
+					if a.logger != nil {
+						a.logger.Printf("site isolation: cannot read %s: %v", sitesBase, err)
 					}
-					home := filepath.Join(sitesBase, e.Name())
-					fi, err := os.Lstat(home)
-					if err != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
-						continue
+				}
+				entries = nil
+			}
+			for _, e := range entries {
+				if !e.IsDir() || !validDomain(e.Name()) {
+					continue
+				}
+				home := filepath.Join(sitesBase, e.Name())
+				fi, err := os.Lstat(home)
+				if err != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+					continue
+				}
+				st, ok := fi.Sys().(*syscall.Stat_t)
+				if !ok {
+					siteFailures++
+					continue
+				}
+				u, err := user.LookupId(strconv.Itoa(int(st.Uid)))
+				if err != nil || !userRe.MatchString(u.Username) {
+					continue
+				}
+				if removed, err := removeGroupMember(u.Username, "www-data"); err != nil {
+					siteFailures++
+					if a.logger != nil {
+						a.logger.Printf("site isolation: group cleanup for %s failed: %v", u.Username, err)
 					}
-					st, ok := fi.Sys().(*syscall.Stat_t)
-					if !ok {
-						continue
-					}
-					u, err := user.LookupId(strconv.Itoa(int(st.Uid)))
-					if err != nil || !userRe.MatchString(u.Username) {
-						continue
-					}
-					if removed, err := removeGroupMember(u.Username, "www-data"); err != nil {
-						if a.logger != nil {
-							a.logger.Printf("site isolation: group cleanup for %s failed: %v", u.Username, err)
-						}
-					} else if removed {
-						groupsChanged = true
-					}
-					if err := ensureSiteDirsWithIDs(sitesBase, home, e.Name(), int(st.Uid), int(st.Gid), wwwUID, wwwGID); err != nil {
-						if a.logger != nil {
-							a.logger.Printf("site isolation: %s not hardened: %v", e.Name(), err)
-						}
+				} else if removed {
+					groupsChanged = true
+				}
+				if err := ensureSiteDirsWithIDs(sitesBase, home, e.Name(), int(st.Uid), int(st.Gid), wwwUID, wwwGID); err != nil {
+					siteFailures++
+					if a.logger != nil {
+						a.logger.Printf("site isolation: %s not hardened: %v", e.Name(), err)
 					}
 				}
 			}
@@ -814,9 +825,13 @@ func (a *Agent) migrateSiteIsolation() {
 					}
 				}
 			}
-			_ = os.MkdirAll(filepath.Dir(siteIsolationMarker), 0750)
-			if err := os.WriteFile(siteIsolationMarker, []byte("1\n"), 0644); err != nil && a.logger != nil {
-				a.logger.Printf("site isolation: marker write failed: %v", err)
+			if siteFailures == 0 {
+				_ = os.MkdirAll(filepath.Dir(siteIsolationMarker), 0750)
+				if err := os.WriteFile(siteIsolationMarker, []byte("1\n"), 0644); err != nil && a.logger != nil {
+					a.logger.Printf("site isolation: marker write failed: %v", err)
+				}
+			} else if a.logger != nil {
+				a.logger.Printf("site isolation: %d site(s) failed; will retry on next agent start", siteFailures)
 			}
 		}
 	}

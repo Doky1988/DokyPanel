@@ -52,7 +52,6 @@ ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
 ProtectClock=true
-RestrictSUIDSGID=true
 LockPersonality=true
 LimitNOFILE=65536
 
