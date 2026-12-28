@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -18,6 +20,52 @@ const sitesBase = "/var/www"
 const acmeWebroot = "/var/lib/acme"
 
 var supportedPHPVersions = map[string]bool{"8.4": true, "8.5": true}
+
+// A weboldalak fájlrendszer-műveletei és az egyszeri biztonsági migráció
+// ugyanazon a záron futnak, hogy a migráció alatt ne indulhasson párhuzamos apply.
+var siteFSMu sync.Mutex
+
+var (
+	siteIsolationMarker = "/var/lib/dokypanel/site-isolation-v1"
+	siteVhostDir        = "/etc/apache2/sites-available"
+
+	siteWWWIDs = func() (uid, gid int, err error) {
+		u, err := user.Lookup("www-data")
+		if err != nil {
+			return 0, 0, err
+		}
+		uid, _ = strconv.Atoi(u.Uid)
+		gid, _ = strconv.Atoi(u.Gid)
+		if uid <= 0 || gid <= 0 {
+			return 0, 0, fmt.Errorf("érvénytelen www-data azonosító")
+		}
+		return uid, gid, nil
+	}
+	siteSetfacl = func(args ...string) (string, error) {
+		return runCmd(30*time.Second, "setfacl", args...)
+	}
+	siteChgrp = func(args ...string) (string, error) {
+		return runCmd(60*time.Second, "chgrp", args...)
+	}
+	siteFind = func(args ...string) (string, error) {
+		return runCmd(60*time.Second, "find", args...)
+	}
+	siteApacheConfigTest = func() (string, error) {
+		return runCmd(20*time.Second, "apache2ctl", "configtest")
+	}
+	siteApacheReload = func() error {
+		_, err := runCmd(30*time.Second, "systemctl", "reload", "apache2")
+		return err
+	}
+	siteApacheRestart = func() error {
+		_, err := runCmd(30*time.Second, "systemctl", "restart", "apache2")
+		return err
+	}
+	siteFPMRestart = func(version string) error {
+		_, err := runCmd(30*time.Second, "systemctl", "restart", "php"+version+"-fpm")
+		return err
+	}
+)
 
 type SitePayload struct {
 	ID         int      `json:"id"`
@@ -87,7 +135,8 @@ func lookupUIDGID(username string) (int, int, error) {
 }
 
 // ensureSiteUser creates the system user of a website (if missing), sets its home
-// and shell, and adds www-data to its group so Apache can read the files.
+// and shell, and makes sure www-data is NOT a member of its group. Apache access
+// is granted only to the public/ directory via group ownership and the home ACL.
 func ensureSiteUser(username, home string) error {
 	if _, err := runCmd(10*time.Second, "id", username); err != nil {
 		if out, err := runCmd(20*time.Second, "useradd", "--user-group", "--home-dir", home, "--shell", "/usr/sbin/nologin", "--no-create-home", username); err != nil {
@@ -96,10 +145,51 @@ func ensureSiteUser(username, home string) error {
 	} else {
 		_, _ = runCmd(10*time.Second, "usermod", "-d", home, "-s", "/usr/sbin/nologin", username)
 	}
-	if out, err := runCmd(10*time.Second, "usermod", "-aG", username, "www-data"); err != nil {
-		return fmt.Errorf("a www-data csoportba rendezés sikertelen: %s", out)
+	if _, err := removeGroupMember(username, "www-data"); err != nil {
+		return fmt.Errorf("a www-data eltávolítása a(z) %s csoportból sikertelen: %v", username, err)
 	}
 	return nil
+}
+
+// removeGroupMember removes a supplementary group membership. It returns true
+// when www-data was actually a member before the call.
+func removeGroupMember(group, member string) (bool, error) {
+	out, err := runCmd(10*time.Second, "gpasswd", "-d", member, group)
+	if err == nil {
+		return true, nil
+	}
+	// A gpasswd nem nulla kóddal tér vissza, ha a tag eleve nem volt a csoportban.
+	if groups, gerr := runCmd(5*time.Second, "id", "-nG", member); gerr == nil {
+		for _, g := range strings.Fields(groups) {
+			if g == group {
+				return false, fmt.Errorf("%v: %s", err, strings.TrimSpace(out))
+			}
+		}
+		return false, nil
+	}
+	return false, fmt.Errorf("%v: %s", err, strings.TrimSpace(out))
+}
+
+func openDirAt(parentFD int, name string, mode os.FileMode) (int, error) {
+	flags := syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
+	fd, err := syscall.Openat(parentFD, name, flags, 0)
+	if err == nil {
+		return fd, nil
+	}
+	if !errors.Is(err, syscall.ENOENT) {
+		return -1, err
+	}
+	if err := syscall.Mkdirat(parentFD, name, uint32(mode.Perm())); err != nil && !errors.Is(err, syscall.EEXIST) {
+		return -1, err
+	}
+	return syscall.Openat(parentFD, name, flags, 0)
+}
+
+func setDirPermsFD(fd, uid, gid int, mode uint32) error {
+	if err := syscall.Fchown(fd, uid, gid); err != nil {
+		return err
+	}
+	return syscall.Fchmod(fd, mode)
 }
 
 func ensureSiteDirs(username, home, domain string) error {
@@ -107,38 +197,108 @@ func ensureSiteDirs(username, home, domain string) error {
 	if err != nil {
 		return fmt.Errorf("a felhasználó nem található: %v", err)
 	}
-	// The parent directory must be traversable for www-data (Apache); each site
-	// home is still 0750 and only its own group (with www-data) can enter it.
-	if err := os.MkdirAll(sitesBase, 0755); err != nil {
+	wwwUID, wwwGID, err := siteWWWIDs()
+	if err != nil {
+		return fmt.Errorf("a www-data felhasználó nem található: %v", err)
+	}
+	return ensureSiteDirsWithIDs(sitesBase, home, domain, uid, gid, wwwUID, wwwGID)
+}
+
+// ensureSiteDirsWithIDs prepares a website directory tree without ever following
+// a symbolic link below the site home. The site user owns the home and public/
+// trees, so any path-based chmod/chown here would be a root-escalation vector.
+// Apache (www-data) only gets traverse access on home via ACL and read access to
+// public/ through directory ownership (setgid public/ group www-data).
+func ensureSiteDirsWithIDs(base, home, domain string, uid, gid, wwwUID, wwwGID int) error {
+	base = filepath.Clean(base)
+	home = filepath.Clean(home)
+	if !validDomain(domain) || home != filepath.Join(base, domain) {
+		return fmt.Errorf("érvénytelen weboldal könyvtár")
+	}
+	if fi, err := os.Lstat(base); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err := os.MkdirAll(base, 0755); err != nil {
+			return err
+		}
+	} else if fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
+		return fmt.Errorf("a weboldalak gyökérkönyvtára nem szabályos könyvtár: %s", base)
+	}
+	if err := os.Chmod(base, 0755); err != nil {
 		return err
 	}
-	if err := os.Chmod(sitesBase, 0755); err != nil {
-		return err
+
+	baseFD, err := syscall.Open(base, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("a weboldalak gyökérkönyvtára nem nyitható meg: %v", err)
 	}
-	for _, d := range []struct {
-		path string
-		mode os.FileMode
-	}{
-		{home, 0750},
-		{filepath.Join(home, "public"), 0755},
-		{filepath.Join(home, "logs"), 0750},
-	} {
-		if err := os.MkdirAll(d.path, d.mode); err != nil {
-			return err
-		}
-		if err := os.Chmod(d.path, d.mode); err != nil {
-			return err
-		}
-		if err := os.Chown(d.path, uid, gid); err != nil {
-			return err
-		}
+	defer syscall.Close(baseFD)
+
+	homeFD, err := openDirAt(baseFD, domain, 0750)
+	if err != nil {
+		return fmt.Errorf("a(z) %s weboldal könyvtára symlink vagy nem hozható létre: %v", domain, err)
 	}
-	// Starter page, only when the webroot has no index file yet.
-	idx := filepath.Join(home, "public", "index.html")
-	if _, err := os.Stat(idx); os.IsNotExist(err) {
-		if err := os.WriteFile(idx, []byte(starterPageHTML(domain)), 0644); err == nil {
-			_ = os.Chown(idx, uid, gid)
+	defer syscall.Close(homeFD)
+	if err := setDirPermsFD(homeFD, uid, gid, 0750); err != nil {
+		return fmt.Errorf("a weboldal home könyvtárának beállítása sikertelen: %v", err)
+	}
+
+	publicFD, err := openDirAt(homeFD, "public", 0755)
+	if err != nil {
+		return fmt.Errorf("a(z) %s public könyvtára symlink vagy nem hozható létre: %v", domain, err)
+	}
+	defer syscall.Close(publicFD)
+
+	logsFD, err := openDirAt(homeFD, "logs", 0750)
+	if err != nil {
+		return fmt.Errorf("a(z) %s logs könyvtára symlink vagy nem hozható létre: %v", domain, err)
+	}
+	defer syscall.Close(logsFD)
+	if err := setDirPermsFD(logsFD, uid, gid, 0750); err != nil {
+		return fmt.Errorf("a weboldal logs könyvtárának beállítása sikertelen: %v", err)
+	}
+
+	// public/: owner = site user, group = www-data, setgid so new files/subdirs
+	// created by PHP/FTP inherit the www-data group and remain readable by Apache.
+	if err := syscall.Fchown(publicFD, uid, wwwGID); err != nil {
+		return fmt.Errorf("a public könyvtár tulajdonjogának beállítása sikertelen: %v", err)
+	}
+	if err := syscall.Fchmod(publicFD, 0755|syscall.S_ISGID); err != nil {
+		return fmt.Errorf("a public könyvtár jogosultságának beállítása sikertelen: %v", err)
+	}
+
+	// /proc/<pid>/fd/<fd>/. anchors the following operations to the already
+	// opened directory inode; the child traversal is physical (-P / find default)
+	// so a symlink planted by the site user is never followed as root.
+	homeRef := fmt.Sprintf("/proc/%d/fd/%d/.", os.Getpid(), homeFD)
+	publicRef := fmt.Sprintf("/proc/%d/fd/%d/.", os.Getpid(), publicFD)
+
+	if out, err := siteSetfacl("-m", fmt.Sprintf("u:%d:--x", wwwUID), homeRef); err != nil {
+		return fmt.Errorf("a weboldal Apache átjárásának beállítása sikertelen: %s", lastLines(out, 3))
+	}
+	if out, err := siteChgrp("-R", "-P", strconv.Itoa(wwwGID), publicRef); err != nil {
+		return fmt.Errorf("a public könyvtár csoportjának beállítása sikertelen: %s", lastLines(out, 3))
+	}
+	if out, err := siteFind(publicRef, "-type", "d", "-exec", "chmod", "g+s", "{}", "+"); err != nil {
+		return fmt.Errorf("a public alkönyvtárak setgid beállítása sikertelen: %s", lastLines(out, 3))
+	}
+
+	// Starter page, only when the webroot has no index file yet. O_EXCL|O_NOFOLLOW
+	// prevents overwriting or following a symlink planted by the site user.
+	flags := syscall.O_WRONLY | syscall.O_CREAT | syscall.O_EXCL | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
+	fd, err := syscall.Openat(publicFD, "index.html", flags, 0644)
+	if err == nil {
+		f := os.NewFile(uintptr(fd), "index.html")
+		_, werr := f.WriteString(starterPageHTML(domain))
+		cerr := f.Chown(uid, gid)
+		merr := f.Chmod(0644)
+		closeErr := f.Close()
+		if werr != nil || cerr != nil || merr != nil || closeErr != nil {
+			return fmt.Errorf("a kezdőoldal létrehozása sikertelen")
 		}
+	} else if !errors.Is(err, syscall.EEXIST) && !errors.Is(err, syscall.ELOOP) {
+		return fmt.Errorf("a kezdőoldal ellenőrzése sikertelen: %v", err)
 	}
 	return nil
 }
@@ -410,8 +570,8 @@ func siteVhostTemplate(p SitePayload) string {
         SetHandler "proxy:unix:%s|fcgi://localhost"
     </FilesMatch>`, siteSocketPath(p.ID, p.PHPVersion))
 	dirBlock := fmt.Sprintf(`    <Directory %s>
-        Options -Indexes +FollowSymLinks
-        AllowOverride All
+        Options -Indexes -Includes -ExecCGI -MultiViews -FollowSymLinks +SymLinksIfOwnerMatch
+        AllowOverride FileInfo AuthConfig Limit Indexes Options=Indexes
         Require all granted
     </Directory>`, docroot)
 
@@ -423,7 +583,7 @@ func siteVhostTemplate(p SitePayload) string {
 
     Alias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/
     <Directory %s>
-        Options FollowSymLinks
+        Options -FollowSymLinks +SymLinksIfOwnerMatch
         AllowOverride None
         Require all granted
     </Directory>
@@ -445,7 +605,7 @@ func siteVhostTemplate(p SitePayload) string {
 
     Alias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/
     <Directory %s>
-        Options FollowSymLinks
+        Options -FollowSymLinks +SymLinksIfOwnerMatch
         AllowOverride None
         Require all granted
     </Directory>
@@ -473,7 +633,7 @@ func siteVhostTemplate(p SitePayload) string {
 
     Alias /.well-known/acme-challenge/ %s/.well-known/acme-challenge/
     <Directory %s>
-        Options FollowSymLinks
+        Options -FollowSymLinks +SymLinksIfOwnerMatch
         AllowOverride None
         Require all granted
     </Directory>
@@ -487,6 +647,181 @@ func siteVhostTemplate(p SitePayload) string {
 </VirtualHost>
 `, p.Domain, p.Domain, aliases, acmeWebroot, acmeWebroot, errLog, accLog,
 		p.Domain, aliases, docroot, certDir, certDir, acmeWebroot, acmeWebroot, dirBlock, phpHandler, errLog, accLog)
+}
+
+// hardenSiteVhostContent updates a previously generated website vhost to the
+// symlink-safe Apache permission model.
+func hardenSiteVhostContent(content string) (string, bool) {
+	updated := strings.ReplaceAll(content,
+		"Options -Indexes +FollowSymLinks",
+		"Options -Indexes -Includes -ExecCGI -MultiViews -FollowSymLinks +SymLinksIfOwnerMatch")
+	updated = strings.ReplaceAll(updated,
+		"Options FollowSymLinks",
+		"Options -FollowSymLinks +SymLinksIfOwnerMatch")
+	updated = strings.ReplaceAll(updated,
+		"AllowOverride All",
+		"AllowOverride FileInfo AuthConfig Limit Indexes Options=Indexes")
+	return updated, updated != content
+}
+
+// hardenSiteVhostsAt rewrites existing legacy site vhosts and validates the
+// Apache configuration; on validation failure every file is restored.
+func hardenSiteVhostsAt(dir string) (int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	type changedFile struct {
+		path   string
+		backup fileBackup
+	}
+	var changed []changedFile
+	restore := func() {
+		for _, c := range changed {
+			c.backup.restore()
+		}
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasPrefix(name, "dokypanel-site-") || !strings.HasSuffix(name, ".conf") {
+			continue
+		}
+		path := filepath.Join(dir, name)
+		fi, err := os.Lstat(path)
+		if err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			restore()
+			return 0, err
+		}
+		updated, ok := hardenSiteVhostContent(string(data))
+		if !ok {
+			continue
+		}
+		b := backupFile(path)
+		if err := writeFile(path, []byte(updated), 0644); err != nil {
+			restore()
+			return 0, err
+		}
+		changed = append(changed, changedFile{path: path, backup: b})
+	}
+	if len(changed) == 0 {
+		return 0, nil
+	}
+	if out, err := siteApacheConfigTest(); err != nil {
+		restore()
+		return 0, fmt.Errorf("Apache konfigurációteszt sikertelen: %s", lastLines(out, 3))
+	}
+	return len(changed), nil
+}
+
+// migrateSiteIsolation updates existing installations once:
+// - removes www-data from every site group,
+// - narrows www-data access to home (traverse) and public/ (read),
+// - rewrites legacy Apache vhosts to SymLinksIfOwnerMatch and no Options override.
+func (a *Agent) migrateSiteIsolation() {
+	if _, err := os.Stat(siteIsolationMarker); err == nil {
+		return
+	}
+	// Önfrissítés közben a panel karbantartási módban van. Várjuk meg, amíg
+	// a frissítés befejeződik és az utóellenőrzés lefut, nehogy az Apache /
+	// PHP-FPM újraindítás megszakítsa a panel válaszidejét.
+	const maintenanceFlag = "/opt/dokypanel/panel/storage/framework/down"
+	if _, err := os.Stat(maintenanceFlag); err == nil {
+		deadline := time.Now().Add(10 * time.Minute)
+		for time.Now().Before(deadline) {
+			time.Sleep(2 * time.Second)
+			if _, err := os.Stat(maintenanceFlag); errors.Is(err, os.ErrNotExist) {
+				time.Sleep(5 * time.Second)
+				break
+			}
+		}
+	}
+	siteFSMu.Lock()
+	defer siteFSMu.Unlock()
+
+	wwwUID, wwwGID, err := siteWWWIDs()
+	if err != nil {
+		if a.logger != nil {
+			a.logger.Printf("site isolation migration skipped: %v", err)
+		}
+		return
+	}
+
+	groupsChanged := false
+	entries, err := os.ReadDir(sitesBase)
+	if err == nil {
+		for _, e := range entries {
+			if !e.IsDir() || !validDomain(e.Name()) {
+				continue
+			}
+			home := filepath.Join(sitesBase, e.Name())
+			fi, err := os.Lstat(home)
+			if err != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+				continue
+			}
+			st, ok := fi.Sys().(*syscall.Stat_t)
+			if !ok {
+				continue
+			}
+			u, err := user.LookupId(strconv.Itoa(int(st.Uid)))
+			if err != nil || !userRe.MatchString(u.Username) {
+				continue
+			}
+			if removed, err := removeGroupMember(u.Username, "www-data"); err != nil {
+				if a.logger != nil {
+					a.logger.Printf("site isolation: group cleanup for %s failed: %v", u.Username, err)
+				}
+			} else if removed {
+				groupsChanged = true
+			}
+			if err := ensureSiteDirsWithIDs(sitesBase, home, e.Name(), int(st.Uid), int(st.Gid), wwwUID, wwwGID); err != nil {
+				if a.logger != nil {
+					a.logger.Printf("site isolation: %s not hardened: %v", e.Name(), err)
+				}
+			}
+		}
+	}
+
+	vhostsChanged, verr := hardenSiteVhostsAt(siteVhostDir)
+	if verr != nil {
+		if a.logger != nil {
+			a.logger.Printf("site isolation: vhost hardening failed: %v", verr)
+		}
+	} else if vhostsChanged > 0 && a.logger != nil {
+		a.logger.Printf("site isolation: hardened %d legacy site vhost(s)", vhostsChanged)
+	}
+
+	if groupsChanged {
+		// A futó Apache és webmail PHP-FPM folyamatok csak újraindítással
+		// veszik át a megváltozott csoporttagságot (a reload nem elég).
+		if err := siteApacheRestart(); err != nil {
+			if a.logger != nil {
+				a.logger.Printf("site isolation: Apache restart failed: %v", err)
+			}
+		}
+		for _, v := range []string{"8.4", "8.5"} {
+			if _, err := os.Stat("/etc/php/" + v + "/fpm/pool.d/dokypanel-webmail.conf"); err == nil {
+				if err := siteFPMRestart(v); err != nil && a.logger != nil {
+					a.logger.Printf("site isolation: php%s-fpm restart failed: %v", v, err)
+				}
+			}
+		}
+	} else if vhostsChanged > 0 && verr == nil {
+		if err := siteApacheReload(); err != nil && a.logger != nil {
+			a.logger.Printf("site isolation: Apache reload failed: %v", err)
+		}
+	}
+
+	_ = os.MkdirAll(filepath.Dir(siteIsolationMarker), 0750)
+	if err := os.WriteFile(siteIsolationMarker, []byte("1\n"), 0644); err != nil && a.logger != nil {
+		a.logger.Printf("site isolation: marker write failed: %v", err)
+	}
 }
 
 // removeStalePools removes pool files of this site that belong to other PHP versions.
@@ -532,6 +867,8 @@ func (a *Agent) handleSiteApply(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	siteFSMu.Lock()
+	defer siteFSMu.Unlock()
 	var p SitePayload
 	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "hibás kérés")
@@ -673,6 +1010,8 @@ func (a *Agent) handleSiteDelete(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	siteFSMu.Lock()
+	defer siteFSMu.Unlock()
 	var req siteDeleteReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSONError(w, http.StatusBadRequest, "hibás kérés")

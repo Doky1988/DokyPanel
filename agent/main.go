@@ -153,6 +153,7 @@ func (a *Agent) serve() error {
 	go a.cpuSampler()
 	go a.warmVersionCaches()
 	go a.updatePoller()
+	go a.migrateSiteIsolation()
 
 	srv := &http.Server{
 		Handler:           a.authMiddleware(mux),
