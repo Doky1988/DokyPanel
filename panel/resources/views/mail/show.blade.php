@@ -2,9 +2,14 @@
 @section('title', $domain->domain)
 @section('subtitle', 'Levelezés · '.$domain->mailboxes->count().' postafiók · '.$domain->aliases->count().' alias')
 
-@php $allOk = ! in_array(false, $checks, true); @endphp
-
 @section('content')
+@php
+    $allOk = ! in_array(false, $checks, true);
+    $aliasErrors = $errors->hasAny(['source', 'destination']);
+    $openAlias = $aliasErrors || old('source') !== null || old('destination') !== null;
+    $mailboxErrors = $errors->hasAny(['local_part', 'quota_mb', 'password', 'name']);
+    $openMailbox = ! $openAlias && ($mailboxErrors || old('local_part') !== null || old('quota_mb') !== null || old('password') !== null || old('name') !== null);
+@endphp
 <div class="crumbs">
     <a href="{{ route('mail.index') }}">Levelezés</a><span>›</span><span>{{ $domain->domain }}</span>
 </div>
@@ -78,6 +83,9 @@
         </div>
         <div class="grow"></div>
         <a class="btn" href="https://mail.{{ config('dokypanel.server_hostname') }}/" target="_blank" rel="noopener"><svg class="ic"><use href="#i-external"></use></svg>Webmail megnyitása</a>
+        <button type="button" class="btn primary" data-sheet-open="mail-mailbox-new" aria-haspopup="dialog" aria-controls="mail-mailbox-new">
+            <svg class="ic"><use href="#i-plus"></use></svg>Új postafiók
+        </button>
     </div>
     <div class="table-scroll">
         <table>
@@ -118,105 +126,51 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5"><div class="note">Még nincs postafiók ezen a domainen. Hozz létre egyet lent.</div></td></tr>
+                    <tr><td colspan="5"><div class="note">Még nincs postafiók ezen a domainen. Hozz létre egyet az „Új postafiók” gombbal.</div></td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 </div>
 
-<div class="grid-main top">
-    <div class="card">
-        <div class="card-head">
-            <div>
-                <div class="card-title">Aliasok és továbbítások</div>
-                <div class="card-sub">Pl. info → admin@, vagy @domain catch-all → egy postafiók</div>
-            </div>
-            <span class="icon-chip violet"><svg class="ic"><use href="#i-folder"></use></svg></span>
+<div class="card table-card">
+    <div class="toolbar">
+        <div>
+            <div class="card-title"><svg class="ic"><use href="#i-folder"></use></svg>Aliasok és továbbítások</div>
+            <div class="card-sub">Pl. info → admin@, vagy @domain catch-all → egy postafiók</div>
         </div>
-        <div class="card-body">
-            <div class="table-scroll mb-3">
-                <table>
-                    <thead><tr><th>Forrás</th><th>Cél</th><th></th></tr></thead>
-                    <tbody>
-                        @forelse ($domain->aliases as $alias)
-                            <tr>
-                                <td class="mono break" data-label="Forrás">{!! str_replace('@', '@<wbr>', e($alias->source)) !!}</td>
-                                <td class="mono break" data-label="Cél">{!! str_replace('@', '@<wbr>', e($alias->destination)) !!}</td>
-                                <td data-label="">
-                                    <div class="row-actions">
-                                        <form method="POST" action="{{ route('mail.aliases.destroy', [$domain, $alias]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $alias->source }} aliast?">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button class="icon-action" type="submit" title="Törlés" aria-label="Törlés"><svg class="ic"><use href="#i-stop"></use></svg></button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="3"><div class="note">Még nincs alias.</div></td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            <form method="POST" action="{{ route('mail.aliases.store', $domain) }}" data-submit-once autocomplete="off">
-                @csrf
-                <div class="field">
-                    <label for="source">Forrás (alias név vagy @)</label>
-                    <input id="source" name="source" type="text" class="input mono" value="{{ old('source') }}" placeholder="info&nbsp;&nbsp;vagy&nbsp;&nbsp;@" required maxlength="64" spellcheck="false">
-                    @error('source') <span class="error-text">{{ $message }}</span> @enderror
-                    <span class="hint">Név helyett a teljes címet is beírhatod; <span class="mono">@</span> = minden erre a domainre érkező, címzettként nem létező levél (catch-all).</span>
-                </div>
-                <div class="field">
-                    <label for="destination">Cél e-mail cím(ek)</label>
-                    <input id="destination" name="destination" type="text" class="input mono" value="{{ old('destination') }}" placeholder="admin@{{ $domain->domain }}" required maxlength="1000" spellcheck="false">
-                    @error('destination') <span class="error-text">{{ $message }}</span> @enderror
-                    <span class="hint">Több címet vesszővel válassz el. Lehet a saját domain postafiókja vagy külső cím is.</span>
-                </div>
-                <button type="submit" class="btn">Alias létrehozása</button>
-            </form>
-        </div>
+        <div class="grow"></div>
+        <button type="button" class="btn primary" data-sheet-open="mail-alias-new" aria-haspopup="dialog" aria-controls="mail-alias-new">
+            <svg class="ic"><use href="#i-plus"></use></svg>Új alias
+        </button>
     </div>
-
-    <div class="card">
-        <div class="card-head">
-            <div>
-                <div class="card-title">Új postafiók</div>
-                <div class="card-sub">A jelszó generálható, és csak létrehozáskor jelenik meg egyszer</div>
-            </div>
-            <span class="icon-chip teal"><svg class="ic"><use href="#i-plus"></use></svg></span>
-        </div>
-        <div class="card-body">
-            <form method="POST" action="{{ route('mail.mailboxes.store', $domain) }}" data-submit-once autocomplete="off">
-                @csrf
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="local_part">Postafiók neve</label>
-                        <input id="local_part" name="local_part" type="text" class="input mono" value="{{ old('local_part') }}" placeholder="info" required maxlength="64" autocapitalize="off" spellcheck="false">
-                        @error('local_part') <span class="error-text">{{ $message }}</span> @enderror
-                        <span class="hint">A cím: <span class="mono">&lt;név&gt;@{{ $domain->domain }}</span></span>
-                    </div>
-                    <div class="field">
-                        <label for="name">Megjelenített név (opcionális)</label>
-                        <input id="name" name="name" type="text" class="input" value="{{ old('name') }}" placeholder="pl. Adminisztrátor" maxlength="120">
-                        @error('name') <span class="error-text">{{ $message }}</span> @enderror
-                    </div>
-                </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label for="quota_mb">Kvóta (MB)</label>
-                        <input id="quota_mb" name="quota_mb" type="number" class="input" value="{{ old('quota_mb', 1024) }}" min="64" max="102400" step="64">
-                        @error('quota_mb') <span class="error-text">{{ $message }}</span> @enderror
-                    </div>
-                    <div class="field">
-                        <label for="password">Jelszó (opcionális)</label>
-                        <input id="password" name="password" type="text" class="input mono" value="{{ old('password') }}" placeholder="Ha üres, generálunk egyet" minlength="8" maxlength="100" autocomplete="new-password" spellcheck="false">
-                        @error('password') <span class="error-text">{{ $message }}</span> @enderror
-                    </div>
-                </div>
-                <button type="submit" class="btn primary">Postafiók létrehozása</button>
-            </form>
-        </div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr><th>Forrás</th><th>Cél</th><th></th></tr></thead>
+            <tbody>
+                @forelse ($domain->aliases as $alias)
+                    <tr>
+                        <td class="mono break" data-label="Forrás">{!! str_replace('@', '@<wbr>', e($alias->source)) !!}</td>
+                        <td class="mono break" data-label="Cél">{!! str_replace('@', '@<wbr>', e($alias->destination)) !!}</td>
+                        <td data-label="">
+                            <div class="row-actions">
+                                <form method="POST" action="{{ route('mail.aliases.destroy', [$domain, $alias]) }}" class="inline-form" data-confirm="Biztosan törlöd a(z) {{ $alias->source }} aliast?">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="icon-action" type="submit" title="Törlés" aria-label="Törlés"><svg class="ic"><use href="#i-stop"></use></svg></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="3"><div class="note">Még nincs alias. Hozz létre egyet az „Új alias” gombbal.</div></td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="table-foot">
+        <span>{{ $domain->aliases->count() }} alias</span>
+        <span>A catch-all ({{ '@'.$domain->domain }}) a nem létező címekre érkező leveleket továbbítja</span>
     </div>
 </div>
 
@@ -235,4 +189,59 @@
         </form>
     </div>
 </div>
+
+<x-sheet id="mail-mailbox-new" title="Új postafiók" subtitle="A jelszó generálható, és csak létrehozáskor jelenik meg egyszer" icon="i-user" :open="$openMailbox">
+    <form method="POST" action="{{ route('mail.mailboxes.store', $domain) }}" data-submit-once autocomplete="off">
+        @csrf
+        <div class="form-grid">
+            <div class="field">
+                <label for="local_part">Postafiók neve</label>
+                <input id="local_part" name="local_part" type="text" class="input mono" value="{{ old('local_part') }}" placeholder="info" required maxlength="64" autocapitalize="off" spellcheck="false" data-sheet-autofocus>
+                @error('local_part') <span class="error-text">{{ $message }}</span> @enderror
+                <span class="hint">A cím: <span class="mono">{{ '<név>@'.$domain->domain }}</span></span>
+            </div>
+            <div class="field">
+                <label for="name">Megjelenített név (opcionális)</label>
+                <input id="name" name="name" type="text" class="input" value="{{ old('name') }}" placeholder="pl. Adminisztrátor" maxlength="120">
+                @error('name') <span class="error-text">{{ $message }}</span> @enderror
+            </div>
+            <div class="field">
+                <label for="quota_mb">Kvóta (MB)</label>
+                <input id="quota_mb" name="quota_mb" type="number" class="input" value="{{ old('quota_mb', 1024) }}" min="64" max="102400" step="64">
+                @error('quota_mb') <span class="error-text">{{ $message }}</span> @enderror
+            </div>
+            <div class="field">
+                <label for="password">Jelszó (opcionális)</label>
+                <input id="password" name="password" type="text" class="input mono" value="{{ old('password') }}" placeholder="Ha üres, generálunk egyet" minlength="8" maxlength="100" autocomplete="new-password" spellcheck="false">
+                @error('password') <span class="error-text">{{ $message }}</span> @enderror
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Postafiók létrehozása</button>
+            <button type="button" class="btn" data-sheet-close>Mégse</button>
+        </div>
+    </form>
+</x-sheet>
+
+<x-sheet id="mail-alias-new" title="Új alias" subtitle="Pl. info → admin@, vagy @domain catch-all → egy postafiók" icon="i-folder" :open="$openAlias">
+    <form method="POST" action="{{ route('mail.aliases.store', $domain) }}" data-submit-once autocomplete="off">
+        @csrf
+        <div class="field">
+            <label for="source">Forrás (alias név vagy @)</label>
+            <input id="source" name="source" type="text" class="input mono" value="{{ old('source') }}" placeholder="info&nbsp;&nbsp;vagy&nbsp;&nbsp;@" required maxlength="64" spellcheck="false" data-sheet-autofocus>
+            @error('source') <span class="error-text">{{ $message }}</span> @enderror
+            <span class="hint">Név helyett a teljes címet is beírhatod; <span class="mono">@</span> = minden erre a domainre érkező, címzettként nem létező levél (catch-all).</span>
+        </div>
+        <div class="field">
+            <label for="destination">Cél e-mail cím(ek)</label>
+            <input id="destination" name="destination" type="text" class="input mono" value="{{ old('destination') }}" placeholder="{{ 'admin@'.$domain->domain }}" required maxlength="1000" spellcheck="false">
+            @error('destination') <span class="error-text">{{ $message }}</span> @enderror
+            <span class="hint">Több címet vesszővel válassz el. Lehet a saját domain postafiókja vagy külső cím is.</span>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn primary">Alias létrehozása</button>
+            <button type="button" class="btn" data-sheet-close>Mégse</button>
+        </div>
+    </form>
+</x-sheet>
 @endsection

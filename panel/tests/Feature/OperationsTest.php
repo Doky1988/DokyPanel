@@ -116,15 +116,19 @@ class OperationsTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'firewall.delete']);
     }
 
-    public function test_firewall_page_uses_two_column_layout_with_side_form(): void
+    public function test_firewall_page_uses_a_sheet_form_from_the_toolbar(): void
     {
         $this->actingAs($this->user)->get('/tuzfal')->assertOk()
             ->assertSeeInOrder([
-                'class="firewall-layout"',
+                'class="help-details"',
                 'class="card table-card"',
-                'class="card firewall-form-card"',
-                'class="field firewall-field-wide"',
+                'data-sheet-open="firewall-new"',
+                'id="firewall-new"',
+                'class="sheet-panel"',
+                'data-sheet-close',
             ], false)
+            ->assertDontSee('class="firewall-layout"', false)
+            ->assertDontSee('class="card firewall-form-card"', false)
             ->assertDontSee('class="card cap-md"', false);
     }
 

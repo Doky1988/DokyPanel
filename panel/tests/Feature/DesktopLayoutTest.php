@@ -39,9 +39,8 @@ class DesktopLayoutTest extends TestCase
             $css
         );
         $this->assertStringContainsString('.cap-md{width:100%;max-width:52rem;margin-inline:auto;min-width:0}', $css);
-        $this->assertStringContainsString('.firewall-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--gap);align-items:start}', $css);
-        $this->assertStringContainsString('@media (max-width:90em)', $css);
-        $this->assertStringContainsString('.firewall-layout{grid-template-columns:minmax(0,1fr)}', $css);
+        $this->assertStringContainsString('.sheet-panel{width:min(32rem,100%);max-width:100%;min-width:0;', $css);
+        $this->assertStringContainsString('.sheet-body{flex:1 1 auto;min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;', $css);
         $this->assertStringContainsString('@media (max-width:80em)', $css);
         $this->assertStringNotContainsString('.table-card table,table.table-wide{min-width:45rem}', $css);
         $this->assertStringContainsString('table-wide{min-width:45rem}', $css);
@@ -51,6 +50,8 @@ class DesktopLayoutTest extends TestCase
         $mobileEnd = strpos($css, '@media (max-width:20em)', $mobileStart);
         $mobileBlock = substr($css, $mobileStart, $mobileEnd - $mobileStart);
         $this->assertStringContainsString('.upd-apps{grid-template-columns:minmax(0,1fr)}', $mobileBlock);
+        $this->assertStringContainsString('.sheet[open]{align-items:flex-end}', $mobileBlock);
+        $this->assertStringContainsString('.sheet-body .form-grid{grid-template-columns:minmax(0,1fr)}', $mobileBlock);
 
         // a 64em-es blokkban esnek össze a fő grid-ek (nem 76em-nél, hogy 1280 px-en maradjon 2 oszlop)
         $start = strpos($css, '@media (max-width:64em)');
@@ -66,12 +67,14 @@ class DesktopLayoutTest extends TestCase
             ->assertSee('Előzmények');
 
         $this->actingAs($this->user)->get('/ftp')->assertOk()
-            ->assertSeeInOrder(['FTP fiókok', 'class="grid-half top"', 'Új FTP fiók', 'Kapcsolódás'], false);
+            ->assertSeeInOrder(['FTP fiókok', 'data-sheet-open="ftp-new"', 'class="card fold-card"', 'Kapcsolódás', 'id="ftp-new"'], false)
+            ->assertDontSee('class="grid-half top"', false);
 
         Process::fake(fn () => Process::result(output: ''));
         $domain = MailDomain::create(['domain' => 'pelda.hu', 'dkim_selector' => 'dkim', 'dkim_public' => 'v=DKIM1; p=abc']);
         $this->actingAs($this->user)->get('/levelezes/'.$domain->id)->assertOk()
-            ->assertSeeInOrder(['DNS ellenőrzés', 'Postafiókok', 'class="grid-main top"', 'Aliasok és továbbítások', 'Új postafiók'], false)
+            ->assertSeeInOrder(['DNS ellenőrzés', 'Postafiókok', 'data-sheet-open="mail-mailbox-new"', 'Aliasok és továbbítások', 'data-sheet-open="mail-alias-new"', 'Levelezési domain törlése', 'id="mail-mailbox-new"', 'id="mail-alias-new"'], false)
+            ->assertDontSee('class="grid-main top"', false)
             ->assertSee('Levelezési domain törlése');
     }
 }

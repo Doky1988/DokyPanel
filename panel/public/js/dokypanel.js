@@ -218,6 +218,113 @@
     } catch (e) {}
   });
 
+  // Csúszó panelek (űrlapok)
+  var sheetOpeners = {};
+
+  function openSheet(dialog, trigger) {
+    if (!dialog || dialog.open) {
+      return;
+    }
+    if (trigger) {
+      sheetOpeners[dialog.id] = trigger;
+    }
+    if (typeof dialog.showModal === 'function') {
+      try {
+        dialog.showModal();
+      } catch (e) {
+        dialog.setAttribute('open', '');
+      }
+    } else {
+      dialog.setAttribute('open', '');
+    }
+    document.body.classList.add('sheet-open');
+    var target = null;
+    var errorField = dialog.querySelector('.error-text');
+    if (errorField) {
+      var fieldWrap = errorField.closest('.field');
+      if (fieldWrap) {
+        target = fieldWrap.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+      }
+    }
+    if (!target) {
+      target = dialog.querySelector('[data-sheet-autofocus]');
+    }
+    if (!target) {
+      target = dialog.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+    }
+    if (target) {
+      window.setTimeout(function () {
+        if (!dialog.open) {
+          return;
+        }
+        try {
+          target.focus({ preventScroll: true });
+        } catch (e) {
+          target.focus();
+        }
+      }, 0);
+    }
+  }
+
+  function closeSheet(dialog) {
+    if (!dialog || !dialog.open) {
+      return;
+    }
+    if (typeof dialog.close === 'function') {
+      try {
+        dialog.close();
+        return;
+      } catch (e) {}
+    }
+    dialog.removeAttribute('open');
+    document.body.classList.remove('sheet-open');
+  }
+
+  var sheetDialogs = document.querySelectorAll('dialog[data-sheet]');
+  sheetDialogs.forEach(function (dialog) {
+    dialog.addEventListener('close', function () {
+      if (!document.querySelector('dialog[data-sheet][open]')) {
+        document.body.classList.remove('sheet-open');
+      }
+      var opener = sheetOpeners[dialog.id];
+      delete sheetOpeners[dialog.id];
+      if (opener && document.contains(opener)) {
+        try {
+          opener.focus({ preventScroll: true });
+        } catch (e) {}
+      }
+    });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) {
+        closeSheet(dialog);
+      }
+    });
+  });
+
+  if (sheetDialogs.length) {
+    document.addEventListener('click', function (event) {
+      var opener = event.target.closest('[data-sheet-open]');
+      if (opener) {
+        event.preventDefault();
+        var dialog = document.getElementById(opener.getAttribute('data-sheet-open'));
+        if (dialog) {
+          openSheet(dialog, opener);
+        }
+        return;
+      }
+      var closer = event.target.closest('[data-sheet-close]');
+      if (closer) {
+        var openDialog = closer.closest('dialog[data-sheet]');
+        if (openDialog) {
+          closeSheet(openDialog);
+        }
+      }
+    });
+    document.querySelectorAll('dialog[data-sheet][data-auto-open]').forEach(function (dialog) {
+      openSheet(dialog, null);
+    });
+  }
+
   function setPanelCheckFeedback(card, message, level) {
     if (!card) {
       return;

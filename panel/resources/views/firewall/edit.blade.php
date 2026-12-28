@@ -58,7 +58,8 @@
                 </div>
                 <div class="field">
                     <label for="from">Forrás (opcionális)</label>
-                    <input id="from" name="from" type="text" class="input mono" value="{{ old('from', $rule['source'] ?? '') }}" placeholder="pl. 203.0.113.7 vagy 203.0.113.0/24 (üresen: mindenhonnan)" maxlength="100" spellcheck="false">
+                    <input id="from" name="from" type="text" class="input mono" value="{{ old('from', $rule['source'] ?? '') }}" placeholder="pl. 203.0.113.7 vagy 203.0.113.0/24" maxlength="100" spellcheck="false">
+                    <span class="note">Üresen hagyva mindenhonnan érvényes.</span>
                     @error('from') <span class="error-text">{{ $message }}</span> @enderror
                 </div>
             </div>
