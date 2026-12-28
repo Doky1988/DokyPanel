@@ -43,7 +43,7 @@
             <a class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" title="Áttekintés">
                 <svg class="ic"><use href="#i-dashboard"></use></svg><span class="nav-text">Áttekintés</span>
             </a>
-            <div class="nav-label">Tárhely és domain</div>
+            <div class="nav-label">Tárhely</div>
             <a class="nav-item {{ request()->routeIs('sites.*') ? 'active' : '' }}" href="{{ route('sites.index') }}" title="Weboldalak">
                 <svg class="ic"><use href="#i-globe"></use></svg><span class="nav-text">Weboldalak</span>
                 @if ($badge($nav['sites'] ?? 0))<span class="nav-badge">{{ $nav['sites'] }}</span>@endif
@@ -65,30 +65,31 @@
                 @if ($badge($nav['ftp'] ?? 0))<span class="nav-badge">{{ $nav['ftp'] }}</span>@endif
             </a>
             <div class="nav-label">Biztonság</div>
+            <a class="nav-item {{ request()->routeIs('firewall.*') ? 'active' : '' }}" href="{{ route('firewall.index') }}" title="Tűzfal">
+                <svg class="ic"><use href="#i-firewall"></use></svg><span class="nav-text">Tűzfal</span>
+            </a>
             <a class="nav-item {{ request()->routeIs('certs.*') ? 'active' : '' }}" href="{{ route('certs.index') }}" title="Tanúsítványok">
                 <svg class="ic"><use href="#i-shield-check"></use></svg><span class="nav-text">Tanúsítványok</span>
                 @if ($badge($nav['certs'] ?? 0))<span class="nav-badge">{{ $nav['certs'] }}</span>@endif
             </a>
-            <a class="nav-item {{ request()->routeIs('backup.*') ? 'active' : '' }}" href="{{ route('backup.index') }}" title="Biztonsági mentés">
-                <svg class="ic"><use href="#i-archive"></use></svg><span class="nav-text">Biztonsági mentés</span>
-            </a>
-            <a class="nav-item {{ request()->routeIs('firewall.*') ? 'active' : '' }}" href="{{ route('firewall.index') }}" title="Tűzfal">
-                <svg class="ic"><use href="#i-firewall"></use></svg><span class="nav-text">Tűzfal</span>
-            </a>
-            <div class="nav-label">Rendszer</div>
+            <div class="nav-label">Üzemeltetés</div>
             <a class="nav-item {{ request()->routeIs('system.index') ? 'active' : '' }}" href="{{ route('system.index') }}" title="Rendszerállapot">
                 <svg class="ic"><use href="#i-activity"></use></svg><span class="nav-text">Rendszerállapot</span>
             </a>
-            <a class="nav-item {{ request()->routeIs('maintenance.*') ? 'active' : '' }}" href="{{ route('maintenance.index') }}" title="Karbantartás">
-                <svg class="ic"><use href="#i-wrench"></use></svg><span class="nav-text">Karbantartás</span>
-            </a>
             <a class="nav-item {{ request()->routeIs('services.index') ? 'active' : '' }}" href="{{ route('services.index') }}" title="Szolgáltatások">
                 <svg class="ic"><use href="#i-server"></use></svg><span class="nav-text">Szolgáltatások</span>
+            </a>
+            <a class="nav-item {{ request()->routeIs('backup.*') ? 'active' : '' }}" href="{{ route('backup.index') }}" title="Biztonsági mentés">
+                <svg class="ic"><use href="#i-archive"></use></svg><span class="nav-text">Biztonsági mentés</span>
+            </a>
+            <a class="nav-item {{ request()->routeIs('maintenance.*') ? 'active' : '' }}" href="{{ route('maintenance.index') }}" title="Karbantartás">
+                <svg class="ic"><use href="#i-wrench"></use></svg><span class="nav-text">Karbantartás</span>
             </a>
             <a class="nav-item {{ request()->routeIs('audit.index') ? 'active' : '' }}" href="{{ route('audit.index') }}" title="Naplók">
                 <svg class="ic"><use href="#i-file"></use></svg><span class="nav-text">Naplók</span>
                 @if ($unreadAudit > 0)<span class="nav-badge unread" title="{{ $unreadAudit }} olvasatlan naplóbejegyzés">{{ $unreadAuditLabel }}</span>@endif
             </a>
+            <div class="nav-label">Fiók</div>
             <a class="nav-item {{ request()->routeIs('settings.index') ? 'active' : '' }}" href="{{ route('settings.index') }}" title="Beállítások">
                 <svg class="ic"><use href="#i-sliders"></use></svg><span class="nav-text">Beállítások</span>
             </a>

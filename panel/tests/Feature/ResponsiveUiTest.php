@@ -47,6 +47,26 @@ class ResponsiveUiTest extends TestCase
             ->assertSee('class="topbar-title"', false);
     }
 
+    public function test_sidebar_is_grouped_into_clear_menu_sections(): void
+    {
+        $html = $this->actingAs($this->user)->get('/beallitasok')->assertOk()->getContent();
+        $start = strpos($html, '<nav aria-label="Fő navigáció">');
+        $end = strpos($html, '</nav>', $start);
+        $this->assertNotFalse($start);
+        $this->assertNotFalse($end);
+        $nav = substr($html, $start, $end - $start);
+
+        preg_match_all('/<(?:div|span) class="(?:nav-label|nav-text)">([^<]+)<\/(?:div|span)>/', $nav, $matches);
+
+        $this->assertSame([
+            'Áttekintés',
+            'Tárhely', 'Weboldalak', 'Adatbázisok', 'DNS zónák', 'Levelezés', 'FTP fiókok',
+            'Biztonság', 'Tűzfal', 'Tanúsítványok',
+            'Üzemeltetés', 'Rendszerállapot', 'Szolgáltatások', 'Biztonsági mentés', 'Karbantartás', 'Naplók',
+            'Fiók', 'Beállítások',
+        ], $matches[1]);
+    }
+
     public function test_certificates_page_renders_a_real_apostrophe_and_mobile_labels(): void
     {
         $this->agent->certList = [[
