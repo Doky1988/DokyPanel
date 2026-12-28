@@ -98,6 +98,32 @@ class ResponsiveUiTest extends TestCase
             ->assertSee('data-label="Forrás"', false);
     }
 
+    public function test_mobile_table_cells_wrap_long_values_and_audit_details_use_wrapper(): void
+    {
+        $css = file_get_contents(public_path('css/dokypanel.css'));
+        $start = strpos($css, '@media (max-width:48em)');
+        $end = strpos($css, '@media (max-width:20em)', $start);
+        $mobile = substr($css, $start, $end - $start);
+
+        $this->assertStringContainsString('overflow-wrap:anywhere', $mobile);
+        $this->assertStringContainsString('td > *{min-width:0;max-width:100%}', $mobile);
+        $this->assertStringContainsString('.audit-details{min-width:0;overflow-wrap:anywhere;word-break:break-word}', $css);
+
+        $long = 'Mód: Javítás + sudo · Azonosító: 16f8017d0830ed6580b47e4a96a90d7';
+        \App\Models\AuditLog::create([
+            'user_id' => $this->user->id,
+            'action' => 'settings.support.stop',
+            'subject' => 'Javítás + sudo',
+            'details' => $long,
+            'ip' => '203.0.113.7',
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($this->user)->get('/naplo')->assertOk()
+            ->assertSee('class="audit-details break-any"', false)
+            ->assertSee($long);
+    }
+
     public function test_views_do_not_contain_raw_html_entities_or_pixel_layout_styles(): void
     {
         $views = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(resource_path('views')));

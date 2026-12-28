@@ -40,7 +40,7 @@
                             </span>
                         </td>
                         <td class="mono" data-label="Alany">{{ $log->subject ?: '—' }}</td>
-                        <td data-label="Részletek">{{ $log->details ?: '—' }}</td>
+                        <td data-label="Részletek"><span class="audit-details break-any">{{ $log->details ?: '—' }}</span></td>
                         <td data-label="Felhasználó">{{ $log->user?->email ?? '—' }}</td>
                         <td class="mono" data-label="IP">{{ $log->ip ?: '—' }}</td>
                     </tr>
