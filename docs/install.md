@@ -189,6 +189,24 @@ git pull                                      # vagy az új csomag kicsomagolás
   a panelen látható az aktív kapcsolat és a visszaszámláló, a megszakítás azonnali. A funkció nem
   módosítja a `root` `authorized_keys` fájlját, az `sshd_config`-ot vagy az UFW SSH-szabályát.
 
+## Levelezés beüzemelése külső DNS-sel
+
+A panel Levelezés oldalán a domain létrehozása után a „DNS ellenőrzés” kártya mutatja a hiányzó
+rekordokat, a táblázatban pedig a felvenni szükséges pontos értékek vannak (másolás gombbal).
+A levelezéshez a domain DNS-szolgáltatójánál (pl. Hetzner DNS) ez a négy rekord kell:
+
+| Típus | Név | Érték |
+|---|---|---|
+| MX | `@` | `mail.<domain>` (a panelen megjelenő érték), prioritás 10 |
+| TXT | `@` | `v=spf1 mx -all` |
+| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:<cím>` |
+| TXT | `dkim._domainkey` | `v=DKIM1; k=rsa; p=...` (a panelen másolható) |
+
+Feltétel: a `mail.<domain>` A rekordja a szerver IPv4 címére mutasson, és a szerver PTR rekordja
+egyezzen a szerver hosztnevével (Postfix HELO). A webmail és az IMAP/SMTP kliens címe a szerver
+`mail.<szerver-host>` neve (ezen a néven van a tanúsítvány is). Ha a domain a panel BIND zónájában van,
+a rekordokat a „BIND zóna frissítése” gomb írja be.
+
 ## Hibakeresés
 
 - A telepítés naplója: `/var/log/dokypanel/install.log`.

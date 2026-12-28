@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # DokyPanel kiadás készítése: verzióemelés, tesztek, commit, tag, feltöltés a GitHubra.
-# Használat: ./scripts/release.sh 0.15.1   (vagy v0.15.1)
+# Használat: ./scripts/release.sh 0.19.13   (vagy v0.19.13)
 set -euo pipefail
 
 VERSION="${1:-}"
@@ -60,7 +60,7 @@ trap restore ERR
 
 sed -i -E "s/'version' => '[^']+'/'version' => '${VERSION}'/" panel/config/dokypanel.php
 sed -i -E "s/const VERSION = '[^']+';/const VERSION = '${VERSION}';/" panel/public/sw.js
-sed -i -E "s/(## Jelenlegi állapot – M0–M6 kész \(v)[^)]+(\))/\1${VERSION}\2/" README.md
+sed -i -E "s/(\*\*Aktuális verzió:\*\* v)[0-9]+\.[0-9]+\.[0-9]+/\1${VERSION}/" README.md
 
 echo "Tesztek futtatása..."
 if [[ -d panel/vendor ]] && command -v php8.4 >/dev/null 2>&1; then

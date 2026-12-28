@@ -467,4 +467,19 @@ class SecurityHardeningTest extends TestCase
         }
         $this->assertStringContainsString('docs/support-workflow.md', file_get_contents(base_path('../README.md')));
     }
+
+    public function test_readme_is_the_landing_page_with_a_version_marker_updated_by_release_script(): void
+    {
+        $readme = file_get_contents(base_path('../README.md'));
+        $release = file_get_contents(base_path('../scripts/release.sh'));
+
+        $this->assertStringContainsString('**Aktuális verzió:** v'.config('dokypanel.version'), $readme);
+        $this->assertStringContainsString('docs/features.md', $readme);
+        $this->assertStringContainsString('docs/install.md', $readme);
+        $this->assertStringContainsString('docs/architecture.md', $readme);
+        $this->assertStringNotContainsString('M0–M6 kész', $readme);
+        $this->assertFileExists(base_path('../docs/features.md'));
+        $this->assertStringContainsString('Aktuális verzió', $release);
+        $this->assertStringContainsString('README.md', $release);
+    }
 }
