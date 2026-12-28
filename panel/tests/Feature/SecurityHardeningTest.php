@@ -478,7 +478,16 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('docs/install.md', $readme);
         $this->assertStringContainsString('docs/architecture.md', $readme);
         $this->assertStringNotContainsString('M0–M6 kész', $readme);
+        $this->assertStringContainsString('docs/screenshots/dashboard-desktop.png', $readme);
+        $this->assertStringContainsString('docs/screenshots/weboldalak-desktop.png', $readme);
+        $this->assertStringContainsString('docs/screenshots/levelezes-mobile.png', $readme);
+        $this->assertStringContainsString('docs/screenshots/rendszerallapot-desktop.png', $readme);
+        $this->assertStringContainsString('[LICENSE](LICENSE)', $readme);
         $this->assertFileExists(base_path('../docs/features.md'));
+        $this->assertFileExists(base_path('../docs/screenshots/dashboard-desktop.png'));
+        $this->assertFileExists(base_path('../LICENSE'));
+        $this->assertStringContainsString('GNU AFFERO GENERAL PUBLIC LICENSE', file_get_contents(base_path('../LICENSE')));
+        $this->assertStringContainsString('Copyright (C) 2026 Orosz Zsolt', file_get_contents(base_path('../LICENSE')));
         $this->assertStringContainsString('Aktuális verzió', $release);
         $this->assertStringContainsString('README.md', $release);
     }

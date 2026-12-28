@@ -94,7 +94,7 @@ class MailDnsCheckTest extends TestCase
     public function test_check_reports_wrong_ptr_from_public_dns(): void
     {
         $this->fakeDns([
-            '10.113.0.203.in-addr.arpa PTR' => "zsolti.\n",
+            '10.113.0.203.in-addr.arpa PTR' => "wrong.example.com.\n",
         ]);
 
         $checks = MailDns::check($this->model(), '203.0.113.10');
