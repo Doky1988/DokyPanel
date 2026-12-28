@@ -111,6 +111,50 @@ class ReviewFixesTest extends TestCase
         $this->assertMatchesRegularExpression('/id="d_current_password".*?A jelenlegi jelszó nem megfelelő\./s', $html);
     }
 
+    public function test_two_factor_action_buttons_use_filled_primary_and_danger_styles(): void
+    {
+        $twoFa = User::factory()->create(['password' => 'correct-horse-battery']);
+        $twoFa->forceFill([
+            'totp_secret' => Totp::generateSecret(),
+            'totp_enabled_at' => now(),
+        ])->save();
+
+        $html = $this->actingAs($twoFa)
+            ->withSession([
+                '2fa_passed' => true,
+                '2fa_state' => $twoFa->twoFactorSessionState(),
+            ])
+            ->get('/beallitasok')
+            ->assertOk()
+            ->assertSee('<button type="submit" class="btn primary">Új helyreállítási kódok</button>', false)
+            ->assertSee('<button type="submit" class="btn danger-solid">2FA kikapcsolása</button>', false)
+            ->assertDontSee('<button type="submit" class="btn">Új helyreállítási kódok</button>', false)
+            ->assertDontSee('<button type="submit" class="btn danger">2FA kikapcsolása</button>', false)
+            ->getContent();
+
+        $this->assertStringContainsString('data-confirm="Biztosan kikapcsolod a kétfaktoros hitelesítést?"', $html);
+        $css = file_get_contents(public_path('css/dokypanel.css'));
+        $this->assertStringContainsString(
+            '.btn.danger-solid{background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;border-color:transparent;box-shadow:0 .75rem 1.375rem -.625rem rgba(185,28,28,.55)}',
+            $css
+        );
+    }
+
+    public function test_two_factor_enable_button_uses_primary_style_without_grid_layout(): void
+    {
+        $user = User::factory()->create();
+
+        $html = $this->actingAs($user)->get('/beallitasok')->assertOk()->getContent();
+        $this->assertStringContainsString(
+            '<button type="submit" class="btn primary">2FA bekapcsolása</button>',
+            $html
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '/<button type="submit" class="btn primary">2FA bekapcsolása<\/button>\s*<\/div>\s*<\/div>\s*<\/form>/s',
+            $html
+        );
+    }
+
     public function test_system_health_handles_unknown_ssh_and_missing_fail2ban_jails(): void
     {
         $this->agent->systemCheckOverride = [

@@ -552,6 +552,25 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('will retry on next agent start', $sites);
     }
 
+    public function test_agent_installer_uses_verified_official_go_toolchain(): void
+    {
+        $agent = file_get_contents(base_path('../installer/lib/agent.sh'));
+
+        foreach ([
+            'GO_TOOLCHAIN_VERSION="1.27.5"',
+            'GO_TOOLCHAIN_SHA256_AMD64="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"',
+            'GO_TOOLCHAIN_SHA256_ARM64="6646f0fca41f88090aef3ebbfc2c93a80b33c329f16f8a140302809eea0ebbdb"',
+            'https://go.dev/dl/go${GO_TOOLCHAIN_VERSION}.linux-${arch}.tar.gz',
+            'sha256sum -c -',
+            'ensure_go_toolchain',
+            'ln -sfn "$GO_TOOLCHAIN_BIN" /usr/local/bin/go',
+            'CGO_ENABLED=0 "$GO_TOOLCHAIN_BIN" build -trimpath -ldflags="-s -w"',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $agent);
+        }
+        $this->assertStringNotContainsString('apt_install -q golang-go', $agent);
+    }
+
     public function test_internal_docs_are_not_exposed_in_the_public_repo(): void
     {
         $this->assertFileDoesNotExist(base_path('../docs/support-workflow.md'));

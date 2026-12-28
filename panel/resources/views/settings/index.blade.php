@@ -150,44 +150,32 @@
                     <div class="divider"></div>
                     <form method="POST" action="{{ route('settings.totp.recovery') }}" class="mb-3" data-submit-once>
                         @csrf
-                        <div class="form-grid">
-                            <div class="field">
-                                <label for="rc_current_password">Jelenlegi jelszó</label>
-                                <input id="rc_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
-                                @error('current_password', 'totp_recovery') <span class="error-text">{{ $message }}</span> @enderror
-                            </div>
-                            <div class="field end">
-                                <button type="submit" class="btn">Új helyreállítási kódok</button>
-                            </div>
+                        <div class="field">
+                            <label for="rc_current_password">Jelenlegi jelszó</label>
+                            <input id="rc_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                            @error('current_password', 'totp_recovery') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
+                        <button type="submit" class="btn primary">Új helyreállítási kódok</button>
                     </form>
                     <form method="POST" action="{{ route('settings.totp.disable') }}" data-submit-once data-confirm="Biztosan kikapcsolod a kétfaktoros hitelesítést?">
                         @csrf
-                        <div class="form-grid">
-                            <div class="field">
-                                <label for="d_current_password">Jelenlegi jelszó</label>
-                                <input id="d_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
-                                @error('current_password', 'totp_disable') <span class="error-text">{{ $message }}</span> @enderror
-                            </div>
-                            <div class="field end">
-                                <button type="submit" class="btn danger">2FA kikapcsolása</button>
-                            </div>
+                        <div class="field">
+                            <label for="d_current_password">Jelenlegi jelszó</label>
+                            <input id="d_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                            @error('current_password', 'totp_disable') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
+                        <button type="submit" class="btn danger-solid">2FA kikapcsolása</button>
                     </form>
                 @else
                     <p class="note mt-0">Erősen ajánlott bekapcsolni: a jelszó mellett egy hitelesítő alkalmazás által generált kódot is kérünk bejelentkezéskor.</p>
                     <form method="POST" action="{{ route('settings.totp.init') }}" data-submit-once>
                         @csrf
-                        <div class="form-grid">
-                            <div class="field">
-                                <label for="t_current_password">Jelenlegi jelszó</label>
-                                <input id="t_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
-                                @error('current_password', 'totp_init') <span class="error-text">{{ $message }}</span> @enderror
-                            </div>
-                            <div class="field end">
-                                <button type="submit" class="btn primary">2FA bekapcsolása</button>
-                            </div>
+                        <div class="field">
+                            <label for="t_current_password">Jelenlegi jelszó</label>
+                            <input id="t_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                            @error('current_password', 'totp_init') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
+                        <button type="submit" class="btn primary">2FA bekapcsolása</button>
                     </form>
                 @endif
             </div>
