@@ -299,10 +299,88 @@ apply_clamav_socket_hardening() {
     fi
 }
 
+# A Roundcube ne a szerver saját nyilvános IP-jén keresztül érje el a helyi
+# Dovecot/Postfix szolgáltatásokat, különben a fail2ban dovecot jail a hibás
+# webmail-belépéseknél a szerver saját IP-jét tilthatná ki. A tanúsítvány-ellenőrzés
+# a mail.<host> peer_name használatával marad bekapcsolva. A webmail brute force
+# ellen a Roundcube saját userlogins.log naplójára külön fail2ban jail figyel.
+apply_roundcube_hardening() {
+    local rc_conf="/etc/roundcube/config.inc.php"
+    [[ -f "$rc_conf" ]] || return 0
+    local mail_host="mail.${SERVER_HOSTNAME:-$(hostname -f 2>/dev/null || hostname)}"
+    if ! grep -q "DokyPanel: Roundcube loopback" "$rc_conf"; then
+        cat >>"$rc_conf" <<EOF
+
+// DokyPanel: Roundcube loopback a helyi Dovecot/Postfix felé (fail2ban önbannolás ellen)
+\$config['imap_host'] = ['ssl://127.0.0.1:993'];
+\$config['smtp_host'] = 'tls://127.0.0.1:587';
+\$config['imap_conn_options'] = [
+    'ssl' => [
+        'verify_peer' => true,
+        'verify_peer_name' => true,
+        'allow_self_signed' => false,
+        'peer_name' => '${mail_host}',
+    ],
+];
+\$config['smtp_conn_options'] = [
+    'ssl' => [
+        'verify_peer' => true,
+        'verify_peer_name' => true,
+        'allow_self_signed' => false,
+        'peer_name' => '${mail_host}',
+    ],
+];
+\$config['log_driver'] = 'file';
+\$config['log_logins'] = true;
+\$config['log_dir'] = '/var/log/roundcube';
+EOF
+        chown root:www-data "$rc_conf" 2>/dev/null || true
+        chmod 0640 "$rc_conf" 2>/dev/null || true
+    fi
+    if command -v mariadb >/dev/null 2>&1; then
+        mariadb -e "UPDATE \`dokypanel_webmail\`.\`users\` SET \`mail_host\` = '127.0.0.1' WHERE \`mail_host\` <> '127.0.0.1';" >>"$LOG_FILE" 2>&1 \
+            || warn "A Roundcube felhasználói mail_host frissítése sikertelen"
+    fi
+    install -d -m 0750 -o www-data -g www-data /var/log/roundcube
+    touch /var/log/roundcube/userlogins.log
+    chown www-data:www-data /var/log/roundcube/userlogins.log
+    chmod 0640 /var/log/roundcube/userlogins.log
+    write_conf /etc/fail2ban/filter.d/roundcube-auth.conf 0644 root:root <<'EOF'
+[Definition]
+failregex = Failed login for .* from <HOST> in session [^ ]+ \(error: \d+\)
+ignoreregex =
+EOF
+    write_conf /etc/fail2ban/jail.d/dokypanel-roundcube.conf 0644 root:root <<'EOF'
+[roundcube-auth]
+enabled = true
+filter = roundcube-auth
+backend = auto
+logpath = /var/log/roundcube/userlogins.log
+port = http,https
+maxretry = 5
+findtime = 10m
+EOF
+    write_conf /etc/logrotate.d/dokypanel-roundcube 0644 root:root <<'EOF'
+/var/log/roundcube/*.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+    create 0640 www-data www-data
+}
+EOF
+    if command -v fail2ban-client >/dev/null 2>&1; then
+        systemctl restart fail2ban >>"$LOG_FILE" 2>&1 || warn "A fail2ban újraindítása sikertelen a Roundcube jail után"
+    fi
+}
+
 # Meglévő szerverek biztonsági beállításainak frissítése panel-önfrissítéskor.
 apply_existing_security_hardening() {
     apply_postfix_local_hardening
     apply_clamav_socket_hardening
+    apply_roundcube_hardening
     # A régi webmail-vhost Host-header alapú átirányításának kanonizálása.
     local mail_vhost="/etc/apache2/sites-available/dokypanel-mail.conf"
     if [[ -f "$mail_vhost" ]] && grep -qF 'https://%{HTTP_HOST}%{REQUEST_URI}' "$mail_vhost"; then
@@ -565,6 +643,7 @@ configure_fail2ban_hardening() {
 banaction = iptables-multiport
 banaction_allports = iptables-allports
 backend = systemd
+ignoreip = 127.0.0.1/8 ::1
 bantime = 1h
 bantime.increment = true
 bantime.factor = 2

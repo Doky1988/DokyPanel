@@ -428,13 +428,32 @@ EOF
 \$config = [];
 
 \$config['db_dsnw'] = 'mysql://dokypanel_rc:${rc_pass}@localhost/dokypanel_webmail';
-\$config['imap_host'] = ['ssl://${mail_host}:993'];
-\$config['smtp_host'] = 'tls://${mail_host}:587';
+// DokyPanel: Roundcube loopback a helyi Dovecot/Postfix felé (fail2ban önbannolás ellen)
+\$config['imap_host'] = ['ssl://127.0.0.1:993'];
+\$config['smtp_host'] = 'tls://127.0.0.1:587';
+\$config['imap_conn_options'] = [
+    'ssl' => [
+        'verify_peer' => true,
+        'verify_peer_name' => true,
+        'allow_self_signed' => false,
+        'peer_name' => '${mail_host}',
+    ],
+];
+\$config['smtp_conn_options'] = [
+    'ssl' => [
+        'verify_peer' => true,
+        'verify_peer_name' => true,
+        'allow_self_signed' => false,
+        'peer_name' => '${mail_host}',
+    ],
+];
 \$config['smtp_user'] = '%u';
 \$config['smtp_pass'] = '%p';
 \$config['support_url'] = '';
 \$config['product_name'] = 'DokyPanel Webmail';
 \$config['temp_dir'] = '/var/lib/roundcube/temp';
+\$config['log_driver'] = 'file';
+\$config['log_logins'] = true;
 \$config['log_dir'] = '/var/log/roundcube';
 \$config['des_key'] = '${rc_des}';
 \$config['plugins'] = ['archive', 'markasjunk', 'password'];
@@ -530,6 +549,7 @@ EOF
 
     apply_postfix_local_hardening
     apply_clamav_socket_hardening
+    apply_roundcube_hardening
 
     # ---------- fail2ban + firewall ----------
     log "Levelezés: fail2ban és tűzfal"

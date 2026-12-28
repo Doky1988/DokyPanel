@@ -290,6 +290,50 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('apply_existing_security_hardening', $web);
     }
 
+    public function test_roundcube_uses_loopback_and_has_its_own_fail2ban_jail(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $mail = file_get_contents(base_path('../installer/lib/mail.sh'));
+
+        foreach ([
+            'apply_roundcube_hardening',
+            "DokyPanel: Roundcube loopback",
+            "\$config['imap_host'] = ['ssl://127.0.0.1:993'];",
+            "\$config['smtp_host'] = 'tls://127.0.0.1:587';",
+            "'peer_name' => '\${mail_host}'",
+            "\$config['log_logins'] = true;",
+            'userlogins.log',
+            'roundcube-auth',
+            'failregex = Failed login for .* from <HOST> in session',
+            'ignoreip = 127.0.0.1/8 ::1',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $common);
+        }
+        foreach ([
+            'apply_roundcube_hardening',
+            "\$config['imap_host'] = ['ssl://127.0.0.1:993'];",
+            "\$config['smtp_host'] = 'tls://127.0.0.1:587';",
+            "'peer_name' => '\${mail_host}'",
+            "\$config['log_logins'] = true;",
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $mail);
+        }
+        $this->assertStringContainsString('apply_roundcube_hardening', file_get_contents(base_path('../installer/lib/common.sh')));
+    }
+
+    public function test_laravel_tinker_is_a_development_dependency_only(): void
+    {
+        $composer = json_decode((string) file_get_contents(base_path('composer.json')), true);
+        $lock = json_decode((string) file_get_contents(base_path('composer.lock')), true);
+
+        $this->assertArrayNotHasKey('laravel/tinker', $composer['require']);
+        $this->assertArrayHasKey('laravel/tinker', $composer['require-dev']);
+        $prod = array_column($lock['packages'], 'name');
+        $dev = array_column($lock['packages-dev'], 'name');
+        $this->assertNotContains('laravel/tinker', $prod);
+        $this->assertContains('laravel/tinker', $dev);
+    }
+
     public function test_installer_installs_keyhelp_extensions_and_opcache_defaults(): void
     {
         $stack = file_get_contents(base_path('../installer/lib/stack.sh'));
