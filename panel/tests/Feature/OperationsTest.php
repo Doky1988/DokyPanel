@@ -247,8 +247,10 @@ class OperationsTest extends TestCase
             'totp_enabled_at' => now(),
         ])->save();
 
-        $this->actingAs($this->user)->withSession(['2fa_passed' => true])
-            ->get('/rendszerallapot')->assertOk()
+        $this->actingAs($this->user)->withSession([
+            '2fa_passed' => true,
+            '2fa_state' => $this->user->twoFactorSessionState(),
+        ])->get('/rendszerallapot')->assertOk()
             ->assertSee('Kétfaktoros hitelesítés (2FA): be van kapcsolva');
     }
 

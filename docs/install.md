@@ -40,6 +40,10 @@ cd /root/dokypanel
 
 ## 2. Telepítés
 
+A `README.md`-ben szereplő `install.sh` bootstrap letölti a legfrissebb kiadási csomagot, ellenőrzi
+annak aláírását és SHA256 összegét, majd a kicsomagolt forrásból indítja a telepítőt. Az alábbi
+módszer kézzel klónozott vagy kicsomagolt forrásból telepít.
+
 ### Interaktív (ajánlott)
 
 ```bash

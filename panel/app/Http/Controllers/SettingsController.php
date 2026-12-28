@@ -291,9 +291,14 @@ class SettingsController extends Controller
             'totp_secret' => $secret,
             'totp_enabled_at' => now(),
             'recovery_codes' => $hashed,
+            'remember_token' => Str::random(60),
         ])->save();
 
         $request->session()->forget('totp_setup_secret');
+        $request->session()->put([
+            '2fa_passed' => true,
+            '2fa_state' => $user->twoFactorSessionState(),
+        ]);
         $request->session()->flash('new_recovery_codes', $plainCodes);
         AuditLogger::log('settings.2fa_enabled', $user->email);
 
@@ -308,8 +313,9 @@ class SettingsController extends Controller
             'totp_secret' => null,
             'totp_enabled_at' => null,
             'recovery_codes' => null,
+            'remember_token' => Str::random(60),
         ])->save();
-        $request->session()->forget(['totp_setup_secret', 'new_recovery_codes']);
+        $request->session()->forget(['totp_setup_secret', 'new_recovery_codes', '2fa_state']);
         AuditLogger::log('settings.2fa_disabled', $user->email);
 
         return redirect()->route('settings.index')->with('success', 'A kétfaktoros hitelesítés kikapcsolva.');
@@ -324,7 +330,10 @@ class SettingsController extends Controller
         }
         $plainCodes = Totp::recoveryCodes();
         $hashed = array_map(fn ($c) => password_hash(str_replace('-', '', $c), PASSWORD_BCRYPT), $plainCodes);
-        $user->forceFill(['recovery_codes' => $hashed])->save();
+        $user->forceFill([
+            'recovery_codes' => $hashed,
+            'remember_token' => Str::random(60),
+        ])->save();
         $request->session()->flash('new_recovery_codes', $plainCodes);
         AuditLogger::log('settings.recovery_codes_regenerated', $user->email);
 

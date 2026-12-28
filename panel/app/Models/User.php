@@ -44,6 +44,19 @@ class User extends Authenticatable
         return $this->totp_enabled_at !== null && ! empty($this->totp_secret);
     }
 
+    /**
+     * Session marker tied to the current 2FA state. Enabling or changing 2FA
+     * changes this value, so sessions created earlier must pass the challenge again.
+     */
+    public function twoFactorSessionState(): string
+    {
+        if (! $this->hasTwoFactor()) {
+            return '';
+        }
+
+        return hash('sha256', (string) $this->totp_secret);
+    }
+
     public function markLogin(?string $ip): void
     {
         $this->forceFill([

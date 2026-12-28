@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# DokyPanel nyilvános telepítő – a legfrissebb GitHub kiadást tölti le és futtatja a telepítőt.
+# DokyPanel nyilvános telepítő – a legfrissebb aláírt GitHub kiadást tölti le, ellenőrzi és futtatja a telepítőt.
 # Használat: sudo bash install.sh [az installer további opciói]
 set -euo pipefail
 
 REPO_URL="https://github.com/Doky1988/DokyPanel.git"
+RELEASES_BASE="https://github.com/Doky1988/DokyPanel/releases/download"
+RELEASE_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOP3qfy72EP8skZ+/4lNHbAUQvJaAFZjGoNJGpH1l3qd dokypanel-release"
 REPO_DIR="/opt/dokypanel/repo"
 BOOTSTRAP_LOG="/var/log/dokypanel/bootstrap.log"
 
@@ -41,36 +43,92 @@ err() { printf '  %s✗ %s%s\n' "$B_RED" "$*" "$B_RESET" >&2; }
 
 install -d -m 0750 /var/log/dokypanel
 
-if ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v dig >/dev/null 2>&1; then
+if ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v dig >/dev/null 2>&1 || ! command -v ssh-keygen >/dev/null 2>&1; then
     msg "Előkészítés: szükséges csomagok telepítése…"
     if ! {
         export DEBIAN_FRONTEND=noninteractive
         apt-get update -qq
-        apt-get install -y -qq git ca-certificates curl dnsutils
+        apt-get install -y -qq git ca-certificates curl dnsutils openssh-client
     } >>"$BOOTSTRAP_LOG" 2>&1; then
-        err "A szükséges csomagok (git, curl, dnsutils) telepítése sikertelen. Részletek: $BOOTSTRAP_LOG"
+        err "A szükséges csomagok (git, curl, dnsutils, openssh-client) telepítése sikertelen. Részletek: $BOOTSTRAP_LOG"
         exit 1
     fi
 fi
 
 msg "Legfrissebb kiadás keresése…"
 TAG="$(git ls-remote --tags --refs "$REPO_URL" 'v*' 2>/dev/null | awk '{print $2}' | sed 's#refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
-if [[ -n "$TAG" ]]; then
-    REF="$TAG"
-else
-    REF="main"
-fi
-
-msg "DokyPanel ${REF} letöltése…"
-rm -rf "${REPO_DIR}.new"
-install -d -m 0755 /opt/dokypanel
-if ! git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$REF" "$REPO_URL" "${REPO_DIR}.new"; then
-    err "A DokyPanel forrásának letöltése sikertelen (hálózat vagy GitHub)."
+if [[ -z "$TAG" ]]; then
+    err "Nem található DokyPanel kiadási tag a GitHubon."
     exit 1
 fi
+VERSION="${TAG#v}"
+ARCHIVE_NAME="DokyPanel-${VERSION}.tar.gz"
+SHA_NAME="DokyPanel-${VERSION}.sha256"
+SIG_NAME="DokyPanel-${VERSION}.sha256.sig"
+RELEASE_BASE="${RELEASES_BASE}/${TAG}"
+
+TMP_DIR="$(mktemp -d /tmp/dokypanel-bootstrap.XXXXXX)"
+cleanup() {
+    if [[ -n "${TMP_DIR:-}" ]]; then
+        rm -rf "$TMP_DIR"
+    fi
+}
+trap cleanup EXIT
+
+msg "DokyPanel ${TAG} letöltése és aláírásának ellenőrzése…"
+if ! curl -fsSL --max-time 300 -o "$TMP_DIR/release.tar.gz" "${RELEASE_BASE}/${ARCHIVE_NAME}"; then
+    err "A DokyPanel kiadási csomag letöltése sikertelen (hálózat vagy GitHub)."
+    exit 1
+fi
+if ! curl -fsSL --max-time 60 -o "$TMP_DIR/release.sha256" "${RELEASE_BASE}/${SHA_NAME}"; then
+    err "A kiadás ellenőrzőösszege nem tölthető le."
+    exit 1
+fi
+if ! curl -fsSL --max-time 60 -o "$TMP_DIR/release.sig" "${RELEASE_BASE}/${SIG_NAME}"; then
+    err "A kiadás aláírása nem tölthető le."
+    exit 1
+fi
+
+printf 'dokypanel-release %s\n' "$RELEASE_PUBKEY" >"$TMP_DIR/allowed_signers"
+if ! ssh-keygen -Y verify -f "$TMP_DIR/allowed_signers" -I dokypanel-release -n dokypanel-release \
+    -s "$TMP_DIR/release.sig" <"$TMP_DIR/release.sha256" >/dev/null 2>&1; then
+    err "A kiadás aláírása érvénytelen – a telepítés megszakítva."
+    exit 1
+fi
+EXPECTED_SHA="$(awk 'NF {print tolower($1); exit}' "$TMP_DIR/release.sha256")"
+if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+    err "A kiadás ellenőrzőösszege érvénytelen."
+    exit 1
+fi
+ACTUAL_SHA="$(sha256sum "$TMP_DIR/release.tar.gz" | awk '{print tolower($1)}')"
+if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
+    err "A kiadás SHA256 ellenőrzése sikertelen – a telepítés megszakítva."
+    exit 1
+fi
+
+msg "DokyPanel ${TAG} kicsomagolása…"
+rm -rf "${REPO_DIR}.new"
+install -d -m 0755 /opt/dokypanel
+install -d -m 0755 "${REPO_DIR}.new"
+if ! tar -xzf "$TMP_DIR/release.tar.gz" -C "${REPO_DIR}.new" --strip-components=1 --no-same-owner; then
+    err "A DokyPanel kiadási csomag kicsomagolása sikertelen."
+    exit 1
+fi
+if [[ ! -f "${REPO_DIR}.new/panel/config/dokypanel.php" || ! -f "${REPO_DIR}.new/installer/dokypanel-install.sh" ]]; then
+    err "A kiadási csomag hiányos (panel vagy telepítő nem található)."
+    exit 1
+fi
+PACKAGE_VERSION="$(sed -nE "s/.*'version'[[:space:]]*=>[[:space:]]*'([^']+)'.*/\1/p" "${REPO_DIR}.new/panel/config/dokypanel.php" | head -n 1)"
+if [[ "$PACKAGE_VERSION" != "$VERSION" ]]; then
+    err "A csomag verziója (${PACKAGE_VERSION:-ismeretlen}) nem egyezik a kért verzióval (${VERSION})."
+    exit 1
+fi
+
 rm -rf "$REPO_DIR"
 mv "${REPO_DIR}.new" "$REPO_DIR"
 chown -R root:root "$REPO_DIR"
+rm -rf "$TMP_DIR"
+TMP_DIR=""
 
 # shellcheck source=installer/lib/common.sh
 source "$REPO_DIR/installer/lib/common.sh"

@@ -94,17 +94,19 @@ class ReviewFixesTest extends TestCase
             'totp_enabled_at' => now(),
         ])->save();
 
-        $this->actingAs($twoFa)->withSession(['2fa_passed' => true])->from('/beallitasok')->post('/beallitasok/2fa/recovery', [
+        $twoFaSession = ['2fa_passed' => true, '2fa_state' => $twoFa->twoFactorSessionState()];
+
+        $this->actingAs($twoFa)->withSession($twoFaSession)->from('/beallitasok')->post('/beallitasok/2fa/recovery', [
             'current_password' => 'wrong-password',
         ])->assertSessionHasErrors('current_password', null, 'totp_recovery');
-        $html = $this->actingAs($twoFa)->withSession(['2fa_passed' => true])->get('/beallitasok')->assertOk()->getContent();
+        $html = $this->actingAs($twoFa)->withSession($twoFaSession)->get('/beallitasok')->assertOk()->getContent();
         $this->assertSame(1, substr_count($html, 'A jelenlegi jelszó nem megfelelő.'));
         $this->assertMatchesRegularExpression('/id="rc_current_password".*?A jelenlegi jelszó nem megfelelő\./s', $html);
 
-        $this->actingAs($twoFa)->withSession(['2fa_passed' => true])->from('/beallitasok')->post('/beallitasok/2fa/disable', [
+        $this->actingAs($twoFa)->withSession($twoFaSession)->from('/beallitasok')->post('/beallitasok/2fa/disable', [
             'current_password' => 'wrong-password',
         ])->assertSessionHasErrors('current_password', null, 'totp_disable');
-        $html = $this->actingAs($twoFa)->withSession(['2fa_passed' => true])->get('/beallitasok')->assertOk()->getContent();
+        $html = $this->actingAs($twoFa)->withSession($twoFaSession)->get('/beallitasok')->assertOk()->getContent();
         $this->assertSame(1, substr_count($html, 'A jelenlegi jelszó nem megfelelő.'));
         $this->assertMatchesRegularExpression('/id="d_current_password".*?A jelenlegi jelszó nem megfelelő\./s', $html);
     }

@@ -18,11 +18,20 @@ class TwoFactorController extends Controller
 {
     public function show(Request $request): View|RedirectResponse
     {
-        if (! $request->session()->has('login_user_id')) {
-            return redirect()->route('login');
+        if ($request->session()->has('login_user_id')) {
+            return view('auth.two-factor');
         }
 
-        return view('auth.two-factor');
+        $user = $request->user();
+        if ($user && $user->hasTwoFactor()) {
+            $passed = $request->session()->get('2fa_passed', false) === true;
+            $state = (string) $request->session()->get('2fa_state', '');
+            if (! $passed || ! hash_equals($user->twoFactorSessionState(), $state)) {
+                return view('auth.two-factor');
+            }
+        }
+
+        return redirect()->route($user ? 'dashboard' : 'login');
     }
 
     public function verify(Request $request): RedirectResponse
@@ -30,6 +39,11 @@ class TwoFactorController extends Controller
         $request->validate(['code' => ['required', 'string', 'max:20']]);
 
         $userId = $request->session()->get('login_user_id');
+        if (! $userId && $request->user()?->hasTwoFactor()) {
+            // Remember-cookie or stale-session login: the user is already
+            // authenticated, but must still complete the 2FA challenge.
+            $userId = $request->user()->id;
+        }
         if (! $userId) {
             return redirect()->route('login');
         }
@@ -73,7 +87,10 @@ class TwoFactorController extends Controller
 
         Auth::login($user, $remember);
         $request->session()->regenerate();
-        $request->session()->put('2fa_passed', true);
+        $request->session()->put([
+            '2fa_passed' => true,
+            '2fa_state' => $user->twoFactorSessionState(),
+        ]);
         $user->markLogin($request->ip());
         AuditLogger::log('login.success', $user->email, 'Második faktor: '.$method);
 

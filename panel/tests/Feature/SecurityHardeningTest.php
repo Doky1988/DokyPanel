@@ -234,6 +234,41 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('dokypanel-pma.conf', $selfupdate);
     }
 
+    public function test_bootstrap_downloads_and_verifies_the_signed_release_artifacts(): void
+    {
+        $bootstrap = file_get_contents(base_path('../install.sh'));
+        $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
+
+        $this->assertStringContainsString('releases/download', $bootstrap);
+        foreach ([
+            'RELEASE_PUBKEY="ssh-ed25519 ',
+            'DokyPanel-${VERSION}.tar.gz',
+            'DokyPanel-${VERSION}.sha256',
+            'DokyPanel-${VERSION}.sha256.sig',
+            'release.sha256',
+            'release.sig',
+            'allowed_signers',
+            'ssh-keygen -Y verify',
+            '-I dokypanel-release -n dokypanel-release',
+            'EXPECTED_SHA',
+            'ACTUAL_SHA',
+            'sha256sum "$TMP_DIR/release.tar.gz"',
+            'A kiadás aláírása érvénytelen',
+            'A kiadás SHA256 ellenőrzése sikertelen',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $bootstrap);
+        }
+        $this->assertStringNotContainsString('git clone', $bootstrap);
+        $this->assertStringNotContainsString('archive/refs/tags/', $bootstrap);
+
+        // Ugyanaz a beégetett nyilvános kulcs, mint az önfrissítőben.
+        $this->assertMatchesRegularExpression('/^RELEASE_PUBKEY="(ssh-ed25519 [^"]+)"$/m', $bootstrap);
+        preg_match('/^RELEASE_PUBKEY="(ssh-ed25519 [^"]+)"$/m', $bootstrap, $bootstrapKey);
+        preg_match('/^RELEASE_PUBKEY="(ssh-ed25519 [^"]+)"$/m', $selfupdate, $selfupdateKey);
+        $this->assertNotEmpty($bootstrapKey[1] ?? null);
+        $this->assertSame($selfupdateKey[1] ?? null, $bootstrapKey[1] ?? null);
+    }
+
     public function test_self_update_verifies_signed_release_artifacts(): void
     {
         $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
@@ -374,7 +409,8 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('#22d3ee', $common);
         $this->assertStringContainsString('COLORTERM', $common);
         $this->assertStringContainsString('dokypanel_banner', $bootstrap);
-        $this->assertStringContainsString('clone --quiet', $bootstrap);
+        $this->assertStringContainsString('RELEASE_PUBKEY="ssh-ed25519 ', $bootstrap);
+        $this->assertStringNotContainsString('git clone', $bootstrap);
         $installer = file_get_contents(base_path('../installer/dokypanel-install.sh'));
         $this->assertStringContainsString('--yes|-y', $installer);
         $this->assertStringContainsString('Telepítési adatok', $installer);

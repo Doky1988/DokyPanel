@@ -73,6 +73,7 @@ class LoginController extends Controller
 
         if ($user->hasTwoFactor()) {
             $request->session()->regenerate();
+            $request->session()->forget(['2fa_passed', '2fa_state']);
             $request->session()->put([
                 'login_user_id' => $user->id,
                 'login_remember' => $remember,
@@ -83,7 +84,10 @@ class LoginController extends Controller
 
         Auth::login($user, $remember);
         $request->session()->regenerate();
-        $request->session()->put('2fa_passed', true);
+        $request->session()->put([
+            '2fa_passed' => true,
+            '2fa_state' => $user->twoFactorSessionState(),
+        ]);
         $user->markLogin($request->ip());
         AuditLogger::log('login.success', $user->email, 'Kétfaktoros hitelesítés nélkül');
 

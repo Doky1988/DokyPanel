@@ -133,7 +133,8 @@ A fenti kép a dashboardot mutatja. Az alábbi felvételek is demó adatokkal k�
 curl -fsSL https://raw.githubusercontent.com/Doky1988/DokyPanel/main/install.sh -o /tmp/dokypanel-install.sh && sudo bash /tmp/dokypanel-install.sh
 ```
 
-A script letölti a legfrissebb kiadást a `/opt/dokypanel/repo` mappába, majd elindítja a telepítőt.
+A script letölti a legfrissebb kiadást, ellenőrzi annak aláírását és SHA256 összegét, kicsomagolja
+a `/opt/dokypanel/repo` mappába, majd elindítja a telepítőt.
 Kérdésre megadható a panel hosztneve, a szerver hosztneve és az admin e-mail cím. A telepítő naplója a
 `/var/log/dokypanel/install.log` fájlba kerül.
 

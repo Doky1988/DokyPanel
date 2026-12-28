@@ -141,4 +141,59 @@ class AuthTest extends TestCase
 
         $this->actingAs($user)->get('/')->assertRedirect('/two-factor');
     }
+
+    public function test_authenticated_two_factor_user_can_complete_the_challenge_without_a_pending_login(): void
+    {
+        $secret = Totp::generateSecret();
+        $user = User::factory()->create([
+            'password' => 'correct-horse-battery',
+            'totp_secret' => $secret,
+            'totp_enabled_at' => now(),
+        ]);
+
+        $this->actingAs($user)->get('/')->assertRedirect('/two-factor');
+        $this->actingAs($user)->get('/two-factor')->assertOk()->assertSee('Kétfaktoros hitelesítés');
+
+        $this->actingAs($user)->post('/two-factor', ['code' => Totp::code($secret)])->assertRedirect('/');
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue(session('2fa_passed'));
+        $this->assertSame($user->twoFactorSessionState(), session('2fa_state'));
+        $this->actingAs($user)->get('/')->assertOk();
+    }
+
+    public function test_enabling_two_factor_rotates_remember_token_and_invalidates_older_sessions(): void
+    {
+        $user = User::factory()->create([
+            'password' => 'correct-horse-battery',
+            'remember_token' => 'old-remember-token',
+        ]);
+
+        $this->actingAs($user)->withSession([
+            '2fa_passed' => true,
+            '2fa_state' => '',
+        ])->get('/')->assertOk();
+
+        $this->actingAs($user)->post('/beallitasok/2fa/init', [
+            'current_password' => 'correct-horse-battery',
+        ])->assertRedirect('/beallitasok')->assertSessionHas('totp_setup_secret');
+
+        $secret = (string) session('totp_setup_secret');
+        $this->assertNotSame('', $secret);
+
+        $this->actingAs($user)->post('/beallitasok/2fa/enable', [
+            'code' => Totp::code($secret),
+        ])->assertRedirect('/beallitasok')->assertSessionHas('success');
+
+        $fresh = $user->fresh();
+        $this->assertTrue($fresh->hasTwoFactor());
+        $this->assertNotSame('old-remember-token', $fresh->remember_token);
+        $this->assertSame($fresh->twoFactorSessionState(), session('2fa_state'));
+        $this->actingAs($fresh)->get('/')->assertOk();
+
+        // A korábbi munkamenet állapota már nem egyezik az aktuális 2FA állapottal.
+        $this->actingAs($fresh)->withSession([
+            '2fa_passed' => true,
+            '2fa_state' => 'stale-state',
+        ])->get('/')->assertRedirect('/two-factor');
+    }
 }
