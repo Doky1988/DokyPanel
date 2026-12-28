@@ -37,5 +37,14 @@ class PhpMyAdminIsolationTest extends TestCase
         $this->assertStringContainsString('proxy:unix:/run/php/dokypanel-pma.sock|fcgi://localhost', $web);
         $this->assertStringContainsString("config('dokypanel.pma_session_path')", $controller);
         $this->assertSame('/var/lib/php/dokypanel-pma-sessions', config('dokypanel.pma_session_path'));
+        foreach ([
+            '/usr/share/phpmyadmin/setup',
+            '/usr/share/phpmyadmin/libraries',
+            '/usr/share/phpmyadmin/templates',
+            '/usr/share/phpmyadmin/vendor',
+        ] as $deniedDir) {
+            $this->assertStringContainsString("<Directory {$deniedDir}>\n        Require all denied\n    </Directory>", $web);
+        }
+        $this->assertStringContainsString('<Files "config.inc.php">'."\n".'            Require all denied', $web);
     }
 }

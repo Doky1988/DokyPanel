@@ -412,39 +412,88 @@ timeout = 2s;"
 # webmail-belépéseknél a szerver saját IP-jét tilthatná ki. A tanúsítvány-ellenőrzés
 # a mail.<host> peer_name használatával marad bekapcsolva. A webmail brute force
 # ellen a Roundcube saját userlogins.log naplójára külön fail2ban jail figyel.
+normalize_roundcube_loopback_config() {
+    local rc_conf="$1" mail_host="$2" php_script tmp
+    command -v php >/dev/null 2>&1 || { warn "A PHP nem érhető el a Roundcube konfiguráció normalizálásához"; return 0; }
+    php_script="$(mktemp /tmp/dokypanel-roundcube.XXXXXX.php)" || return 1
+    tmp="$(mktemp "${rc_conf}.dokypanel.XXXXXX")" || { rm -f "$php_script"; return 1; }
+    cat >"$php_script" <<'PHP'
+<?php
+$file = $argv[1];
+$out = $argv[2];
+$mailHost = $argv[3];
+$src = @file_get_contents($file);
+if ($src === false) {
+    fwrite(STDERR, "cannot read config\n");
+    exit(2);
+}
+$src = preg_replace('/^\/\/ DokyPanel: Roundcube loopback[^\n]*\n?/m', '', $src);
+$patterns = [
+    '/^[ \t]*\$config\[[\'"](?:imap_host|smtp_host|log_driver|log_logins|log_dir)[\'"]\][ \t]*=[^\n]*;\r?\n?/m',
+    '/^[ \t]*\$config\[[\'"](?:imap_conn_options|smtp_conn_options)[\'"]\][ \t]*=\s*\[.*?\];[ \t]*\r?\n?/ms',
+];
+$src = preg_replace($patterns, '', (string) $src);
+if ($src === null) {
+    fwrite(STDERR, "regex failed\n");
+    exit(3);
+}
+$escapedHost = str_replace(['\\', "'"], ['\\\\', "\\'"], $mailHost);
+$block = "// DokyPanel: Roundcube loopback a helyi Dovecot/Postfix felé (fail2ban önbannolás ellen)\n"
+    . "\$config['imap_host'] = ['ssl://127.0.0.1:993'];\n"
+    . "\$config['smtp_host'] = 'tls://127.0.0.1:587';\n"
+    . "\$config['imap_conn_options'] = [\n"
+    . "    'ssl' => [\n"
+    . "        'verify_peer' => true,\n"
+    . "        'verify_peer_name' => true,\n"
+    . "        'allow_self_signed' => false,\n"
+    . "        'peer_name' => '{$escapedHost}',\n"
+    . "    ],\n"
+    . "];\n"
+    . "\$config['smtp_conn_options'] = [\n"
+    . "    'ssl' => [\n"
+    . "        'verify_peer' => true,\n"
+    . "        'verify_peer_name' => true,\n"
+    . "        'allow_self_signed' => false,\n"
+    . "        'peer_name' => '{$escapedHost}',\n"
+    . "    ],\n"
+    . "];\n"
+    . "\$config['log_driver'] = 'file';\n"
+    . "\$config['log_logins'] = true;\n"
+    . "\$config['log_dir'] = '/var/log/roundcube';\n";
+$normalized = rtrim((string) $src) . "\n\n" . $block;
+if ($normalized === file_get_contents($file)) {
+    exit(0);
+}
+if (file_put_contents($out, $normalized) === false) {
+    fwrite(STDERR, "cannot write normalized config\n");
+    exit(4);
+}
+PHP
+    if ! php "$php_script" "$rc_conf" "$tmp" "$mail_host"; then
+        rm -f "$php_script" "$tmp"
+        warn "A Roundcube konfiguráció normalizálása sikertelen"
+        return 0
+    fi
+    rm -f "$php_script"
+    if [[ ! -s "$tmp" ]]; then
+        rm -f "$tmp"
+        return 0
+    fi
+    if ! php -l "$tmp" >>"$LOG_FILE" 2>&1; then
+        rm -f "$tmp"
+        warn "A normalizált Roundcube konfiguráció szintaxisellenőrzése sikertelen"
+        return 0
+    fi
+    chown root:www-data "$tmp" 2>/dev/null || true
+    chmod 0640 "$tmp" 2>/dev/null || true
+    mv -f "$tmp" "$rc_conf" || { rm -f "$tmp"; warn "A Roundcube konfiguráció mentése sikertelen"; return 0; }
+}
+
 apply_roundcube_hardening() {
     local rc_conf="/etc/roundcube/config.inc.php"
     [[ -f "$rc_conf" ]] || return 0
     local mail_host="mail.${SERVER_HOSTNAME:-$(hostname -f 2>/dev/null || hostname)}"
-    if ! grep -q "DokyPanel: Roundcube loopback" "$rc_conf"; then
-        cat >>"$rc_conf" <<EOF
-
-// DokyPanel: Roundcube loopback a helyi Dovecot/Postfix felé (fail2ban önbannolás ellen)
-\$config['imap_host'] = ['ssl://127.0.0.1:993'];
-\$config['smtp_host'] = 'tls://127.0.0.1:587';
-\$config['imap_conn_options'] = [
-    'ssl' => [
-        'verify_peer' => true,
-        'verify_peer_name' => true,
-        'allow_self_signed' => false,
-        'peer_name' => '${mail_host}',
-    ],
-];
-\$config['smtp_conn_options'] = [
-    'ssl' => [
-        'verify_peer' => true,
-        'verify_peer_name' => true,
-        'allow_self_signed' => false,
-        'peer_name' => '${mail_host}',
-    ],
-];
-\$config['log_driver'] = 'file';
-\$config['log_logins'] = true;
-\$config['log_dir'] = '/var/log/roundcube';
-EOF
-        chown root:www-data "$rc_conf" 2>/dev/null || true
-        chmod 0640 "$rc_conf" 2>/dev/null || true
-    fi
+    normalize_roundcube_loopback_config "$rc_conf" "$mail_host"
     if command -v mariadb >/dev/null 2>&1; then
         mariadb -e "UPDATE \`dokypanel_webmail\`.\`users\` SET \`mail_host\` = '127.0.0.1' WHERE \`mail_host\` <> '127.0.0.1';" >>"$LOG_FILE" 2>&1 \
             || warn "A Roundcube felhasználói mail_host frissítése sikertelen"
@@ -482,6 +531,85 @@ EOF
     if command -v fail2ban-client >/dev/null 2>&1; then
         systemctl restart fail2ban >>"$LOG_FILE" 2>&1 || warn "A fail2ban újraindítása sikertelen a Roundcube jail után"
     fi
+}
+
+# Meglévő telepítések Dovecot-kvótájának bekapcsolása. A friss telepítés a mail
+# szakaszban már eleve kvótás konfigurációt ír; ez a migráció a korábbi
+# telepítések dovecot.conf fájlját egészíti ki ellenőrzötten.
+apply_existing_mail_quota_config() {
+    local conf="${1:-/etc/dovecot/dovecot.conf}"
+    [[ -f "$conf" ]] || return 0
+    if grep -q 'DokyPanel: postfiók-kvóta' "$conf"; then
+        return 0
+    fi
+    command -v php >/dev/null 2>&1 || { warn "A PHP nem érhető el a Dovecot kvóta migrációjához"; return 0; }
+    command -v doveconf >/dev/null 2>&1 || { warn "A doveconf nem érhető el a Dovecot kvóta migrációjához"; return 0; }
+    local php_script tmp
+    php_script="$(mktemp /tmp/dokypanel-dovecot-quota.XXXXXX.php)" || return 1
+    tmp="$(mktemp "$(dirname "$conf")/.dovecot.conf.dokypanel.XXXXXX")" || { rm -f "$php_script"; return 1; }
+    cat >"$php_script" <<'PHP'
+<?php
+$file = $argv[1];
+$out = $argv[2];
+$src = @file_get_contents($file);
+if ($src === false) {
+    fwrite(STDERR, "cannot read dovecot config\n");
+    exit(2);
+}
+if (strpos($src, '# DokyPanel: postfiók-kvóta') !== false) {
+    exit(0);
+}
+$oldQuery = "  query = SELECT CONCAT('/var/vmail/', d.domain, '/', m.local_part) AS home FROM mail_mailboxes m JOIN mail_domains d ON d.id = m.domain_id WHERE m.email = '%{user}' AND m.active = 1";
+$newQuery = "  query = SELECT CONCAT('/var/vmail/', d.domain, '/', m.local_part) AS home, CONCAT(m.quota_mb * 1024 * 1024, 'B') AS quota_storage_size FROM mail_mailboxes m JOIN mail_domains d ON d.id = m.domain_id WHERE m.email = '%{user}' AND m.active = 1";
+$queryCount = 0;
+$src = str_replace($oldQuery, $newQuery, $src, $queryCount);
+if ($queryCount !== 1) {
+    fwrite(STDERR, "userdb query not found\n");
+    exit(3);
+}
+$newLmtp = "protocol imap {\n  mail_plugins {\n    quota = yes\n    imap_quota = yes\n  }\n}\n\n"
+    . "protocol pop3 {\n  mail_plugins {\n    quota = yes\n  }\n}\n\n"
+    . "protocol lmtp {\n  mail_plugins {\n    quota = yes\n    sieve = yes\n  }\n}";
+$lmtpCount = 0;
+$src = preg_replace('/protocol lmtp \{\s*mail_plugins = sieve\s*\}/', $newLmtp, (string) $src, -1, $lmtpCount);
+if ($src === null || $lmtpCount !== 1) {
+    fwrite(STDERR, "lmtp block not found\n");
+    exit(4);
+}
+$block = "\n# DokyPanel: postfiók-kvóta\n"
+    . "mail_plugins {\n  quota = yes\n}\n"
+    . "quota_storage_size = 1G\n"
+    . "quota \"User quota\" {\n}\n";
+$normalized = rtrim((string) $src) . "\n" . $block;
+if (file_put_contents($out, $normalized) === false) {
+    fwrite(STDERR, "cannot write normalized dovecot config\n");
+    exit(5);
+}
+PHP
+    if ! php "$php_script" "$conf" "$tmp"; then
+        rm -f "$php_script" "$tmp"
+        warn "A Dovecot kvóta konfiguráció migrációja sikertelen"
+        return 0
+    fi
+    rm -f "$php_script"
+    if [[ ! -s "$tmp" ]]; then
+        rm -f "$tmp"
+        return 0
+    fi
+    if ! doveconf -n -c "$tmp" >>"$LOG_FILE" 2>&1; then
+        rm -f "$tmp"
+        warn "A Dovecot kvóta konfiguráció ellenőrzése sikertelen, a módosítás visszaállítva"
+        return 0
+    fi
+    chown root:dovecot "$tmp" 2>/dev/null || true
+    chmod 0640 "$tmp" 2>/dev/null || true
+    if ! mv -f "$tmp" "$conf"; then
+        rm -f "$tmp"
+        warn "A Dovecot kvóta konfiguráció mentése sikertelen"
+        return 0
+    fi
+    run_quiet systemctl try-reload-or-restart dovecot || warn "A Dovecot újratöltése sikertelen a kvóta beállítása után"
+    log "Dovecot postafiók-kvóta beállítás migrálva"
 }
 
 # Meglévő szerverek biztonsági beállításainak frissítése panel-önfrissítéskor.
@@ -587,6 +715,7 @@ EOF
 apply_existing_update_migrations() {
     apply_existing_memory_tuning
     apply_existing_security_hardening
+    apply_existing_mail_quota_config
     apply_serial_getty_fix
 }
 
@@ -874,11 +1003,13 @@ install_file() {
 
 write_conf() {
     # write_conf DST MODE OWNER:GROUP  (content on stdin)
-    local dst="$1" mode="${2:-0644}" owner="${3:-root:root}"
+    local dst="$1" mode="${2:-0644}" owner="${3:-root:root}" tmp
     mkdir -p "$(dirname "$dst")"
-    cat >"$dst"
-    chmod "$mode" "$dst"
-    chown "$owner" "$dst"
+    tmp="$(mktemp "${dst}.dokypanel.XXXXXX")" || return 1
+    if ! { cat >"$tmp" && chmod "$mode" "$tmp" && chown "$owner" "$tmp" && mv -f "$tmp" "$dst"; }; then
+        rm -f "$tmp"
+        return 1
+    fi
 }
 
 service_restart_if_changed() {

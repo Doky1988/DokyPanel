@@ -174,9 +174,22 @@ EOF
     apply_serial_getty_fix
 
     log "Tűzfal (ufw) alapbeállítása"
+    local ssh_ports=() ssh_port
+    if command -v sshd >/dev/null 2>&1; then
+        while IFS= read -r ssh_port; do
+            if [[ "$ssh_port" =~ ^[0-9]+$ ]] && (( ssh_port >= 1 && ssh_port <= 65535 )); then
+                ssh_ports+=("$ssh_port")
+            fi
+        done < <(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }' | sort -un)
+    fi
+    if (( ${#ssh_ports[@]} == 0 )); then
+        ssh_ports=(22)
+    fi
     ufw default deny incoming >>"$LOG_FILE" 2>&1
     ufw default allow outgoing >>"$LOG_FILE" 2>&1
-    ufw allow 22/tcp >>"$LOG_FILE" 2>&1
+    for ssh_port in "${ssh_ports[@]}"; do
+        ufw allow "${ssh_port}/tcp" >>"$LOG_FILE" 2>&1 || warn "Az SSH port (${ssh_port}) UFW engedélyezése sikertelen"
+    done
     ufw allow 80/tcp >>"$LOG_FILE" 2>&1
     ufw allow 443/tcp >>"$LOG_FILE" 2>&1
     ufw --force enable >>"$LOG_FILE" 2>&1

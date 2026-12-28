@@ -124,8 +124,9 @@ A fenti kép a dashboardot mutatja. Az alábbi felvételek is demó adatokkal k�
 - Nyilvános IPv4-cím, legalább 2 GB memória (4 GB ajánlott) és 20 GB szabad hely a lemezen.
 - A panel hosztneve, a `mail.<szerver>` hosztnév és a szerver saját hosztneve mutasson a szerver
   IPv4-címére. A PTR rekord egyezzen a szerver hosztnevével.
-- A 25-ös kimenő port legyen nyitva. Külső tűzfal esetén engedélyezni kell a 22, 80, 443, 21,
-  40110–40210, 53, 25, 465, 587, 993, 995, 110 és 143 portokat.
+- A 25-ös kimenő port legyen nyitva. Külső tűzfal esetén engedélyezni kell az SSH-portot
+  (alapértelmezés: 22), valamint a 80, 443, 21, 40110–40210, 53, 25, 465, 587, 993, 995, 110 és
+  143 portokat.
 
 ### 2. Telepítés
 

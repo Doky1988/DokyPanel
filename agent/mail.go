@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -279,6 +281,150 @@ func (a *Agent) handleMailDomainDelete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+var mailboxLocalRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+
+type mailboxDirChain struct {
+	baseFD   int
+	domainFD int
+	homeFD   int
+}
+
+func (c *mailboxDirChain) close() {
+	if c.homeFD >= 0 {
+		_ = syscall.Close(c.homeFD)
+		c.homeFD = -1
+	}
+	if c.domainFD >= 0 {
+		_ = syscall.Close(c.domainFD)
+		c.domainFD = -1
+	}
+	if c.baseFD >= 0 {
+		_ = syscall.Close(c.baseFD)
+		c.baseFD = -1
+	}
+}
+
+func openExistingDirAt(parentFD int, name string) (int, error) {
+	return syscall.Openat(parentFD, name, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+}
+
+func openMailboxDirs(baseDir, email string, create bool, uid, gid int) (mailboxDirChain, error) {
+	c := mailboxDirChain{baseFD: -1, domainFD: -1, homeFD: -1}
+	parts := strings.SplitN(email, "@", 2)
+	if len(parts) != 2 || !mailboxLocalRe.MatchString(parts[0]) || !validDomain(parts[1]) {
+		return c, errors.New("érvénytelen e-mail cím")
+	}
+	baseFD, err := syscall.Open(baseDir, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return c, err
+	}
+	c.baseFD = baseFD
+	if create {
+		c.domainFD, err = openDirAt(c.baseFD, parts[1], 0700)
+	} else {
+		c.domainFD, err = openExistingDirAt(c.baseFD, parts[1])
+	}
+	if err != nil {
+		c.close()
+		return c, err
+	}
+	if create {
+		c.homeFD, err = openDirAt(c.domainFD, parts[0], 0700)
+	} else {
+		c.homeFD, err = openExistingDirAt(c.domainFD, parts[0])
+	}
+	if err != nil {
+		c.close()
+		return c, err
+	}
+	if create {
+		if err := setDirPermsFD(c.domainFD, uid, gid, 0700); err != nil {
+			c.close()
+			return c, err
+		}
+		if err := setDirPermsFD(c.homeFD, uid, gid, 0700); err != nil {
+			c.close()
+			return c, err
+		}
+	}
+	return c, nil
+}
+
+func procFdPath(fd int, name string) string {
+	return "/proc/self/fd/" + strconv.Itoa(fd) + "/" + name
+}
+
+func removeDirEntryAt(parentFD int, name string) error {
+	err := os.Remove(procFdPath(parentFD, name))
+	if err != nil && errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func removeTreeAt(parentFD int, name string) error {
+	childFD, err := syscall.Openat(parentFD, name, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		if errors.Is(err, syscall.ENOENT) {
+			return nil
+		}
+		if errors.Is(err, syscall.ELOOP) || errors.Is(err, syscall.ENOTDIR) {
+			return removeDirEntryAt(parentFD, name)
+		}
+		return err
+	}
+	entries, err := os.ReadDir("/proc/self/fd/" + strconv.Itoa(childFD))
+	if err != nil {
+		_ = syscall.Close(childFD)
+		return err
+	}
+	for _, e := range entries {
+		if err := removeTreeAt(childFD, e.Name()); err != nil {
+			_ = syscall.Close(childFD)
+			return err
+		}
+	}
+	if err := syscall.Close(childFD); err != nil {
+		return err
+	}
+	return removeDirEntryAt(parentFD, name)
+}
+
+func writeFileAt(dirFD int, name string, data []byte, mode os.FileMode, uid, gid int) error {
+	tmp := fmt.Sprintf(".dokypanel-sieve-%d-%d.tmp", os.Getpid(), time.Now().UnixNano())
+	fd, err := syscall.Openat(dirFD, tmp, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, uint32(mode.Perm()))
+	if err != nil {
+		return err
+	}
+	f := os.NewFile(uintptr(fd), tmp)
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(procFdPath(dirFD, tmp))
+		}
+	}()
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Chown(uid, gid); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Chmod(mode); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := syscall.Renameat(dirFD, tmp, dirFD, name); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
+
 func (a *Agent) handleMailSieveApply(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -297,10 +443,6 @@ func (a *Agent) handleMailSieveApply(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "érvénytelen e-mail cím")
 		return
 	}
-	parts := strings.SplitN(req.Email, "@", 2)
-	local, domain := parts[0], parts[1]
-	home := filepath.Join(mailBaseDir, domain, local)
-	scriptPath := filepath.Join(home, ".dovecot.sieve")
 
 	uid, gid := vmailIDs()
 	if uid <= 0 {
@@ -308,7 +450,22 @@ func (a *Agent) handleMailSieveApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Script == "" {
-		_ = os.Remove(scriptPath)
+		dirs, err := openMailboxDirs(mailBaseDir, req.Email, false, 0, 0)
+		if err != nil {
+			if errors.Is(err, syscall.ENOENT) {
+				writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+				return
+			}
+			writeJSONError(w, http.StatusInternalServerError, "hiba: %v", err)
+			return
+		}
+		defer dirs.close()
+		for _, name := range []string{".dovecot.sieve", ".dovecot.sieve.svbin"} {
+			if err := removeDirEntryAt(dirs.homeFD, name); err != nil {
+				writeJSONError(w, http.StatusInternalServerError, "a szűrőszkript eltávolítása sikertelen: %v", err)
+				return
+			}
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 	}
@@ -332,18 +489,18 @@ func (a *Agent) handleMailSieveApply(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusUnprocessableEntity, "Sieve szintaxis hiba: %s", lastLines(out, 5))
 		return
 	}
-	if err := os.MkdirAll(home, 0700); err != nil {
+	dirs, err := openMailboxDirs(mailBaseDir, req.Email, true, uid, gid)
+	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "hiba: %v", err)
 		return
 	}
-	_ = os.Chown(home, uid, gid)
-	if err := writeFile(scriptPath, []byte(req.Script), 0644); err != nil {
+	defer dirs.close()
+	if err := writeFileAt(dirs.homeFD, ".dovecot.sieve", []byte(req.Script), 0644, uid, gid); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "a szűrőszkript írása sikertelen: %v", err)
 		return
 	}
-	_ = os.Chown(scriptPath, uid, gid)
 	// Remove a stale compiled version so Dovecot recompiles the new script.
-	_ = os.Remove(scriptPath + ".svbin")
+	_ = removeDirEntryAt(dirs.homeFD, ".dovecot.sieve.svbin")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -355,12 +512,13 @@ func mailboxWebmailDeleteSQL(email string) string {
 // deleteMailboxData removes the Maildir of a mailbox and its Roundcube profile
 // row. A failure of the webmail cleanup does not undo the deletion; it is
 // reported as a warning for the panel instead.
-func deleteMailboxData(baseDir, email string, removeAll func(string) error, execSQL func(string, time.Duration) (string, error)) string {
+func deleteMailboxData(baseDir, email string, _ func(string) error, execSQL func(string, time.Duration) (string, error)) string {
 	parts := strings.SplitN(email, "@", 2)
 	if len(parts) == 2 {
-		home := filepath.Clean(filepath.Join(baseDir, parts[1], parts[0]))
-		if strings.HasPrefix(home, filepath.Clean(baseDir)+string(os.PathSeparator)) {
-			_ = removeAll(home)
+		dirs, err := openMailboxDirs(baseDir, email, false, 0, 0)
+		if err == nil {
+			_ = removeTreeAt(dirs.domainFD, parts[0])
+			dirs.close()
 		}
 	}
 	if _, err := execSQL(mailboxWebmailDeleteSQL(email), 10*time.Second); err != nil {

@@ -80,3 +80,78 @@ func TestDeleteMailboxDataNeverRemovesOutsideBaseDir(t *testing.T) {
 		t.Errorf("outside directory must not be touched: %v", err)
 	}
 }
+
+func TestDeleteMailboxDataDoesNotFollowSymlinkedMailbox(t *testing.T) {
+	base := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "outside")
+	if err := os.MkdirAll(outside, 0700); err != nil {
+		t.Fatal(err)
+	}
+	keep := filepath.Join(outside, "important.txt")
+	if err := os.WriteFile(keep, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	domainDir := filepath.Join(base, "pelda.hu")
+	if err := os.MkdirAll(domainDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(domainDir, "teszt")); err != nil {
+		t.Fatal(err)
+	}
+
+	warning := deleteMailboxData(base, "teszt@pelda.hu", os.RemoveAll, func(sql string, timeout time.Duration) (string, error) {
+		return "", nil
+	})
+	if warning != "" {
+		t.Fatalf("unexpected warning: %s", warning)
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Fatalf("symlink target was removed: %v", err)
+	}
+}
+
+func TestOpenMailboxDirsRejectsSymlinkAndWriteFileAtDoesNotFollowIt(t *testing.T) {
+	base := t.TempDir()
+	domainDir := filepath.Join(base, "pelda.hu")
+	if err := os.MkdirAll(domainDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(domainDir, "teszt")); err != nil {
+		t.Fatal(err)
+	}
+	if dirs, err := openMailboxDirs(base, "teszt@pelda.hu", false, 0, 0); err == nil {
+		dirs.close()
+		t.Fatal("openMailboxDirs followed a symlinked mailbox directory")
+	}
+	if dirs, err := openMailboxDirs(base, "teszt@pelda.hu", true, 0, 0); err == nil {
+		dirs.close()
+		t.Fatal("openMailboxDirs create followed a symlinked mailbox directory")
+	}
+
+	// A symlink directly inside a real mailbox must be replaced, not followed.
+	if err := os.Remove(filepath.Join(domainDir, "teszt")); err != nil {
+		t.Fatal(err)
+	}
+	dirs, err := openMailboxDirs(base, "teszt@pelda.hu", true, os.Getuid(), os.Getgid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dirs.close()
+	target := filepath.Join(outside, "target.txt")
+	if err := os.WriteFile(target, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(domainDir, "teszt", ".dovecot.sieve")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFileAt(dirs.homeFD, ".dovecot.sieve", []byte("new-script"), 0644, os.Getuid(), os.Getgid()); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "original" {
+		t.Fatalf("symlink target modified: %q, %v", got, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(domainDir, "teszt", ".dovecot.sieve")); err != nil || string(got) != "new-script" {
+		t.Fatalf("sieve script not replaced safely: %q, %v", got, err)
+	}
+}

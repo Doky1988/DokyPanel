@@ -157,6 +157,22 @@ EOF
         <FilesMatch \\.php$>
             SetHandler "proxy:unix:/run/php/dokypanel-pma.sock|fcgi://localhost"
         </FilesMatch>
+        <Files "config.inc.php">
+            Require all denied
+        </Files>
+    </Directory>
+    # A phpMyAdmin belső könyvtárai és a webes setup ne legyenek közvetlenül elérhetők.
+    <Directory /usr/share/phpmyadmin/setup>
+        Require all denied
+    </Directory>
+    <Directory /usr/share/phpmyadmin/libraries>
+        Require all denied
+    </Directory>
+    <Directory /usr/share/phpmyadmin/templates>
+        Require all denied
+    </Directory>
+    <Directory /usr/share/phpmyadmin/vendor>
+        Require all denied
     </Directory>
 
     # A CSS/JS/ikonok hosszan cache-elhetők: az URL-ben lévő ?v=filemtime

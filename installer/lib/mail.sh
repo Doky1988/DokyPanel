@@ -123,6 +123,15 @@ mail_uid = vmail
 mail_gid = vmail
 mail_privileged_group = vmail
 
+# DokyPanel: postfiók-kvóta
+# A kvótát a userdb SQL-lekérdezés adja felhasználónként.
+mail_plugins {
+  quota = yes
+}
+quota_storage_size = 1G
+quota "User quota" {
+}
+
 namespace inbox {
   inbox = yes
   separator = /
@@ -165,7 +174,7 @@ passdb sql {
 }
 
 userdb sql {
-  query = SELECT CONCAT('/var/vmail/', d.domain, '/', m.local_part) AS home FROM mail_mailboxes m JOIN mail_domains d ON d.id = m.domain_id WHERE m.email = '%{user}' AND m.active = 1
+  query = SELECT CONCAT('/var/vmail/', d.domain, '/', m.local_part) AS home, CONCAT(m.quota_mb * 1024 * 1024, 'B') AS quota_storage_size FROM mail_mailboxes m JOIN mail_domains d ON d.id = m.domain_id WHERE m.email = '%{user}' AND m.active = 1
   iterate_query = SELECT email AS username FROM mail_mailboxes WHERE active = 1
 }
 
@@ -205,8 +214,24 @@ service auth {
   }
 }
 
+protocol imap {
+  mail_plugins {
+    quota = yes
+    imap_quota = yes
+  }
+}
+
+protocol pop3 {
+  mail_plugins {
+    quota = yes
+  }
+}
+
 protocol lmtp {
-  mail_plugins = sieve
+  mail_plugins {
+    quota = yes
+    sieve = yes
+  }
 }
 
 sieve_script personal {

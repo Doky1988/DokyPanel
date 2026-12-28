@@ -345,11 +345,16 @@ class SecurityHardeningTest extends TestCase
 
         foreach ([
             'apply_roundcube_hardening',
+            'normalize_roundcube_loopback_config',
             "DokyPanel: Roundcube loopback",
-            "\$config['imap_host'] = ['ssl://127.0.0.1:993'];",
-            "\$config['smtp_host'] = 'tls://127.0.0.1:587';",
-            "'peer_name' => '\${mail_host}'",
-            "\$config['log_logins'] = true;",
+            "ssl://127.0.0.1:993",
+            "tls://127.0.0.1:587",
+            "'imap_host'",
+            "'smtp_host'",
+            "'peer_name'",
+            "'verify_peer_name'",
+            "'log_logins'",
+            "'log_dir'",
             'userlogins.log',
             'roundcube-auth',
             'failregex = Failed login for .* from <HOST> in session',
@@ -367,6 +372,48 @@ class SecurityHardeningTest extends TestCase
             $this->assertStringContainsString($needle, $mail);
         }
         $this->assertStringContainsString('apply_roundcube_hardening', file_get_contents(base_path('../installer/lib/common.sh')));
+    }
+
+    public function test_dovecot_quota_is_wired_to_the_mailbox_quota_field(): void
+    {
+        $mail = file_get_contents(base_path('../installer/lib/mail.sh'));
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+
+        foreach ([
+            "mail_plugins {\n  quota = yes\n}",
+            'quota_storage_size = 1G',
+            'quota "User quota" {',
+            "CONCAT(m.quota_mb * 1024 * 1024, 'B') AS quota_storage_size",
+            "protocol imap {\n  mail_plugins {\n    quota = yes\n    imap_quota = yes\n  }\n}",
+            "protocol pop3 {\n  mail_plugins {\n    quota = yes\n  }\n}",
+            "protocol lmtp {\n  mail_plugins {\n    quota = yes\n    sieve = yes\n  }\n}",
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $mail);
+        }
+        $this->assertStringContainsString('apply_existing_mail_quota_config()', $common);
+        $this->assertStringContainsString("CONCAT(m.quota_mb * 1024 * 1024, 'B') AS quota_storage_size", $common);
+        $this->assertStringContainsString('doveconf -n -c "$tmp"', $common);
+    }
+
+    public function test_base_firewall_opens_the_detected_ssh_ports_instead_of_a_hardcoded_port(): void
+    {
+        $base = file_get_contents(base_path('../installer/lib/base.sh'));
+
+        $this->assertStringContainsString('sshd -T', $base);
+        $this->assertStringContainsString('awk \'$1 == "port" { print $2 }\'', $base);
+        $this->assertStringContainsString('ufw allow "${ssh_port}/tcp"', $base);
+        $this->assertStringNotContainsString('ufw allow 22/tcp', $base);
+    }
+
+    public function test_write_conf_writes_atomically_with_final_permissions(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+
+        $this->assertStringContainsString('mktemp "${dst}.dokypanel.XXXXXX"', $common);
+        $this->assertStringContainsString('chmod "$mode" "$tmp"', $common);
+        $this->assertStringContainsString('chown "$owner" "$tmp"', $common);
+        $this->assertStringContainsString('mv -f "$tmp" "$dst"', $common);
+        $this->assertStringNotContainsString('cat >"$dst"', $common);
     }
 
     public function test_laravel_tinker_is_a_development_dependency_only(): void
@@ -434,7 +481,7 @@ class SecurityHardeningTest extends TestCase
         $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
 
         $this->assertStringContainsString('apply_existing_update_migrations()', $common);
-        $this->assertStringContainsString("apply_existing_memory_tuning\n    apply_existing_security_hardening\n    apply_serial_getty_fix", $common);
+        $this->assertStringContainsString("apply_existing_memory_tuning\n    apply_existing_security_hardening\n    apply_existing_mail_quota_config\n    apply_serial_getty_fix", $common);
         $this->assertStringContainsString('apply_serial_getty_fix()', $common);
         $this->assertStringContainsString('serial-getty@ttyS0.service', $common);
         $this->assertStringContainsString('failed to get terminal attributes', $common);

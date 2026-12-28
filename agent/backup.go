@@ -45,8 +45,12 @@ func fileSize(path string) int64 {
 
 // runShellToFile runs a bash command with pipefail and writes its stdout into path.
 func runShellToFile(path string, timeout time.Duration, script string, args ...string) error {
-	f, err := os.Create(path)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
+		return err
+	}
+	if err := f.Chmod(0600); err != nil {
+		_ = f.Close()
 		return err
 	}
 	defer f.Close()
@@ -69,10 +73,16 @@ func runBackupLocked() (*BackupManifest, error) {
 	if err := os.MkdirAll(backupRoot, 0700); err != nil {
 		return nil, err
 	}
+	if err := os.Chmod(backupRoot, 0700); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	id := now.Format("20060102-150405")
 	dir := filepath.Join(backupRoot, id)
 	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(dir, 0700); err != nil {
 		return nil, err
 	}
 	m := &BackupManifest{ID: id, CreatedAt: now.Format(time.RFC3339), Hostname: displayHostname(), Sizes: map[string]int64{}}

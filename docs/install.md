@@ -17,9 +17,10 @@ adatbázisok, postafiókok, tanúsítványok) a telepítő soha nem írja felül
     és a **PTR rekord** (reverse DNS) a tárhelyszolgáltatónál egyezzen ezzel a hosztnévvel.
 - A 25-ös kimenő port legyen nyitva (a legtöbb szolgáltatónál kérvényezni kell; ha zárt, a levelek
   küldése nem működik, a fogadás igen).
-- **Tűzfal a szolgáltatónál:** ha van külső tűzfal, engedélyezd a 22, 80, 443, 25, 465, 587, 993,
-  995, 110, 143, 21 és 40110–40210 (TCP), valamint az 53 (TCP/UDP) portokat. A szerver saját UFW-je
-  ezeket automatikusan beállítja.
+- **Tűzfal a szolgáltatónál:** ha van külső tűzfal, engedélyezd az SSH-hoz használt portot
+  (alapértelmezés: 22), a 80, 443, 25, 465, 587, 993, 995, 110, 143, 21 és 40110–40210 (TCP),
+  valamint az 53 (TCP/UDP) portokat. A szerver saját UFW-je ezeket automatikusan beállítja; az
+  SSH-portot a telepítő az `sshd -T` effektív beállításából olvassa ki.
 - Ha a domain a panel **BIND** zónájában lesz: a domain névkiszolgálói a szerverre mutassanak
   (glue rekordok a regisztrátornál). Külső DNS-szolgáltató (Hetzner, Cloudflare stb.) is használható:
   akkor a DNS rekordokat ott kell felvenni, a BIND nem kötelező.
@@ -145,7 +146,7 @@ ProFTPD-hez.
 
 | Szakasz | Mit telepít / állít be |
 |---|---|
-| `base` | alaprendszer: csomagok, időzóna, RAM-arányos swap, biztonsági és tuning sysctl (BBR ha támogatott), LLMNR kikapcsolás, unattended-upgrades, fail2ban hardening (növekvő bantime, recidive), UFW (22/80/443), `dokypanel` user, könyvtárak, napi mentés timere (02:00) |
+| `base` | alaprendszer: csomagok, időzóna, RAM-arányos swap, biztonsági és tuning sysctl (BBR ha támogatott), LLMNR kikapcsolás, unattended-upgrades, fail2ban hardening (növekvő bantime, recidive), UFW (az `sshd -T` szerinti SSH-port, valamint 80/443), `dokypanel` user, könyvtárak, napi mentés timere (02:00) |
 | `stack` | sury PHP 8.4/8.5, Apache + modulok + KeepAlive tuning, BIND, MariaDB (RAM-arányos buffer pool), ProFTPD, Postfix, Dovecot, Rspamd, ClamAV, Redis, Roundcube, certbot; UFW: FTP és DNS portok |
 | `agent` | `dokypanel-agent` (Go) fordítása és systemd szolgáltatásként indítása, agent token |
 | `panel` | panel alkalmazás (`/opt/dokypanel/panel`), `dokypanel` adatbázis, migrációk, admin fiók (csak ha még nincs felhasználó), phpMyAdmin 5.2.3 + SSO, ProFTPD SQL/FTPS, fail2ban `dokypanel-auth` jail, PHP-FPM pool, cron |

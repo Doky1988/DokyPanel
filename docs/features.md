@@ -44,7 +44,8 @@ Az alábbiakban azok a funkciók szerepelnek, amelyeket a panel használata köz
 - Levelezési domainek, postafiókok, aliasok és catch-all címek kezelhetők.
 - A panel domainenként DKIM kulcsot generál, és kimutatja a szükséges MX, SPF, DKIM és DMARC
   rekordokat.
-- A postafiókokhoz kvóta, jelszó, aktív állapot és automatikus válasz állítható be.
+- A postafiókokhoz kvóta, jelszó, aktív állapot és automatikus válasz állítható be. A kvótát a
+  Dovecot kényszeríti ki.
 - A levelezési DNS rekordok állapota a Levelezés oldalon ellenőrizhető. Ha a domain a panel BIND
   zónájában van, a rekordok egy gombbal beírhatók.
 - A webmail a Roundcube, a levélküldést és fogadást a Postfix, a Dovecot, a Rspamd és a ClamAV végzi.
