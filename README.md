@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <strong>Aktuális verzió:</strong> v0.19.26
+  <strong>Aktuális verzió:</strong> v0.19.27
 </p>
 
 <p align="center">
