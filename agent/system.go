@@ -143,15 +143,7 @@ func fail2banSummary() ([]Fail2banJail, int) {
 			if err != nil {
 				return
 			}
-			for _, sl := range strings.Split(so, "\n") {
-				sl = strings.TrimSpace(sl)
-				if strings.HasPrefix(sl, "Currently banned:") {
-					jails[idx].Banned, _ = strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(sl, "Currently banned:")))
-				}
-				if strings.HasPrefix(sl, "Total banned:") {
-					jails[idx].TotalBanned, _ = strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(sl, "Total banned:")))
-				}
-			}
+			jails[idx].Banned, jails[idx].TotalBanned = parseFail2banJailStatus(so)
 		}(i, name)
 	}
 	wg.Wait()
@@ -160,6 +152,23 @@ func fail2banSummary() ([]Fail2banJail, int) {
 		bannedTotal += j.Banned
 	}
 	return jails, bannedTotal
+}
+
+// A fail2ban-client faágas kimenetet ad, például:
+// "   |- Currently banned:\t14". A címkét ezért a sorban bárhol keressük.
+func parseFail2banJailStatus(out string) (banned, totalBanned int) {
+	const bannedLabel = "Currently banned:"
+	const totalLabel = "Total banned:"
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if idx := strings.Index(line, bannedLabel); idx >= 0 {
+			banned, _ = strconv.Atoi(strings.TrimSpace(line[idx+len(bannedLabel):]))
+		}
+		if idx := strings.Index(line, totalLabel); idx >= 0 {
+			totalBanned, _ = strconv.Atoi(strings.TrimSpace(line[idx+len(totalLabel):]))
+		}
+	}
+	return banned, totalBanned
 }
 
 func collectSystemCheck() map[string]any {
