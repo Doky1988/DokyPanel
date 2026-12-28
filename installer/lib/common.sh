@@ -337,6 +337,76 @@ EOF
     fi
 }
 
+# Rspamd: a localhost TCP listenerek ne fogadjanak privilegizált fájl/shm
+# bemeneteket, a Bayes/fuzzy Redis backend pedig a jelszavas helyi Redishez
+# kapcsolódjon. Hiba esetén a korábbi fájlok visszaállnak, és nem restartolunk.
+apply_rspamd_hardening() {
+    local local_dir="/etc/rspamd/local.d"
+    [[ -d "$local_dir" ]] || return 0
+    if ! id _rspamd >/dev/null 2>&1 || ! command -v rspamadm >/dev/null 2>&1; then
+        return 0
+    fi
+    local backup_dir changed=0
+    backup_dir="$(mktemp -d)"
+    local worker_content="# DokyPanel: ne fogadjon privilegizált fájl/shm bemenetet a TCP listenereken
+allow_file_and_shm_inputs = false;"
+    rspamd_install_local_file() {
+        local path="$1" mode="$2" group="$3" content="$4"
+        local tmp
+        tmp="$(mktemp)"
+        printf '%s\n' "$content" >"$tmp"
+        if [[ ! -f "$path" ]] || ! cmp -s "$tmp" "$path"; then
+            if [[ -f "$path" ]]; then
+                cp -a "$path" "$backup_dir/$(basename "$path")"
+            else
+                : >"$backup_dir/$(basename "$path").absent"
+            fi
+            install -m "$mode" -o root -g "$group" "$tmp" "$path"
+            changed=1
+        fi
+        rm -f "$tmp"
+    }
+    local worker
+    for worker in normal controller proxy; do
+        rspamd_install_local_file "$local_dir/worker-$worker.inc" 0644 root "$worker_content"
+    done
+    local redis_pass=""
+    if [[ -f "$CONF_DIR/redis.env" ]]; then
+        redis_pass="$(sed -nE 's/^REDIS_PASS=([^[:space:]]+).*/\1/p' "$CONF_DIR/redis.env" | tail -n1)"
+    fi
+    if [[ -n "$redis_pass" ]]; then
+        rspamd_install_local_file "$local_dir/redis.conf" 0640 _rspamd "# DokyPanel: Rspamd Redis backend (helyi, jelszavas Redis)
+servers = \"127.0.0.1:6379\";
+password = \"${redis_pass}\";
+timeout = 2s;"
+    else
+        warn "A Rspamd Redis konfigurációjához nem található a Redis jelszó"
+    fi
+    unset -f rspamd_install_local_file
+    if (( changed == 1 )); then
+        if rspamadm configtest >>"$LOG_FILE" 2>&1; then
+            if systemctl is-active --quiet rspamd 2>/dev/null; then
+                run_quiet systemctl restart rspamd || warn "A Rspamd újraindítása sikertelen a konfiguráció frissítése után"
+            fi
+        else
+            warn "A Rspamd konfiguráció ellenőrzése sikertelen, a módosítások visszaállítva"
+            local f
+            for f in "$backup_dir"/*.absent; do
+                [[ -e "$f" ]] || continue
+                rm -f "$local_dir/$(basename "$f" .absent)"
+            done
+            for f in "$backup_dir"/*; do
+                [[ -f "$f" ]] || continue
+                if [[ "$f" == *.absent ]]; then
+                    continue
+                fi
+                cp -a "$f" "$local_dir/$(basename "$f")"
+            done
+        fi
+    fi
+    rm -rf "$backup_dir"
+}
+
 # A Roundcube ne a szerver saját nyilvános IP-jén keresztül érje el a helyi
 # Dovecot/Postfix szolgáltatásokat, különben a fail2ban dovecot jail a hibás
 # webmail-belépéseknél a szerver saját IP-jét tilthatná ki. A tanúsítvány-ellenőrzés
@@ -418,6 +488,7 @@ EOF
 apply_existing_security_hardening() {
     apply_postfix_local_hardening
     apply_clamav_socket_hardening
+    apply_rspamd_hardening
     apply_roundcube_hardening
     # A régi webmail-vhost Host-header alapú átirányításának kanonizálása.
     local mail_vhost="/etc/apache2/sites-available/dokypanel-mail.conf"

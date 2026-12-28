@@ -549,6 +549,7 @@ EOF
 
     apply_postfix_local_hardening
     apply_clamav_socket_hardening
+    apply_rspamd_hardening
     apply_roundcube_hardening
 
     # ---------- fail2ban + firewall ----------

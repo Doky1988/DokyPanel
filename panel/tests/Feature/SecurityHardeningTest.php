@@ -284,6 +284,15 @@ class SecurityHardeningTest extends TestCase
         }
         $this->assertStringContainsString('apply_postfix_local_hardening', $mail);
         $this->assertStringContainsString('apply_clamav_socket_hardening', $mail);
+        $this->assertStringContainsString('apply_rspamd_hardening', $mail);
+        foreach ([
+            'apply_rspamd_hardening()', 'allow_file_and_shm_inputs = false;',
+            'for worker in normal controller proxy', 'worker-$worker.inc',
+            'local_dir="/etc/rspamd/local.d"', 'redis.conf', 'rspamadm configtest',
+            'servers = \\"127.0.0.1:6379\\";', 'password = \\"${redis_pass}\\";',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $common);
+        }
         $this->assertStringContainsString('RewriteRule ^ https://${mail_host}%{REQUEST_URI}', $mail);
         $this->assertStringNotContainsString('https://%{HTTP_HOST}%{REQUEST_URI}', $mail);
         $this->assertStringContainsString('permit_sasl_authenticated defer_unauth_destination', $mail);
