@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -97,9 +98,28 @@ func makePmaTarball(t *testing.T, ver string) []byte {
 }
 
 type pmaTestSite struct {
+	mu     sync.Mutex
 	server *httptest.Server
 	latest string
 	badSha bool
+}
+
+func (s *pmaTestSite) snapshot() (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.latest, s.badSha
+}
+
+func (s *pmaTestSite) setLatest(v string) {
+	s.mu.Lock()
+	s.latest = v
+	s.mu.Unlock()
+}
+
+func (s *pmaTestSite) setBadSha(v bool) {
+	s.mu.Lock()
+	s.badSha = v
+	s.mu.Unlock()
 }
 
 func newPmaTestSite(t *testing.T, installed, latest string) *pmaTestSite {
@@ -111,14 +131,16 @@ func newPmaTestSite(t *testing.T, installed, latest string) *pmaTestSite {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/version.json", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{"version": site.latest, "date": "2026-01-01"})
+		cur, _ := site.snapshot()
+		_ = json.NewEncoder(w).Encode(map[string]string{"version": cur, "date": "2026-01-01"})
 	})
-	tarPath := "/" + site.latest + "/phpMyAdmin-" + site.latest + "-all-languages.tar.gz"
+	tarPath := "/" + latest + "/phpMyAdmin-" + latest + "-all-languages.tar.gz"
 	mux.HandleFunc(tarPath, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(tarball)
 	})
 	mux.HandleFunc(tarPath+".sha256", func(w http.ResponseWriter, r *http.Request) {
-		if site.badSha {
+		_, bad := site.snapshot()
+		if bad {
 			_, _ = w.Write([]byte(strings.Repeat("0", 64) + "  phpMyAdmin.tar.gz\n"))
 			return
 		}
@@ -181,14 +203,14 @@ func TestPmaInfo(t *testing.T) {
 		t.Fatalf("unexpected info for minor update: %#v", info)
 	}
 
-	f.site.latest = "6.0.0"
+	f.site.setLatest("6.0.0")
 	pmaCache = &pmaLatestCache{}
 	info = a.pmaInfo()
 	if info["update_available"] != true || info["can_update"] != false || info["major_update"] != true {
 		t.Fatalf("major update must not be auto-installable: %#v", info)
 	}
 
-	f.site.latest = "5.2.3"
+	f.site.setLatest("5.2.3")
 	pmaCache = &pmaLatestCache{}
 	info = a.pmaInfo()
 	if info["update_available"] != false || info["can_update"] != false {
@@ -260,7 +282,7 @@ func TestRunPmaUpdateSuccess(t *testing.T) {
 
 func TestRunPmaUpdateBadChecksumKeepsOldInstall(t *testing.T) {
 	f := setupPmaFixture(t, "5.2.3", "5.2.4")
-	f.site.badSha = true
+	f.site.setBadSha(true)
 
 	if _, err := runPmaUpdate(false, ""); err == nil || !strings.Contains(err.Error(), "SHA256") {
 		t.Fatalf("expected SHA256 failure, got %v", err)

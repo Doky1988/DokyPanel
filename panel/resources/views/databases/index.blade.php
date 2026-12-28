@@ -106,7 +106,7 @@
             </div>
             <div class="field field-wide">
                 <label for="password">Jelszó (opcionális)</label>
-                <input id="password" name="password" type="text" class="input mono" value="{{ old('password') }}" placeholder="Ha üresen hagyod, generálunk egy erős jelszót" maxlength="64" autocomplete="new-password" spellcheck="false">
+                <input id="password" name="password" type="text" class="input mono" value="" placeholder="Ha üresen hagyod, generálunk egy erős jelszót" maxlength="64" autocomplete="new-password" spellcheck="false">
                 @error('password') <span class="error-text">{{ $message }}</span> @enderror
                 <span class="hint">10-64 karakter; szóköz, idézőjel, pontosvessző, backslash és backtick nélkül. A jelszó csak létrehozáskor jelenik meg egyszer.</span>
             </div>

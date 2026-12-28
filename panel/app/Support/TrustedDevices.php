@@ -6,6 +6,7 @@ use App\Models\TrustedDevice;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 
 class TrustedDevices
@@ -70,9 +71,36 @@ class TrustedDevices
             return null;
         }
 
-        $device->forceFill(['last_used_at' => now()])->save();
+        // Minden használatkor új token kerül a sütibe, a lejárat változatlan
+        // marad. Így egy korábban ellopott token a következő használat után
+        // már nem érvényes, és a fix 30 napos ablak sem hosszabbodik.
+        $newToken = bin2hex(random_bytes(32));
+        $expiresAt = $device->expires_at->copy();
+        $device->forceFill([
+            'token_hash' => hash('sha256', $newToken),
+            'last_used_at' => now(),
+        ])->save();
+        self::queueCookie($device->id.'|'.$newToken, $expiresAt);
 
         return $device;
+    }
+
+    /**
+     * Teljes kijelentkezés: a munkamenet, az emlékező süti és a megbízható
+     * eszköz sütije is törlődik. Hiba esetén sem maradhat fél-állapot.
+     */
+    public static function logoutBrowser(Request $request, ?User $user = null): void
+    {
+        $guard = Auth::guard('web');
+        Cookie::queue(Cookie::forget(
+            $guard->getRecallerName(),
+            (string) config('session.path', '/'),
+            config('session.domain')
+        ));
+        self::forgetCookie();
+        $guard->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
     }
 
     public static function current(Request $request, User $user): ?TrustedDevice

@@ -124,7 +124,7 @@ class HostingTest extends TestCase
 
         $response = $this->actingAs($this->user)->get('/adatbazisok/'.$db->id.'/dump');
         $response->assertOk();
-        $this->assertStringContainsString('DokyPanel dump of shop_db', $response->getContent());
+        $this->assertStringContainsString('DokyPanel dump of shop_db', $response->streamedContent());
         $this->assertStringContainsString('attachment;', $response->headers->get('content-disposition'));
 
         $this->actingAs($this->user)->delete('/adatbazisok/'.$db->id)->assertRedirect('/adatbazisok');
@@ -217,7 +217,7 @@ class HostingTest extends TestCase
         $this->assertSame('pelda_ftp', $ftp->username);
         $this->assertSame(1001, $ftp->uid);
         $this->assertSame('/var/www/pelda.hu/public', $ftp->homedir);
-        $this->assertStringStartsWith('$6$rounds=5000$', $ftp->password);
+        $this->assertStringStartsWith('$6$rounds=50000$', $ftp->password);
         $this->assertTrue($ftp->active);
 
         // invalid and duplicate username

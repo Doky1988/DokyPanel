@@ -96,7 +96,10 @@ class SupportAccessTest extends TestCase
             ->assertSessionHasErrors('current_password', null, 'support_start');
 
         $this->assertSame([], $this->agent->supportCalls);
-        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'settings.password_failed',
+            'subject' => $this->user->email,
+        ]);
     }
 
     public function test_start_validates_mode_duration_and_fix_confirmation(): void
@@ -150,7 +153,11 @@ class SupportAccessTest extends TestCase
             ->assertSee('Port: 22')
             ->assertSee('Felhasználó: dokypanel-support')
             ->assertSee('Hostkulcs ujjlenyomat: SHA256:testhostkeyfingerprint')
-            ->assertSee('ssh -i dokypanel-support.key -o IdentitiesOnly=yes -p 22 dokypanel-support@server.example.com')
+            ->assertSee('Ismert gazda (mentsd dokypanel-support_known_hosts néven):')
+            ->assertSee('server.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestHostKey')
+            ->assertSee('StrictHostKeyChecking=yes')
+            ->assertSee('UserKnownHostsFile=dokypanel-support_known_hosts')
+            ->assertSee('ssh -i dokypanel-support.key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=dokypanel-support_known_hosts -p 22 dokypanel-support@server.example.com')
             ->assertSee('data-support-key-card', false)
             ->assertSee('Csomag másolása')
             ->assertSee('Csak most látható')
@@ -252,6 +259,18 @@ class SupportAccessTest extends TestCase
         $this->actingAs($this->user)->get('/beallitasok')->assertOk()
             ->assertSee('Nyitva – nincs kapcsolat')
             ->assertSee('Jelenleg nincs aktív SSH-kapcsolat');
+    }
+
+    public function test_failed_support_cleanup_is_shown_while_session_remains_active(): void
+    {
+        $this->agent->support = $this->activeSupport([
+            'cleanup_error' => 'támogatási folyamat még fut',
+        ]);
+
+        $this->actingAs($this->user)->get('/beallitasok')->assertOk()
+            ->assertSee('A támogatási hozzáférés lezárása nem fejeződött be.')
+            ->assertSee('támogatási folyamat még fut')
+            ->assertSee('A támogatási hozzáférés nyitva van');
     }
 
     public function test_stop_does_not_require_password_and_logs_audit_once(): void

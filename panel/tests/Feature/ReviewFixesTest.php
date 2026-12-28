@@ -72,6 +72,28 @@ class ReviewFixesTest extends TestCase
         $this->assertStringContainsString('name="backup_id" value="20261227-020000"', $html);
     }
 
+    public function test_current_password_attempts_are_rate_limited_and_logged(): void
+    {
+        $user = User::factory()->create(['password' => 'correct-horse-battery']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($user)->from('/beallitasok')->post('/beallitasok/email', [
+                'email' => 'uj@example.com',
+                'current_password' => 'wrong-password',
+            ])->assertSessionHasErrors('current_password', null, 'email_form');
+        }
+
+        $this->actingAs($user)->from('/beallitasok')->post('/beallitasok/email', [
+            'email' => 'uj@example.com',
+            'current_password' => 'correct-horse-battery',
+        ])->assertSessionHasErrors('current_password', null, 'email_form');
+
+        $errors = session('errors')->getBag('email_form')->get('current_password');
+        $this->assertStringContainsString('Túl sok hibás jelszópróbálkozás', $errors[0]);
+        $this->assertSame($user->email, $user->fresh()->email);
+        $this->assertSame(5, \App\Models\AuditLog::where('action', 'settings.password_failed')->count());
+    }
+
     public function test_current_password_errors_render_only_under_the_submitted_settings_form(): void
     {
         $user = User::factory()->create(['password' => 'correct-horse-battery']);

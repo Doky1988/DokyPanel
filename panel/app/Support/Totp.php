@@ -35,21 +35,29 @@ class Totp
 
     public static function verify(string $secret, string $code, int $window = 1): bool
     {
+        return self::verifySlice($secret, $code, $window) !== null;
+    }
+
+    /**
+     * Return the matched 30-second time slice, or null when the code is wrong.
+     */
+    public static function verifySlice(string $secret, string $code, int $window = 1): ?int
+    {
         $code = preg_replace('/[\s-]+/', '', $code);
         if (! preg_match('/^\d{6}$/', $code)) {
-            return false;
+            return null;
         }
         if ($secret === '') {
-            return false;
+            return null;
         }
         $slice = intdiv(time(), self::PERIOD);
         for ($i = -$window; $i <= $window; $i++) {
             if (hash_equals(self::code($secret, $slice + $i), $code)) {
-                return true;
+                return $slice + $i;
             }
         }
 
-        return false;
+        return null;
     }
 
     public static function otpauthUri(string $secret, string $account, string $issuer): string

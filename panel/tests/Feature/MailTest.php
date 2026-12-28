@@ -97,7 +97,7 @@ class MailTest extends TestCase
         $mb = MailMailbox::firstOrFail();
         $this->assertSame('info@example.com', $mb->email);
         $this->assertSame(2048, $mb->quota_mb);
-        $this->assertStringStartsWith('{SHA512-CRYPT}$6$rounds=5000$', $mb->password_hash);
+        $this->assertStringStartsWith('{SHA512-CRYPT}$6$rounds=50000$', $mb->password_hash);
 
         $flash = session('success');
         $this->assertSame(1, preg_match('/Jelszó: (\S+)/u', $flash, $m));

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestStarterPageHTMLIsBrandedAndSelfContained(t *testing.T) {
@@ -112,6 +113,37 @@ func TestUpgradeStarterPagesReplacesOnlyLegacyStarter(t *testing.T) {
 	}
 	if fi, err := os.Lstat(filepath.Join(linkDir, "index.html")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 		t.Errorf("symlink index.html must be left untouched")
+	}
+}
+
+func TestUpgradeStarterPagesSkipsOversizedIndex(t *testing.T) {
+	base := t.TempDir()
+	dir := filepath.Join(base, "nagy.hu", "public")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	legacy := "<!doctype html><style>" + legacyStarterBrandCSS + "</style><div>A weboldal elkészült</div><footer>" + legacyStarterFooter + "2026</footer>"
+	big := legacy + strings.Repeat(" ", starterPageMaxBytes)
+	p := filepath.Join(dir, "index.html")
+	if err := os.WriteFile(p, []byte(big), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := upgradeStarterPages(base); got != 0 {
+		t.Fatalf("oversized index.html must not be upgraded, got %d", got)
+	}
+	content, err := os.ReadFile(p)
+	if err != nil || string(content) != big {
+		t.Fatalf("oversized file was modified: %v", err)
+	}
+}
+
+func TestRunCmdLimitedCapsOutputWhileCommandRuns(t *testing.T) {
+	out, err := runCmdLimited(5*time.Second, 16, "sh", "-c", "printf 'abcdefghijklmnopqrstuvwxyz0123456789'")
+	if err != nil {
+		t.Fatalf("runCmdLimited: %v", err)
+	}
+	if len(out) != 16 || out != "abcdefghijklmnop" {
+		t.Fatalf("limited output = %q (len %d)", out, len(out))
 	}
 }
 

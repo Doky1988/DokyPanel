@@ -130,7 +130,7 @@ class TrustedDeviceTest extends TestCase
         $this->assertNull($response->getCookie(TrustedDevices::COOKIE));
     }
 
-    public function test_remembered_login_without_trusted_cookie_requires_2fa_and_then_renews_trust(): void
+    public function test_remembered_login_without_trusted_cookie_requires_full_login_and_clears_cookies(): void
     {
         [$user, $secret] = $this->twoFactorUser();
 
@@ -141,16 +141,18 @@ class TrustedDeviceTest extends TestCase
         TrustedDevice::query()->delete();
 
         $this->expireSession();
-        $this->withCookie($recallerName, $recaller->getValue())
-            ->get('/')
-            ->assertRedirect('/two-factor');
+        $denied = $this->withCookie($recallerName, $recaller->getValue())
+            ->get('/');
+        $denied->assertRedirect('/login');
+        $denied->assertCookieExpired($recallerName);
+        $denied->assertCookieExpired(TrustedDevices::COOKIE);
+        $this->assertGuest();
 
-        $verified = $this->withCookie($recallerName, $recaller->getValue())
-            ->post('/two-factor', ['code' => Totp::code($secret)]);
-        $verified->assertRedirect('/');
-        $this->assertAuthenticatedAs($user);
-        $this->assertDatabaseCount('trusted_devices', 1);
-        $this->assertNotNull($verified->getCookie(TrustedDevices::COOKIE));
+        // 2FA-t külön nem lehet befejezni: a teljes belépés szükséges.
+        $this->withCookie($recallerName, $recaller->getValue())
+            ->post('/two-factor', ['code' => Totp::code($secret)])
+            ->assertRedirect('/login');
+        $this->assertGuest();
     }
 
     public function test_expired_trusted_device_is_deleted_and_does_not_skip_2fa(): void
@@ -167,12 +169,14 @@ class TrustedDeviceTest extends TestCase
         $denied = $this->withCookie($recallerName, $recaller->getValue())
             ->withCookie(TrustedDevices::COOKIE, $trusted->getValue())
             ->get('/');
-        $denied->assertRedirect('/two-factor');
+        $denied->assertRedirect('/login');
         $denied->assertCookieExpired(TrustedDevices::COOKIE);
+        $denied->assertCookieExpired($recallerName);
         $this->assertDatabaseCount('trusted_devices', 0);
+        $this->assertGuest();
     }
 
-    public function test_tampered_trusted_token_is_rejected(): void
+    public function test_tampered_trusted_token_is_rejected_and_forces_full_login(): void
     {
         [$user, $secret] = $this->twoFactorUser();
 
@@ -187,7 +191,40 @@ class TrustedDeviceTest extends TestCase
         $this->withCookie($recallerName, $recaller->getValue())
             ->withCookie(TrustedDevices::COOKIE, $tampered)
             ->get('/')
-            ->assertRedirect('/two-factor');
+            ->assertRedirect('/login');
+        $this->assertGuest();
+        $this->assertDatabaseCount('trusted_devices', 0);
+    }
+
+    public function test_trusted_token_rotates_on_each_use_without_extending_expiry_and_old_token_is_replayed_rejected(): void
+    {
+        [$user, $secret] = $this->twoFactorUser();
+
+        $response = $this->loginWithTwoFactor($user, $secret, true);
+        $recallerName = Auth::guard('web')->getRecallerName();
+        $recaller = $response->getCookie($recallerName);
+        $firstTrusted = $response->getCookie(TrustedDevices::COOKIE);
+        $device = TrustedDevice::firstOrFail();
+        $expiresAt = $device->expires_at->timestamp;
+
+        $this->expireSession();
+        $restored = $this->withCookie($recallerName, $recaller->getValue())
+            ->withCookie(TrustedDevices::COOKIE, $firstTrusted->getValue())
+            ->get('/');
+        $restored->assertOk();
+        $rotated = $restored->getCookie(TrustedDevices::COOKIE);
+        $this->assertNotNull($rotated);
+        $this->assertNotSame($firstTrusted->getValue(), $rotated->getValue());
+        $this->assertEqualsWithDelta($expiresAt, $rotated->getExpiresTime(), 120);
+        $this->assertEqualsWithDelta($expiresAt, $device->fresh()->expires_at->timestamp, 5);
+
+        // A régi token párja már nem használható újra.
+        $this->expireSession();
+        $this->withCookie($recallerName, $recaller->getValue())
+            ->withCookie(TrustedDevices::COOKIE, $firstTrusted->getValue())
+            ->get('/')
+            ->assertRedirect('/login');
+        $this->assertGuest();
     }
 
     public function test_settings_lists_current_trusted_device_and_lets_user_revoke_it(): void
@@ -316,7 +353,8 @@ class TrustedDeviceTest extends TestCase
         $this->withCookie($recallerName, $recaller->getValue())
             ->withCookie(TrustedDevices::COOKIE, $trusted->getValue())
             ->get('/')
-            ->assertRedirect('/two-factor');
+            ->assertRedirect('/login');
+        $this->assertGuest();
         $this->assertDatabaseCount('trusted_devices', 0);
     }
 }

@@ -24,8 +24,10 @@ class EnsureTwoFactor
             return $next($request);
         }
 
-        // Ha az emlékező süti hozta vissza a felhasználót, egy érvényes
-        // megbízható eszköz token ugyanazzal a lejárattal folytatja a belépést.
+        // Ha az emlékező süti hozta vissza a felhasználót, csak érvényes
+        // megbízható eszköz token esetén folytatódhat a belépés. Ha a token
+        // hiányzik, lejárt vagy visszavonták, nem 2FA-t kérünk külön: a teljes
+        // belépés (jelszó + 2FA) szükséges, mindkét süti törlésével.
         if (Auth::guard('web')->viaRemember()) {
             $device = TrustedDevices::validate($request, $user);
             if ($device !== null) {
@@ -37,13 +39,11 @@ class EnsureTwoFactor
 
                 return $next($request);
             }
-            // Ha az emlékező süti érvényes, de a megbízható eszköz nem, a 2FA
-            // sikere után újra ki kell adni mindkettőt a közös lejárattal.
-            $request->session()->put('login_remember', true);
         }
 
-        $request->session()->put('url.intended', $request->fullUrl());
+        TrustedDevices::logoutBrowser($request, $user);
 
-        return redirect()->route('two-factor.show');
+        return redirect()->route('login')
+            ->with('error', 'A megbízható eszköz már nem érvényes. Jelentkezz be újra e-mail címmel, jelszóval és kétfaktoros kóddal.');
     }
 }

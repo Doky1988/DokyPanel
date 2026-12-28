@@ -7,6 +7,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -218,23 +219,61 @@ func dirOf(p string) string {
 	return p[:i]
 }
 
+type limitedBuffer struct {
+	buf bytes.Buffer
+	max int
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.buf.Len() < b.max {
+		remaining := b.max - b.buf.Len()
+		if len(p) > remaining {
+			_, _ = b.buf.Write(p[:remaining])
+		} else {
+			_, _ = b.buf.Write(p)
+		}
+	}
+	// Mindig jelezzük a teljes írást, különben a gyermekfolyamat blokkolna.
+	return len(p), nil
+}
+
+func (b *limitedBuffer) String() string {
+	return b.buf.String()
+}
+
+func newManagedCmd(ctx context.Context, name string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = append(os.Environ(), "LC_ALL=C", "DEBIAN_FRONTEND=noninteractive")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+	cmd.WaitDelay = 2 * time.Second
+	return cmd
+}
+
 // runCmd executes a command with a timeout and returns combined output.
 func runCmd(timeout time.Duration, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = append(os.Environ(), "LC_ALL=C", "DEBIAN_FRONTEND=noninteractive")
+	cmd := newManagedCmd(ctx, name, args...)
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 
-// runCmdLimited is like runCmd but caps the returned output size.
+// runCmdLimited caps memory used by the output while the command is running.
 func runCmdLimited(timeout time.Duration, maxBytes int, name string, args ...string) (string, error) {
-	out, err := runCmd(timeout, name, args...)
-	if len(out) > maxBytes {
-		out = out[:maxBytes]
-	}
-	return out, err
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := newManagedCmd(ctx, name, args...)
+	out := &limitedBuffer{max: maxBytes}
+	cmd.Stdout = out
+	cmd.Stderr = out
+	err := cmd.Run()
+	return strings.TrimSpace(out.String()), err
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

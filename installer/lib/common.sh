@@ -346,6 +346,13 @@ apply_rspamd_hardening() {
     if ! id _rspamd >/dev/null 2>&1 || ! command -v rspamadm >/dev/null 2>&1; then
         return 0
     fi
+    # A DKIM könyvtár és kulcsok root tulajdonúak maradnak, az _rspamd csak
+    # csoportjogosultsággal olvashatja őket (nem írhat symlinket a könyvtárba).
+    install -d -m 0750 -o root -g _rspamd /var/lib/rspamd/dkim >>"$LOG_FILE" 2>&1 || warn "A DKIM könyvtár jogosultságának beállítása sikertelen"
+    if [[ -d /var/lib/rspamd/dkim ]]; then
+        find /var/lib/rspamd/dkim -mindepth 1 -maxdepth 1 -type f -name '*.key' \
+            -exec chown root:_rspamd {} + -exec chmod 0640 {} + >>"$LOG_FILE" 2>&1 || warn "A DKIM kulcsok jogosultságának beállítása sikertelen"
+    fi
     local backup_dir changed=0
     backup_dir="$(mktemp -d)"
     local worker_content="# DokyPanel: ne fogadjon privilegizált fájl/shm bemenetet a TCP listenereken

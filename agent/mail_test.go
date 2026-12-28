@@ -110,6 +110,67 @@ func TestDeleteMailboxDataDoesNotFollowSymlinkedMailbox(t *testing.T) {
 	}
 }
 
+func TestEnsureMailDomainDirRejectsSymlinkedDomain(t *testing.T) {
+	oldBase := mailBaseDir
+	t.Cleanup(func() { mailBaseDir = oldBase })
+	mailBaseDir = t.TempDir()
+	outside := t.TempDir()
+	before, err := os.Stat(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(mailBaseDir, "pelda.hu")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureMailDomainDir("pelda.hu", os.Getuid(), os.Getgid()); err == nil {
+		t.Fatal("ensureMailDomainDir followed a symlinked domain directory")
+	}
+	after, err := os.Stat(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Mode().Perm() != before.Mode().Perm() {
+		t.Fatalf("outside directory permissions changed from %o to %o", before.Mode().Perm(), after.Mode().Perm())
+	}
+}
+
+func TestEnsureDKIMKeyRejectsSymlinkedDirectoryAndReplacesSymlinkedKey(t *testing.T) {
+	oldDir := dkimKeyDir
+	t.Cleanup(func() { dkimKeyDir = oldDir })
+
+	dkimKeyDir = filepath.Join(t.TempDir(), "dkim-link")
+	outsideDir := t.TempDir()
+	if err := os.Symlink(outsideDir, dkimKeyDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensureDKIMKey("pelda.hu"); err == nil {
+		t.Fatal("ensureDKIMKey followed a symlinked DKIM directory")
+	}
+
+	dkimKeyDir = t.TempDir()
+	target := filepath.Join(t.TempDir(), "target.txt")
+	if err := os.WriteFile(target, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	keyPath := filepath.Join(dkimKeyDir, "pelda.hu.key")
+	if err := os.Symlink(target, keyPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensureDKIMKey("pelda.hu"); err != nil {
+		t.Fatalf("ensureDKIMKey: %v", err)
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "original" {
+		t.Fatalf("symlink target modified: %q, %v", got, err)
+	}
+	fi, err := os.Lstat(keyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !fi.Mode().IsRegular() || fi.Mode().Perm() != 0640 {
+		t.Fatalf("DKIM key must be a regular 0640 file, got %v", fi.Mode())
+	}
+}
+
 func TestOpenMailboxDirsRejectsSymlinkAndWriteFileAtDoesNotFollowIt(t *testing.T) {
 	base := t.TempDir()
 	domainDir := filepath.Join(base, "pelda.hu")

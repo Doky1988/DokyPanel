@@ -12,7 +12,6 @@ fi
 TAG="v${VERSION}"
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-ROOT="$(pwd)"
 
 SIGNING_KEY="${DOKYPANEL_RELEASE_KEY:-/root/.ssh/dokypanel-release_ed25519}"
 for tool in ssh-keygen sha256sum gh; do
@@ -63,16 +62,16 @@ sed -i -E "s/const VERSION = '[^']+';/const VERSION = '${VERSION}';/" panel/publ
 sed -i -E "s#(<strong>Aktuális verzió:</strong> v)[0-9]+\.[0-9]+\.[0-9]+#\1${VERSION}#" README.md
 
 echo "Tesztek futtatása..."
-if [[ -d panel/vendor ]] && command -v php8.4 >/dev/null 2>&1; then
-    (cd panel && php8.4 artisan test)
-else
-    echo "FIGYELEM: a panel tesztek kimaradtak (nincs panel/vendor vagy php8.4)." >&2
+if [[ ! -d panel/vendor ]] || ! command -v php8.4 >/dev/null 2>&1; then
+    echo "A kiadáshoz a panel tesztek futtatásához panel/vendor és php8.4 szükséges." >&2
+    exit 1
 fi
-if command -v go >/dev/null 2>&1; then
-    (cd agent && go test ./...)
-else
-    echo "FIGYELEM: a Go tesztek kimaradtak (nincs go)." >&2
+(cd panel && php8.4 artisan test)
+if ! command -v go >/dev/null 2>&1; then
+    echo "A kiadáshoz a Go tesztek futtatásához go szükséges." >&2
+    exit 1
 fi
+(cd agent && go test ./...)
 
 trap - ERR
 git add panel/config/dokypanel.php panel/public/sw.js README.md
@@ -94,13 +93,22 @@ ssh-keygen -Y sign -f "$SIGNING_KEY" -n dokypanel-release "$RELEASE_SHA" >/dev/n
 
 echo "Feltöltés a GitHubra..."
 git push origin main
-git push origin "${TAG}"
+# Először piszkozatként töltjük fel a csomagokat, hogy a tag csak a teljes,
+# ellenőrzött mellékletekkel együtt váljon nyilvánossá.
 if ! gh release create "$TAG" "$RELEASE_TAR" "$RELEASE_SHA" "$RELEASE_SIG" \
-    --title "DokyPanel v${VERSION}" --notes "DokyPanel v${VERSION}"; then
+    --draft --target main --title "DokyPanel v${VERSION}" --notes "DokyPanel v${VERSION}"; then
     trap - EXIT
-    echo "A GitHub-kiadás mellékleteinek feltöltése sikertelen. A tag felkerült, de az önfrissítéshez szükséges aláírt csomag hiányzik." >&2
+    echo "A GitHub-kiadás piszkozatának feltöltése sikertelen. A kiadás nem jelent meg." >&2
     echo "A csomagok megmaradtak itt: ${RELEASE_DIR}" >&2
-    echo "Pótlás: gh release create ${TAG} '${RELEASE_TAR}' '${RELEASE_SHA}' '${RELEASE_SIG}' --title 'DokyPanel v${VERSION}' --notes 'DokyPanel v${VERSION}'" >&2
+    exit 1
+fi
+ASSET_COUNT="$(gh release view "$TAG" --json assets --jq '.assets | length' 2>/dev/null || echo 0)"
+if [[ "$ASSET_COUNT" != "3" ]]; then
+    echo "A piszkozat nem tartalmazza mindhárom kiadási mellékletet (talált: ${ASSET_COUNT})." >&2
+    exit 1
+fi
+if ! gh release edit "$TAG" --draft=false --latest; then
+    echo "A kiadás közzététele sikertelen; a piszkozat megmaradt." >&2
     exit 1
 fi
 echo "Kész: ${TAG} közzétéve (aláírt kiadási csomaggal). A panelek a következő ellenőrzésnél (max. 6 óra) jelzik."

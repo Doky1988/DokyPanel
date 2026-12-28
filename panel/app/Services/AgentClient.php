@@ -410,13 +410,34 @@ class AgentClient
 
     public function dumpDatabase(string $name): string
     {
-        $response = $this->send('POST', '/v1/db/dump', ['name' => $name], 180);
+        $body = $this->databaseDumpStream($name);
+        try {
+            return $body->getContents();
+        } finally {
+            $body->close();
+        }
+    }
+
+    public function databaseDumpStream(string $name): \Psr\Http\Message\StreamInterface
+    {
+        try {
+            $response = Http::withToken($this->token)
+                ->acceptJson()
+                ->timeout(180)
+                ->withOptions([
+                    'stream' => true,
+                    'curl' => [CURLOPT_UNIX_SOCKET_PATH => $this->socket],
+                ])
+                ->post('http://localhost/v1/db/dump', ['name' => $name]);
+        } catch (ConnectionException $e) {
+            throw new AgentException('A DokyPanel agent nem érhető el.', 0, $e);
+        }
         if (! $response->successful()) {
             $message = $response->json('error') ?? ('HTTP '.$response->status());
 
             throw new AgentException((string) $message);
         }
 
-        return $response->body();
+        return $response->toPsrResponse()->getBody();
     }
 }

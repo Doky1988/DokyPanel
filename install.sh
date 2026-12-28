@@ -3,7 +3,6 @@
 # Használat: sudo bash install.sh [az installer további opciói]
 set -euo pipefail
 
-REPO_URL="https://github.com/Doky1988/DokyPanel.git"
 RELEASES_BASE="https://github.com/Doky1988/DokyPanel/releases/download"
 RELEASE_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOP3qfy72EP8skZ+/4lNHbAUQvJaAFZjGoNJGpH1l3qd dokypanel-release"
 REPO_DIR="/opt/dokypanel/repo"
@@ -56,9 +55,13 @@ if ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! co
 fi
 
 msg "Legfrissebb kiadás keresése…"
-TAG="$(git ls-remote --tags --refs "$REPO_URL" 'v*' 2>/dev/null | awk '{print $2}' | sed 's#refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
-if [[ -z "$TAG" ]]; then
-    err "Nem található DokyPanel kiadási tag a GitHubon."
+# Csak a közzétett (nem piszkozat) kiadást választjuk, amelyhez a GitHub
+# szerint már tartoznak a feltöltött mellékletek.
+TAG="$(curl -fsSL --max-time 30 -H 'Accept: application/vnd.github+json' \
+    'https://api.github.com/repos/Doky1988/DokyPanel/releases/latest' 2>/dev/null \
+    | sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1 || true)"
+if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    err "Nem található közzétett DokyPanel kiadás a GitHubon."
     exit 1
 fi
 VERSION="${TAG#v}"

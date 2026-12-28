@@ -3,7 +3,7 @@
 
 GO_TOOLCHAIN_VERSION="1.27.5"
 GO_TOOLCHAIN_SHA256_AMD64="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
-GO_TOOLCHAIN_SHA256_ARM64="6646f0fca41f88090aef3ebbfc2c93a80b33c329f16f8a140302809eea0ebbdb"
+GO_TOOLCHAIN_SHA256_ARM64="6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
 GO_TOOLCHAIN_DIR="/usr/local/go"
 GO_TOOLCHAIN_BIN="${GO_TOOLCHAIN_DIR}/bin/go"
 
@@ -161,7 +161,10 @@ EOF
         [[ -S /run/dokypanel/agent.sock ]] && break
         sleep 0.25
     done
-    if curl -fsS --unix-socket /run/dokypanel/agent.sock -H "Authorization: Bearer $(cat "$CONF_DIR/agent.token")" http://localhost/v1/health 2>/dev/null | grep -q '"ok":true'; then
+    # A tokent nem tesszük a curl parancssorába (processzlista), hanem stdinről
+    # olvasott curl-konfigurációban adjuk át.
+    if printf 'header = "Authorization: Bearer %s"\nurl = "http://localhost/v1/health"\n' "$(cat "$CONF_DIR/agent.token")" \
+        | curl -fsS --config - --unix-socket /run/dokypanel/agent.sock 2>/dev/null | grep -q '"ok":true'; then
         log "Agent fut, egészségügyi ellenőrzés rendben."
     else
         die "Az agent nem válaszol a Unix socketon"

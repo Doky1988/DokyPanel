@@ -292,7 +292,44 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('git archive --format=tar.gz', $release);
         $this->assertStringContainsString('ssh-keygen -Y sign', $release);
         $this->assertStringContainsString('gh release create', $release);
+        $this->assertStringContainsString('--draft', $release);
+        $this->assertStringContainsString('gh release edit', $release);
+        $this->assertStringContainsString('--draft=false', $release);
         $this->assertStringContainsString('DOKYPANEL_RELEASE_KEY', $release);
+    }
+
+    public function test_installer_secrets_are_not_passed_as_process_arguments(): void
+    {
+        $agent = file_get_contents(base_path('../installer/lib/agent.sh'));
+        $panel = file_get_contents(base_path('../installer/lib/panel.sh'));
+        $bootstrap = file_get_contents(base_path('../install.sh'));
+
+        $this->assertStringContainsString("curl -fsS --config - --unix-socket", $agent);
+        $this->assertStringNotContainsString('curl -fsS --unix-socket /run/dokypanel/agent.sock -H "Authorization:', $agent);
+        $this->assertStringContainsString('--password-stdin', $panel);
+        $this->assertStringNotContainsString('--password="$panel_pass"', $panel);
+        $this->assertStringContainsString('releases/latest', $bootstrap);
+    }
+
+    public function test_self_update_takes_shared_maintenance_lock_and_cleans_temp_config(): void
+    {
+        $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
+        $this->assertStringContainsString('flock -n 9', $selfupdate);
+        $this->assertStringContainsString('/run/dokypanel/maintenance.lock', $selfupdate);
+        $this->assertStringContainsString('rm -f "$TMP_CONF"', $selfupdate);
+    }
+
+    public function test_handled_password_hash_rounds_and_minimum_length(): void
+    {
+        $ftp = file_get_contents(base_path('../panel/app/Models/FtpUser.php'));
+        $mail = file_get_contents(base_path('../panel/app/Models/MailMailbox.php'));
+        $ftpController = file_get_contents(base_path('../panel/app/Http/Controllers/FtpController.php'));
+        $mailController = file_get_contents(base_path('../panel/app/Http/Controllers/MailMailboxController.php'));
+
+        $this->assertStringContainsString("rounds=50000", $ftp);
+        $this->assertStringContainsString("rounds=50000", $mail);
+        $this->assertStringContainsString("'min:12'", $ftpController);
+        $this->assertStringContainsString("'min:12'", $mailController);
     }
 
     public function test_postfix_local_relay_and_clamav_socket_are_hardened(): void
@@ -559,7 +596,7 @@ class SecurityHardeningTest extends TestCase
         foreach ([
             'GO_TOOLCHAIN_VERSION="1.27.5"',
             'GO_TOOLCHAIN_SHA256_AMD64="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"',
-            'GO_TOOLCHAIN_SHA256_ARM64="6646f0fca41f88090aef3ebbfc2c93a80b33c329f16f8a140302809eea0ebbdb"',
+            'GO_TOOLCHAIN_SHA256_ARM64="6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"',
             'https://go.dev/dl/go${GO_TOOLCHAIN_VERSION}.linux-${arch}.tar.gz',
             'sha256sum -c -',
             'ensure_go_toolchain',

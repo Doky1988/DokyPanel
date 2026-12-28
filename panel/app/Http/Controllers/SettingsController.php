@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -223,9 +224,20 @@ class SettingsController extends Controller
     private function requirePassword(Request $request, string $errorBag = 'default'): void
     {
         $request->validateWithBag($errorBag, ['current_password' => ['required', 'string']]);
-        if (! Hash::check((string) $request->input('current_password'), $request->user()->password)) {
+        $user = $request->user();
+        $key = 'settings-password:'.$user->id.'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $seconds = RateLimiter::availableIn($key);
+            throw ValidationException::withMessages([
+                'current_password' => "Túl sok hibás jelszópróbálkozás. Próbáld újra {$seconds} másodperc múlva.",
+            ])->errorBag($errorBag);
+        }
+        if (! Hash::check((string) $request->input('current_password'), $user->password)) {
+            RateLimiter::hit($key, 60);
+            AuditLogger::log('settings.password_failed', $user->email, 'Sikertelen jelenlegi jelszó ellenőrzés');
             throw ValidationException::withMessages(['current_password' => 'A jelenlegi jelszó nem megfelelő.'])->errorBag($errorBag);
         }
+        RateLimiter::clear($key);
     }
 
     public function updatePassword(Request $request): RedirectResponse
@@ -307,6 +319,7 @@ class SettingsController extends Controller
         $user->forceFill([
             'totp_secret' => $secret,
             'totp_enabled_at' => now(),
+            'totp_last_slice' => null,
             'recovery_codes' => $hashed,
             'remember_token' => Str::random(60),
         ])->save();
@@ -330,6 +343,7 @@ class SettingsController extends Controller
         $user->forceFill([
             'totp_secret' => null,
             'totp_enabled_at' => null,
+            'totp_last_slice' => null,
             'recovery_codes' => null,
             'remember_token' => Str::random(60),
         ])->save();

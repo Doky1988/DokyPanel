@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/user"
@@ -22,13 +23,16 @@ import (
 
 const (
 	mailStateDir     = "/var/lib/dokypanel/mail"
-	mailBaseDir      = "/var/vmail"
 	dkimDir          = "/var/rspamd/dkim"
 	rspamdDkimConfig = "/etc/rspamd/local.d/dkim_signing.conf"
 )
 
+var mailBaseDir = "/var/vmail"
+
 // The Rspamd package stores DKIM keys under /var/lib/rspamd/dkim and runs as _rspamd.
-const dkimKeyDir = "/var/lib/rspamd/dkim"
+// A telepítő és az agent root tulajdonban tartja a könyvtárat; az _rspamd csak
+// a csoportjogosultságon keresztül olvashatja a kulcsokat.
+var dkimKeyDir = "/var/lib/rspamd/dkim"
 
 var emailRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}@[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
@@ -102,21 +106,109 @@ func vmailIDs() (int, int) {
 	return 0, 0
 }
 
+// openDirPathNoFollow opens an absolute directory path one component at a time.
+// Existing components must be real directories; a symlink is never followed.
+func openDirPathNoFollow(path string, create bool, mode os.FileMode) (int, error) {
+	clean := filepath.Clean(path)
+	if !filepath.IsAbs(clean) {
+		return -1, errors.New("a könyvtár útvonala nem abszolút")
+	}
+	fd, err := syscall.Open("/", syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return -1, err
+	}
+	for _, part := range strings.Split(strings.TrimPrefix(clean, "/"), "/") {
+		if part == "" || part == "." {
+			continue
+		}
+		var next int
+		if create {
+			next, err = openDirAt(fd, part, mode)
+		} else {
+			next, err = openExistingDirAt(fd, part)
+		}
+		_ = syscall.Close(fd)
+		if err != nil {
+			return -1, err
+		}
+		fd = next
+	}
+	return fd, nil
+}
+
+func openDKIMKeyDir() (int, int, int, error) {
+	fd, err := openDirPathNoFollow(dkimKeyDir, true, 0750)
+	if err != nil {
+		return -1, 0, 0, err
+	}
+	_, gid := rspamdUserIDs()
+	if os.Geteuid() == 0 {
+		if err := setDirPermsFD(fd, 0, gid, 0750); err != nil {
+			_ = syscall.Close(fd)
+			return -1, 0, 0, err
+		}
+	} else if err := syscall.Fchmod(fd, 0750); err != nil {
+		_ = syscall.Close(fd)
+		return -1, 0, 0, err
+	}
+	return fd, os.Geteuid(), gid, nil
+}
+
+func readFileAtNoFollow(dirFD int, name string, maxBytes int64) ([]byte, error) {
+	fd, err := syscall.Openat(dirFD, name, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), name)
+	defer f.Close()
+	var st syscall.Stat_t
+	if err := syscall.Fstat(fd, &st); err != nil {
+		return nil, err
+	}
+	if st.Mode&syscall.S_IFMT != syscall.S_IFREG {
+		return nil, errors.New("nem szabályos fájl")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, errors.New("a fájl túl nagy")
+	}
+	return data, nil
+}
+
+// ensureMailDomainDir creates the per-domain vmail directory using directory
+// file descriptors so a symlink planted by vmail can never redirect root chown.
+func ensureMailDomainDir(domain string, uid, gid int) error {
+	baseFD, err := openDirPathNoFollow(mailBaseDir, false, 0700)
+	if err != nil {
+		return err
+	}
+	defer syscall.Close(baseFD)
+	domainFD, err := openDirAt(baseFD, domain, 0700)
+	if err != nil {
+		return err
+	}
+	defer syscall.Close(domainFD)
+	return setDirPermsFD(domainFD, uid, gid, 0700)
+}
+
 // ensureDKIMKey returns the DKIM TXT record value for a domain, generating a
 // 2048 bit RSA key when no key exists yet.
 func ensureDKIMKey(domain string) (string, error) {
-	if err := os.MkdirAll(dkimKeyDir, 0750); err != nil {
+	dirFD, ownerUID, gid, err := openDKIMKeyDir()
+	if err != nil {
 		return "", err
 	}
-	keyPath := filepath.Join(dkimKeyDir, domain+".key")
-	uid, gid := rspamdUserIDs()
-	// The directory must be accessible for the unprivileged Rspamd worker.
-	if uid > 0 {
-		_ = os.Chown(dkimKeyDir, uid, gid)
-		_ = os.Chmod(dkimKeyDir, 0750)
+	defer syscall.Close(dirFD)
+	keyName := domain + ".key"
+	keyUID, keyGID := ownerUID, gid
+	if os.Geteuid() == 0 {
+		keyUID = 0
 	}
 
-	if data, err := os.ReadFile(keyPath); err == nil {
+	if data, err := readFileAtNoFollow(dirFD, keyName, 64<<10); err == nil {
 		var priv *rsa.PrivateKey
 		if block, _ := pem.Decode(data); block != nil {
 			if k, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
@@ -141,11 +233,8 @@ func ensureDKIMKey(domain string) (string, error) {
 		return "", err
 	}
 	pemData := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv)})
-	if err := writeFile(keyPath, pemData, 0600); err != nil {
+	if err := writeFileAtOwner(dirFD, keyName, pemData, 0640, keyUID, keyGID); err != nil {
 		return "", err
-	}
-	if uid > 0 {
-		_ = os.Chown(keyPath, uid, gid)
 	}
 	pub, err := publicKeyBase64(priv)
 	if err != nil {
@@ -225,11 +314,11 @@ func (a *Agent) handleMailDomainApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Ensure the per-domain mail directory exists.
+	// Ensure the per-domain mail directory exists without following symlinks.
 	if uid, gid := vmailIDs(); uid > 0 {
-		dir := filepath.Join(mailBaseDir, req.Domain)
-		if err := os.MkdirAll(dir, 0700); err == nil {
-			_ = os.Chown(dir, uid, gid)
+		if err := ensureMailDomainDir(req.Domain, uid, gid); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "a domain levelezési könyvtárának létrehozása sikertelen: %v", err)
+			return
 		}
 	}
 
@@ -276,8 +365,14 @@ func (a *Agent) handleMailDomainDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = runCmd(20*time.Second, "systemctl", "reload", "rspamd")
-	_ = os.Remove(filepath.Join(dkimKeyDir, req.Domain+".key"))
-	_ = os.RemoveAll(filepath.Join(mailBaseDir, req.Domain))
+	if dirFD, err := openDirPathNoFollow(dkimKeyDir, false, 0750); err == nil {
+		_ = removeDirEntryAt(dirFD, req.Domain+".key")
+		_ = syscall.Close(dirFD)
+	}
+	if baseFD, err := openDirPathNoFollow(mailBaseDir, false, 0700); err == nil {
+		_ = removeTreeAt(baseFD, req.Domain)
+		_ = syscall.Close(baseFD)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -391,7 +486,14 @@ func removeTreeAt(parentFD int, name string) error {
 }
 
 func writeFileAt(dirFD int, name string, data []byte, mode os.FileMode, uid, gid int) error {
-	tmp := fmt.Sprintf(".dokypanel-sieve-%d-%d.tmp", os.Getpid(), time.Now().UnixNano())
+	return writeFileAtOwner(dirFD, name, data, mode, uid, gid)
+}
+
+// writeFileAtOwner writes and atomically replaces a file inside an already
+// opened directory without ever following a symlink. Negative uid/gid values
+// leave the corresponding ownership unchanged.
+func writeFileAtOwner(dirFD int, name string, data []byte, mode os.FileMode, uid, gid int) error {
+	tmp := fmt.Sprintf(".dokypanel-tmp-%d-%d", os.Getpid(), time.Now().UnixNano())
 	fd, err := syscall.Openat(dirFD, tmp, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, uint32(mode.Perm()))
 	if err != nil {
 		return err
@@ -407,9 +509,11 @@ func writeFileAt(dirFD int, name string, data []byte, mode os.FileMode, uid, gid
 		_ = f.Close()
 		return err
 	}
-	if err := f.Chown(uid, gid); err != nil {
-		_ = f.Close()
-		return err
+	if uid >= 0 || gid >= 0 {
+		if err := f.Chown(uid, gid); err != nil {
+			_ = f.Close()
+			return err
+		}
 	}
 	if err := f.Chmod(mode); err != nil {
 		_ = f.Close()

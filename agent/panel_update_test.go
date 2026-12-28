@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -15,12 +15,25 @@ import (
 func panelTestPreserve(t *testing.T) {
 	t.Helper()
 	oldVersion, oldState, oldScriptDir := panelVersionFile, panelUpdateStateFile, panelUpdateScriptDir
-	oldRepo, oldHook, oldCache := panelRepoURL, panelUpdateRunHook, panelCache
+	oldRepo, oldAPI, oldHook, oldCache := panelRepoURL, panelReleaseAPIURL, panelUpdateRunHook, panelCache
+	oldLock := maintenanceLockPath
 	t.Cleanup(func() {
 		panelVersionFile, panelUpdateStateFile, panelUpdateScriptDir = oldVersion, oldState, oldScriptDir
-		panelRepoURL, panelUpdateRunHook, panelCache = oldRepo, oldHook, oldCache
+		panelRepoURL, panelReleaseAPIURL, panelUpdateRunHook, panelCache = oldRepo, oldAPI, oldHook, oldCache
+		maintenanceLockPath = oldLock
 	})
+	maintenanceLockPath = filepath.Join(t.TempDir(), "maintenance.lock")
 	panelCache = &panelLatestCache{}
+}
+
+func newPanelReleaseServer(t *testing.T, tag *atomic.Value) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tag_name":"` + tag.Load().(string) + `","draft":false}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 func TestPanelVersionAndTagParsing(t *testing.T) {
@@ -31,27 +44,20 @@ func TestPanelVersionAndTagParsing(t *testing.T) {
 	if got := panelInstalledVersion(); got != "0.14.0" {
 		t.Fatalf("installed version = %q", got)
 	}
-	out := "abc\trefs/tags/v0.14.0\ndef\trefs/tags/v0.15.0\nggg\trefs/tags/v0.16.0-rc1\nhhh\trefs/tags/other\n"
-	if got := panelLatestFromTags(parsePanelTags(out)); got != "0.15.0" {
+	out := `{"tag_name":"v0.15.0","draft":false}`
+	if got := parsePanelReleaseTag(out); got != "0.15.0" {
 		t.Fatalf("latest tag = %q, want 0.15.0", got)
+	}
+	if got := parsePanelReleaseTag(`{"tag_name":"v0.16.0","draft":true}`); got != "" {
+		t.Fatalf("draft release must not be offered: %q", got)
 	}
 }
 
-func TestFetchPanelLatestFromLocalGitRepo(t *testing.T) {
+func TestFetchPanelLatestFromReleaseAPI(t *testing.T) {
 	panelTestPreserve(t)
-	repo := t.TempDir()
-	runGit := func(args ...string) {
-		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.com")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
-	}
-	runGit("init", "-q")
-	runGit("commit", "--allow-empty", "-q", "-m", "v0.14")
-	runGit("tag", "v0.14.0")
-	runGit("tag", "v0.15.0")
-	panelRepoURL = repo
+	var tag atomic.Value
+	tag.Store("v0.15.0")
+	panelReleaseAPIURL = newPanelReleaseServer(t, &tag).URL
 
 	got, err := fetchPanelLatest(true)
 	if err != nil {
@@ -62,6 +68,31 @@ func TestFetchPanelLatestFromLocalGitRepo(t *testing.T) {
 	}
 }
 
+func TestPanelUpdateHandlerRespectsMaintenanceLock(t *testing.T) {
+	panelTestPreserve(t)
+	base := t.TempDir()
+	panelVersionFile = filepath.Join(base, "dokypanel.php")
+	_ = os.WriteFile(panelVersionFile, []byte("<?php return ['version' => '0.14.0'];\n"), 0644)
+	panelUpdateStateFile = filepath.Join(base, "state.json")
+	panelUpdateScriptDir = filepath.Join(base, "run")
+	var tag atomic.Value
+	tag.Store("v0.15.0")
+	panelReleaseAPIURL = newPanelReleaseServer(t, &tag).URL
+
+	lock, err := acquireMaintenanceLock()
+	if err != nil {
+		t.Fatalf("acquire lock: %v", err)
+	}
+	defer releaseMaintenanceLock(lock)
+
+	agent := newTestAgent()
+	rec := httptest.NewRecorder()
+	agent.handlePanelUpdate(rec, httptest.NewRequest(http.MethodPost, "/v1/system/panel/update", nil))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "karbantartási") {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestPanelUpdateHandlerStartsAndGuards(t *testing.T) {
 	panelTestPreserve(t)
 	base := t.TempDir()
@@ -69,20 +100,9 @@ func TestPanelUpdateHandlerStartsAndGuards(t *testing.T) {
 	_ = os.WriteFile(panelVersionFile, []byte("<?php return ['version' => '0.14.0'];\n"), 0644)
 	panelUpdateStateFile = filepath.Join(base, "state", "panel-update.json")
 	panelUpdateScriptDir = filepath.Join(base, "run")
-
-	repo := filepath.Join(base, "repo")
-	runGit := func(args ...string) {
-		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.com")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
-	}
-	_ = os.MkdirAll(repo, 0755)
-	runGit("init", "-q")
-	runGit("commit", "--allow-empty", "-q", "-m", "v0.15")
-	runGit("tag", "v0.15.0")
-	panelRepoURL = repo
+	var tag atomic.Value
+	tag.Store("v0.15.0")
+	panelReleaseAPIURL = newPanelReleaseServer(t, &tag).URL
 
 	started := ""
 	panelUpdateRunHook = func(scriptPath, id, target string) error {
@@ -134,19 +154,9 @@ func TestPanelUpdateHandlerRejectsCurrentVersionAndStaleFeed(t *testing.T) {
 	_ = os.WriteFile(panelVersionFile, []byte("<?php return ['version' => '0.15.0'];\n"), 0644)
 	panelUpdateStateFile = filepath.Join(base, "state.json")
 	panelUpdateScriptDir = filepath.Join(base, "run")
-	repo := filepath.Join(base, "repo")
-	runGit := func(args ...string) {
-		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.com")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
-	}
-	_ = os.MkdirAll(repo, 0755)
-	runGit("init", "-q")
-	runGit("commit", "--allow-empty", "-q", "-m", "v0.15")
-	runGit("tag", "v0.15.0")
-	panelRepoURL = repo
+	var tag atomic.Value
+	tag.Store("v0.15.0")
+	panelReleaseAPIURL = newPanelReleaseServer(t, &tag).URL
 	panelUpdateRunHook = func(string, string, string) error { return nil }
 
 	agent := newTestAgent()
@@ -163,20 +173,9 @@ func TestPanelInfoRefreshForcesNewTagCheck(t *testing.T) {
 	panelVersionFile = filepath.Join(base, "dokypanel.php")
 	_ = os.WriteFile(panelVersionFile, []byte("<?php return ['version' => '0.14.0'];\n"), 0644)
 	panelUpdateStateFile = filepath.Join(base, "state", "panel-update.json")
-
-	repo := filepath.Join(base, "repo")
-	runGit := func(args ...string) {
-		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.com")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v %s", args, err, out)
-		}
-	}
-	_ = os.MkdirAll(repo, 0755)
-	runGit("init", "-q")
-	runGit("commit", "--allow-empty", "-q", "-m", "v0.15")
-	runGit("tag", "v0.15.0")
-	panelRepoURL = repo
+	var tag atomic.Value
+	tag.Store("v0.15.0")
+	panelReleaseAPIURL = newPanelReleaseServer(t, &tag).URL
 
 	a := newTestAgent()
 	callInfo := func(query string) map[string]any {
@@ -197,8 +196,7 @@ func TestPanelInfoRefreshForcesNewTagCheck(t *testing.T) {
 		t.Fatalf("initial latest = %v, want 0.15.0", got)
 	}
 
-	runGit("commit", "--allow-empty", "-q", "-m", "v0.16")
-	runGit("tag", "v0.16.0")
+	tag.Store("v0.16.0")
 
 	// A normál lekérdezés még a 6 órás cache-ből dolgozik.
 	if got := callInfo("")["latest"]; got != "0.15.0" {

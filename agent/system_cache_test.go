@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -144,9 +145,9 @@ func TestVersionFetchFailureUsesShortNegativeCache(t *testing.T) {
 		pmaVersionURL = oldURL
 		pmaCache = oldCache
 	})
-	hits := 0
+	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits++
+		hits.Add(1)
 		http.Error(w, "down", http.StatusInternalServerError)
 	}))
 	defer srv.Close()
@@ -159,13 +160,13 @@ func TestVersionFetchFailureUsesShortNegativeCache(t *testing.T) {
 	if _, err := fetchPmaLatest(false); err == nil {
 		t.Fatal("expected cached failure")
 	}
-	if hits != 1 {
-		t.Fatalf("server hits = %d, want 1 (negative cache)", hits)
+	if hits.Load() != 1 {
+		t.Fatalf("server hits = %d, want 1 (negative cache)", hits.Load())
 	}
 	if _, err := fetchPmaLatest(true); err == nil {
 		t.Fatal("expected forced fetch to fail again")
 	}
-	if hits != 2 {
-		t.Fatalf("server hits after forced fetch = %d, want 2", hits)
+	if hits.Load() != 2 {
+		t.Fatalf("server hits after forced fetch = %d, want 2", hits.Load())
 	}
 }

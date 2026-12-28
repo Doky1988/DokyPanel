@@ -131,7 +131,7 @@ class AuthTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_authenticated_user_without_2fa_passed_cannot_skip_challenge(): void
+    public function test_authenticated_user_without_2fa_passed_is_logged_out_for_full_login(): void
     {
         $secret = Totp::generateSecret();
         $user = User::factory()->create([
@@ -139,10 +139,11 @@ class AuthTest extends TestCase
             'totp_enabled_at' => now(),
         ]);
 
-        $this->actingAs($user)->get('/')->assertRedirect('/two-factor');
+        $this->actingAs($user)->get('/')->assertRedirect('/login');
+        $this->assertGuest();
     }
 
-    public function test_authenticated_two_factor_user_can_complete_the_challenge_without_a_pending_login(): void
+    public function test_two_factor_challenge_requires_password_step_and_cannot_be_completed_from_a_stale_session(): void
     {
         $secret = Totp::generateSecret();
         $user = User::factory()->create([
@@ -151,14 +152,87 @@ class AuthTest extends TestCase
             'totp_enabled_at' => now(),
         ]);
 
-        $this->actingAs($user)->get('/')->assertRedirect('/two-factor');
-        $this->actingAs($user)->get('/two-factor')->assertOk()->assertSee('Kétfaktoros hitelesítés');
+        $this->actingAs($user)->get('/')->assertRedirect('/login');
+        $this->actingAs($user)->get('/two-factor')->assertRedirect('/login');
+        $this->actingAs($user)->post('/two-factor', ['code' => Totp::code($secret)])
+            ->assertRedirect('/login');
+        $this->assertGuest();
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'login.success']);
+    }
 
-        $this->actingAs($user)->post('/two-factor', ['code' => Totp::code($secret)])->assertRedirect('/');
+    public function test_two_factor_challenge_expires_and_is_invalid_after_password_change(): void
+    {
+        $secret = Totp::generateSecret();
+        $user = User::factory()->create([
+            'password' => 'correct-horse-battery',
+            'totp_secret' => $secret,
+            'totp_enabled_at' => now(),
+        ]);
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'correct-horse-battery',
+        ])->assertRedirect('/two-factor');
+        $this->travel(11)->minutes();
+        $this->post('/two-factor', ['code' => Totp::code($secret)])->assertRedirect('/login');
+        $this->assertGuest();
+        $this->travelBack();
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'correct-horse-battery',
+        ])->assertRedirect('/two-factor');
+        $user->forceFill(['password' => 'new-correct-horse-123'])->save();
+        $this->post('/two-factor', ['code' => Totp::code($secret)])->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_totp_code_cannot_be_replayed_for_a_second_login(): void
+    {
+        $secret = Totp::generateSecret();
+        $user = User::factory()->create([
+            'password' => 'correct-horse-battery',
+            'totp_secret' => $secret,
+            'totp_enabled_at' => now(),
+        ]);
+        $code = Totp::code($secret);
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-horse-battery'])
+            ->assertRedirect('/two-factor');
+        $this->post('/two-factor', ['code' => $code])->assertRedirect('/');
         $this->assertAuthenticatedAs($user);
-        $this->assertTrue(session('2fa_passed'));
-        $this->assertSame($user->twoFactorSessionState(), session('2fa_state'));
-        $this->actingAs($user)->get('/')->assertOk();
+
+        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-horse-battery'])
+            ->assertRedirect('/two-factor');
+        $this->from('/two-factor')->post('/two-factor', ['code' => $code])
+            ->assertRedirect('/two-factor')->assertSessionHasErrors('code');
+        $this->assertGuest();
+    }
+
+    public function test_recovery_code_can_only_be_used_once(): void
+    {
+        $secret = Totp::generateSecret();
+        $codes = Totp::recoveryCodes();
+        $user = User::factory()->create([
+            'password' => 'correct-horse-battery',
+            'totp_secret' => $secret,
+            'totp_enabled_at' => now(),
+            'recovery_codes' => array_map(fn ($c) => password_hash(str_replace('-', '', $c), PASSWORD_BCRYPT), $codes),
+        ]);
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-horse-battery'])
+            ->assertRedirect('/two-factor');
+        $this->post('/two-factor', ['code' => $codes[0]])->assertRedirect('/');
+        $this->assertAuthenticatedAs($user);
+        $this->assertCount(count($codes) - 1, $user->fresh()->recovery_codes);
+
+        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/login', ['email' => $user->email, 'password' => 'correct-horse-battery'])
+            ->assertRedirect('/two-factor');
+        $this->from('/two-factor')->post('/two-factor', ['code' => $codes[0]])
+            ->assertRedirect('/two-factor')->assertSessionHasErrors('code');
+        $this->assertGuest();
     }
 
     public function test_enabling_two_factor_rotates_remember_token_and_invalidates_older_sessions(): void
@@ -190,10 +264,12 @@ class AuthTest extends TestCase
         $this->assertSame($fresh->twoFactorSessionState(), session('2fa_state'));
         $this->actingAs($fresh)->get('/')->assertOk();
 
-        // A korábbi munkamenet állapota már nem egyezik az aktuális 2FA állapottal.
+        // A korábbi munkamenet állapota már nem egyezik az aktuális 2FA állapottal,
+        // ezért teljes belépés kell.
         $this->actingAs($fresh)->withSession([
             '2fa_passed' => true,
             '2fa_state' => 'stale-state',
-        ])->get('/')->assertRedirect('/two-factor');
+        ])->get('/')->assertRedirect('/login');
+        $this->assertGuest();
     }
 }

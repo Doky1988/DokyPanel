@@ -45,13 +45,30 @@ class PhpMyAdminSsoTest extends TestCase
             $sessionId = preg_replace('/^sess_/', '', basename($files[0]));
             $this->assertContains(['chownPmaSession', $sessionId], $agent->calls);
             $this->assertDatabaseHas('audit_logs', ['action' => 'phpmyadmin.open']);
+            $this->assertSame($sessionId, session('pma_session_id'));
 
-            // Ha az agent nem tudja átadni a tulajdonjogot, ne csendes dashboard-átirányítás legyen.
+            // Kijelentkezéskor a phpMyAdmin signon session és a hozzá tartozó cookie is megszűnik.
+            $logout = $this->actingAs($user)->post('/logout');
+            $logout->assertRedirect('/login');
+            $logout->assertCookieExpired('dokypanel_pma');
+            $this->assertFileDoesNotExist($dir.'/sess_'.$sessionId);
+            $this->assertGuest();
+
+            // Ha az agent nem tudja átadni a tulajdonjogot, a session fájl nem maradhat a lemezen.
             $agent->failPmaSession = true;
             $this->actingAs($user)->get('/pma-sso')
                 ->assertRedirect('/adatbazisok')
                 ->assertSessionHas('error');
+            $this->assertSame([], glob($dir.'/sess_*') ?: []);
             $this->assertSame('1', (string) ini_get('session.use_strict_mode'));
+
+            // Új SSO és sikeres kijelentkezési tisztítás.
+            $agent->failPmaSession = false;
+            $this->actingAs($user)->get('/pma-sso')->assertRedirect('/phpmyadmin/index.php');
+            $newFiles = glob($dir.'/sess_*') ?: [];
+            $this->assertCount(1, $newFiles);
+            $this->actingAs($user)->post('/logout')->assertRedirect('/login');
+            $this->assertFileDoesNotExist($newFiles[0]);
         } finally {
             ini_set('session.use_strict_mode', (string) $previousStrictMode);
             foreach (glob($dir.'/sess_*') ?: [] as $file) {

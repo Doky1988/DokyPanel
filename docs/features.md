@@ -61,7 +61,10 @@ Az alábbiakban azok a funkciók szerepelnek, amelyeket a panel használata köz
 - A tűzfal szabályai a panelről kezelhetők. Az SSH portját védő szabály nem törölhető, és a tűzfal
   innen nem kapcsolható ki.
 - A belépési próbálkozásokat a fail2ban és a panel naplózása is figyeli. A műveletek bekerülnek a
-  műveleti naplóba.
+  műveleti naplóba. A kétfaktoros kódok és a helyreállítási kódok csak egyszer használhatók, a
+  bejelentkezési folyamat rövid ideig érvényes, a jelszópróbálkozások pedig korlátozottak.
+- A panel kijelentkezésekor a phpMyAdmin munkamenet is megszűnik, és a megbízható eszközök tokenje
+  minden használatkor kicserélődik a változatlan lejárati idő mellett.
 - A panel naponta biztonsági mentést készít. A mentésből az adatbázisok, weboldalak, levelezés vagy
   konfigurációk külön-külön is visszaállíthatók.
 - A csomagfrissítések automatikusan települnek, de a szerver nem indul újra magától. A kézi
@@ -77,4 +80,5 @@ Az alábbiakban azok a funkciók szerepelnek, amelyeket a panel használata köz
 - A panel saját magát is frissíti a GitHubon közzétett kiadásokból. Frissítés közben karbantartási
   képernyő látszik, és ha valami hiba történik, a régi verzió áll vissza.
 - Szükség esetén ideiglenes támogatási hozzáférés nyitható. A hozzáférés jelszóval indítható,
-  bármikor megszakítható, és lejárat után automatikusan megszűnik.
+  bármikor megszakítható, és lejárat után automatikusan megszűnik. A csatlakozási csomag rögzített
+  hostkulcsot tartalmaz, a visszavonás pedig csak akkor fejeződik be, ha minden folyamat leállt.

@@ -34,7 +34,7 @@
             <div class="form-grid">
                 <div class="field">
                     <label for="password">Új jelszó (opcionális)</label>
-                    <input id="password" name="password" type="text" class="input mono" value="" placeholder="Ha üresen hagyod, a jelszó nem változik" minlength="8" maxlength="100" autocomplete="new-password" spellcheck="false">
+                    <input id="password" name="password" type="text" class="input mono" value="" placeholder="Ha üresen hagyod, a jelszó nem változik" minlength="12" maxlength="100" autocomplete="new-password" spellcheck="false">
                     @error('password') <span class="error-text">{{ $message }}</span> @enderror
                     <span class="hint">Az új jelszó mentés után egyszer jelenik meg. Ez a jelszó érvényes a webmailre, IMAP-ra, POP3-ra és az SMTP hitelesítésre is.</span>
                 </div>

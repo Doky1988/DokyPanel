@@ -114,6 +114,7 @@ class Format
             'service.restart' => 'Szolgáltatás újraindítása',
             'service.reload' => 'Szolgáltatás újratöltése',
             'settings.password_changed' => 'Jelszó megváltoztatva',
+            'settings.password_failed' => 'Sikertelen jelszóellenőrzés a beállításokban',
             'settings.email_changed' => 'Belépési e-mail cím megváltoztatva',
             'settings.2fa_enabled' => 'Kétfaktoros hitelesítés bekapcsolva',
             'settings.2fa_disabled' => 'Kétfaktoros hitelesítés kikapcsolva',
@@ -196,7 +197,7 @@ class Format
     public static function actionTone(string $action): string
     {
         return match (true) {
-            $action === 'login.failed', $action === 'login.2fa_failed' => 'rose',
+            $action === 'login.failed', $action === 'login.2fa_failed', $action === 'settings.password_failed' => 'rose',
             $action === 'settings.support.start' => 'amber',
             str_starts_with($action, 'settings.support.') => 'rose',
             str_starts_with($action, 'settings.') => 'violet',

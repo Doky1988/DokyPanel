@@ -169,7 +169,7 @@ EOF
         panel_pass="$(gen_password 20)"
         (
             cd "$PANEL_DIR"
-            sudo -u dokypanel -- /usr/bin/php8.4 artisan dokypanel:admin --email="$panel_email" --name="${ADMIN_NAME:-Admin}" --password="$panel_pass"
+            printf '%s\n' "$panel_pass" | sudo -u dokypanel -- /usr/bin/php8.4 artisan dokypanel:admin --email="$panel_email" --name="${ADMIN_NAME:-Admin}" --password-stdin
         ) >>"$LOG_FILE" 2>&1 || die "Admin fiók létrehozása sikertelen"
         write_conf "$cred_file" 0600 root:root <<EOF
 PANEL_URL=https://${PANEL_HOST}

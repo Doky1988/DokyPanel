@@ -32,6 +32,7 @@ type supportTestEnv struct {
 	scheduled    []time.Duration
 	failVisudo   bool
 	failACL      bool
+	failKill     bool
 }
 
 func newSupportTestEnv(t *testing.T) *supportTestEnv {
@@ -49,13 +50,16 @@ func newSupportTestEnv(t *testing.T) *supportTestEnv {
 	oldLogPaths, oldTraversePaths, oldHostKeys := supportLogPaths, supportTraversePaths, supportHostKeyFiles
 	oldRun, oldLookup, oldGroup := supportRun, supportUserLookup, supportGroupExists
 	oldNow, oldHostname, oldPort, oldSchedule := supportNow, supportHostname, supportSSHPort, supportScheduleExpiry
+	oldVerify := supportVerifyProcesses
 	t.Cleanup(func() {
 		supportHome, supportAuthorizedKeysFile, supportSudoersFile = oldHome, oldAuth, oldSudoers
 		supportStateFile, supportLastFile = oldState, oldLast
 		supportLogPaths, supportTraversePaths, supportHostKeyFiles = oldLogPaths, oldTraversePaths, oldHostKeys
 		supportRun, supportUserLookup, supportGroupExists = oldRun, oldLookup, oldGroup
 		supportNow, supportHostname, supportSSHPort, supportScheduleExpiry = oldNow, oldHostname, oldPort, oldSchedule
+		supportVerifyProcesses = oldVerify
 	})
+	supportVerifyProcesses = func() bool { return false }
 
 	supportHome = filepath.Join(base, "home")
 	supportAuthorizedKeysFile = filepath.Join(supportHome, ".ssh", "authorized_keys")
@@ -131,13 +135,25 @@ func newSupportTestEnv(t *testing.T) *supportTestEnv {
 				}
 			}
 			if strings.Contains(strings.Join(args, " "), "kill-session") {
+				if env.failKill {
+					return "kill failed", errors.New("exit 1")
+				}
+				env.listSessions = ""
 				return "", nil
 			}
 			if args[0] == "terminate-user" {
+				if env.failKill {
+					return "terminate failed", errors.New("exit 1")
+				}
+				env.listSessions = ""
 				return "", nil
 			}
 			return "", nil
 		case "pkill":
+			if env.failKill {
+				return "pkill failed", errors.New("exit 1")
+			}
+			env.listSessions = ""
 			return "", nil
 		case "date":
 			if env.dateOut == "" {
@@ -299,6 +315,9 @@ func TestSupportDiagnosticsStartUsesGroupsAndReadOnlyACLs(t *testing.T) {
 	}
 	if res.Support.HostKeyFingerprint != env.hostKeyFP || res.Support.HostKeyType != env.hostKeyType {
 		t.Fatalf("host key = %q/%q, want %q/%q", res.Support.HostKeyType, res.Support.HostKeyFingerprint, env.hostKeyType, env.hostKeyFP)
+	}
+	if res.Support.HostKeyPublic == "" || res.Connection.HostKeyPublic != res.Support.HostKeyPublic {
+		t.Fatalf("public host key missing from status/connection: %#v", res.Support.HostKeyPublic)
 	}
 	if !strings.Contains(res.PrivateKey, "BEGIN OPENSSH PRIVATE KEY") {
 		t.Fatalf("private key missing from start response")
@@ -523,6 +542,45 @@ func TestSupportStopIsImmediateAndIdempotent(t *testing.T) {
 	}
 	if res2.Stopped || res2.Support.Active {
 		t.Fatalf("second stop must be a no-op: %#v", res2)
+	}
+}
+
+func TestSupportCleanupFailureKeepsSessionActiveForRetry(t *testing.T) {
+	env := newSupportTestEnv(t)
+	m := env.manager()
+
+	start, err := m.start("fix", 1)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	env.listSessions = "SESSION UID USER SEAT LEADER CLASS TTY IDLE SINCE\n341 1001 dokypanel-support - 1234 user pts/0 no -\n"
+	env.showSessions["341"] = "Id=341\nName=dokypanel-support\nRemoteHost=203.0.113.24\nService=sshd\nState=active\nTTY=pts/0\nTimestamp=\n"
+	env.failKill = true
+
+	if _, err := m.stop(); err == nil {
+		t.Fatal("stop must fail while support processes cannot be terminated")
+	}
+	status := m.status()
+	if !status.Active || status.CleanupError == "" {
+		t.Fatalf("failed cleanup must keep the session visibly active: %#v", status)
+	}
+	if _, err := os.Stat(supportStateFile); err != nil {
+		t.Fatalf("state file must remain for retry after failed cleanup: %v", err)
+	}
+	if len(env.scheduled) == 0 {
+		t.Fatal("failed cleanup must schedule a retry")
+	}
+
+	env.failKill = false
+	res, err := m.stop()
+	if err != nil {
+		t.Fatalf("retry stop: %v", err)
+	}
+	if !res.Stopped || res.Support.Active || res.Ended == nil || res.Ended.ID != start.Support.ID {
+		t.Fatalf("unexpected stop result after retry: %#v", res)
+	}
+	if _, err := os.Stat(supportStateFile); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("state file must be removed after successful cleanup: %v", err)
 	}
 }
 

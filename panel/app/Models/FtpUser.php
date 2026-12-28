@@ -32,6 +32,6 @@ class FtpUser extends Model
             $salt .= $alphabet[random_int(0, strlen($alphabet) - 1)];
         }
 
-        return crypt($password, '$6$rounds=5000$'.$salt.'$');
+        return crypt($password, '$6$rounds=50000$'.$salt.'$');
     }
 }

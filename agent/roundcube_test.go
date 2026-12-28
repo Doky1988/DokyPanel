@@ -62,13 +62,16 @@ func rcPrepareTest(t *testing.T, installed, latest string) *rcTestEnv {
 	oldFPM := pmaReloadFPMHook
 	oldEnv := panelEnvFile
 	oldCache := rcCache
+	oldValidateURL := rcValidateDownloadURL
 	t.Cleanup(func() {
 		rcDir, rcConfigTarget, rcPasswordConfigTarget, rcBackupDir, rcLatestURL = oldRC, oldConfig, oldPass, oldBackup, oldURL
 		rcDBDumpHook, rcDBRestoreHook, rcDBUpdateHook, rcAfterSwapHook = oldDump, oldRestore, oldUpdate, oldAfter
 		pmaReloadFPMHook = oldFPM
 		panelEnvFile = oldEnv
 		rcCache = oldCache
+		rcValidateDownloadURL = oldValidateURL
 	})
+	rcValidateDownloadURL = func(string) bool { return true }
 
 	base := t.TempDir()
 	rcDir = filepath.Join(base, "opt", "roundcube")
@@ -111,7 +114,7 @@ func rcPrepareTest(t *testing.T, installed, latest string) *rcTestEnv {
 				"assets": []map[string]any{
 					{
 						"name":                 "roundcubemail-" + latest + "-complete.tar.gz",
-						"browser_download_url": env.server.URL + "/download/roundcube.tar.gz",
+						"browser_download_url": "http://" + r.Host + "/download/roundcube.tar.gz",
 						"digest":               "sha256:" + digest,
 					},
 				},
@@ -133,13 +136,16 @@ func TestRoundcubeBranchAndReleaseParsing(t *testing.T) {
 		t.Errorf("branch parsing wrong")
 	}
 	body := `{"tag_name":"1.7.8","published_at":"2026-12-01T10:00:00Z","assets":[
-		{"name":"roundcubemail-1.7.8-complete.tar.gz","browser_download_url":"https://example.test/rc.tar.gz","digest":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]}`
+		{"name":"roundcubemail-1.7.8-complete.tar.gz","browser_download_url":"https://github.com/roundcube/roundcubemail/releases/download/1.7.8/roundcubemail-1.7.8-complete.tar.gz","digest":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]}`
 	rel, err := parseRoundcubeRelease([]byte(body))
 	if err != nil {
 		t.Fatalf("parse failed: %v", err)
 	}
-	if rel.Version != "1.7.8" || rel.Date != "2026-12-01" || rel.URL != "https://example.test/rc.tar.gz" || !strings.HasPrefix(rel.Digest, "0123456789") {
+	if rel.Version != "1.7.8" || rel.Date != "2026-12-01" || !strings.HasPrefix(rel.URL, "https://github.com/") || !strings.HasPrefix(rel.Digest, "0123456789") {
 		t.Fatalf("unexpected release: %#v", rel)
+	}
+	if _, err := parseRoundcubeRelease([]byte(`{"tag_name":"1.7.8","assets":[{"name":"roundcubemail-1.7.8-complete.tar.gz","browser_download_url":"http://example.test/rc.tar.gz","digest":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]}`)); err == nil {
+		t.Errorf("non-GitHub download URL must be rejected")
 	}
 	if _, err := parseRoundcubeRelease([]byte(`{"tag_name":"1.7.8","assets":[{"name":"roundcubemail-1.7.8-complete.tar.gz","browser_download_url":"x"}]}`)); err == nil {
 		t.Errorf("missing digest must be rejected")

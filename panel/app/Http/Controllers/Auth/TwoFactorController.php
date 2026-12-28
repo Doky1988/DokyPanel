@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\AuthLog;
-use App\Support\Totp;
+use App\Support\LoginChallenge;
 use App\Support\TrustedDevices;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,31 +19,39 @@ class TwoFactorController extends Controller
 {
     public function show(Request $request): View|RedirectResponse
     {
-        if ($request->session()->has('login_user_id')) {
+        $pending = LoginChallenge::pendingUser($request);
+        if ($pending && $pending->hasTwoFactor()) {
             return view('auth.two-factor');
+        }
+        if ($pending) {
+            LoginChallenge::clear($request);
         }
 
         $user = $request->user();
         if ($user && $user->hasTwoFactor()) {
             $passed = $request->session()->get('2fa_passed', false) === true;
             $state = (string) $request->session()->get('2fa_state', '');
-            if (! $passed || ! hash_equals($user->twoFactorSessionState(), $state)) {
-                if (Auth::guard('web')->viaRemember()) {
-                    $device = TrustedDevices::validate($request, $user);
-                    if ($device !== null) {
-                        $request->session()->put([
-                            '2fa_passed' => true,
-                            '2fa_state' => $user->twoFactorSessionState(),
-                        ]);
-                        AuditLogger::log('login.trusted_device', $user->email, $device->browserLabel());
-
-                        return redirect()->intended(route('dashboard'));
-                    }
-                    $request->session()->put('login_remember', true);
-                }
-
-                return view('auth.two-factor');
+            if ($passed && hash_equals($user->twoFactorSessionState(), $state)) {
+                return redirect()->route('dashboard');
             }
+
+            if (Auth::guard('web')->viaRemember()) {
+                $device = TrustedDevices::validate($request, $user);
+                if ($device !== null) {
+                    $request->session()->put([
+                        '2fa_passed' => true,
+                        '2fa_state' => $user->twoFactorSessionState(),
+                    ]);
+                    AuditLogger::log('login.trusted_device', $user->email, $device->browserLabel());
+
+                    return redirect()->intended(route('dashboard'));
+                }
+            }
+
+            TrustedDevices::logoutBrowser($request, $user);
+
+            return redirect()->route('login')
+                ->with('error', 'Jelentkezz be újra e-mail címmel, jelszóval és kétfaktoros kóddal.');
         }
 
         return redirect()->route($user ? 'dashboard' : 'login');
@@ -53,42 +61,34 @@ class TwoFactorController extends Controller
     {
         $request->validate(['code' => ['required', 'string', 'max:20']]);
 
-        $userId = $request->session()->get('login_user_id');
-        if (! $userId && $request->user()?->hasTwoFactor()) {
-            // Remember-cookie or stale-session login: the user is already
-            // authenticated, but must still complete the 2FA challenge.
-            $userId = $request->user()->id;
-        }
-        if (! $userId) {
-            return redirect()->route('login');
+        $user = LoginChallenge::pendingUser($request);
+        if (! $user || ! $user->hasTwoFactor()) {
+            if (Auth::check() && ! ($request->session()->get('2fa_passed') === true)) {
+                TrustedDevices::logoutBrowser($request, $request->user());
+            }
+
+            return redirect()->route('login')
+                ->with('error', 'A belépési folyamat lejárt. Jelentkezz be újra e-mail címmel és jelszóval.');
         }
 
-        $key = 'two-factor:'.$request->ip();
-        if (RateLimiter::tooManyAttempts($key, 6)) {
-            $seconds = RateLimiter::availableIn($key);
+        $ipKey = 'two-factor:'.$request->ip();
+        $accountKey = 'two-factor-account:'.$user->id;
+        if (RateLimiter::tooManyAttempts($ipKey, 6) || RateLimiter::tooManyAttempts($accountKey, 20)) {
+            $seconds = max(
+                RateLimiter::availableIn($ipKey),
+                RateLimiter::availableIn($accountKey),
+            );
             throw ValidationException::withMessages([
                 'code' => "Túl sok hibás kód. Próbáld újra {$seconds} másodperc múlva.",
             ]);
         }
 
-        $user = User::find($userId);
-        if (! $user) {
-            $request->session()->forget(['login_user_id', 'login_remember']);
-
-            return redirect()->route('login');
-        }
-
         $code = trim((string) $request->input('code'));
-        $valid = Totp::verify((string) $user->totp_secret, $code);
-        $method = 'TOTP';
+        $method = $user->consumeSecondFactor($code);
 
-        if (! $valid && str_contains($code, '-')) {
-            $valid = $user->useRecoveryCode($code);
-            $method = 'helyreállítási kód';
-        }
-
-        if (! $valid) {
-            RateLimiter::hit($key, 60);
+        if ($method === null) {
+            RateLimiter::hit($ipKey, 60);
+            RateLimiter::hit($accountKey, 900);
             AuthLog::twoFactorFailed($request, $user->email);
             AuditLogger::log('login.2fa_failed', $user->email);
             throw ValidationException::withMessages([
@@ -96,13 +96,9 @@ class TwoFactorController extends Controller
             ]);
         }
 
-        RateLimiter::clear($key);
-        $viaRemember = Auth::guard('web')->viaRemember();
+        RateLimiter::clear($ipKey);
         $remember = (bool) $request->session()->pull('login_remember', false);
-        if ($viaRemember) {
-            $remember = true;
-        }
-        $request->session()->forget('login_user_id');
+        LoginChallenge::clear($request);
 
         Auth::login($user, $remember);
         $request->session()->regenerate();

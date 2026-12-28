@@ -34,7 +34,7 @@
             <button type="button" class="btn primary" data-copy="support-package"><svg class="ic"><use href="#i-copy"></use></svg>Csomag másolása</button>
         </div>
         <pre class="support-package" id="support-package" tabindex="0">{{ $supportPackage }}</pre>
-        <p class="note mt-2 mb-0">Mentsd el a kulcsot <span class="mono">dokypanel-support.key</span> néven, majd állítsd be a jogosultságot: <span class="mono">chmod 600 dokypanel-support.key</span>. A megadott <span class="mono">ssh</span> parancs csak a megfelelő ujjlenyomatú szerverhez csatlakozik.</p>
+        <p class="note mt-2 mb-0">Mentsd el a kulcsot <span class="mono">dokypanel-support.key</span> néven, majd állítsd be a jogosultságot: <span class="mono">chmod 600 dokypanel-support.key</span>. A csomagban lévő gazdaqsort mentsd <span class="mono">dokypanel-support_known_hosts</span> néven ugyanabba a mappába: a megadott <span class="mono">ssh</span> parancs csak ezt a rögzített hostkulcsot fogadja el.</p>
         <div class="btn-row">
             <a class="btn" href="{{ route('settings.index') }}#tamogatas"><svg class="ic"><use href="#i-sliders"></use></svg>Beállítások és állapot</a>
         </div>

@@ -388,6 +388,7 @@ EOF
     # ---------- Rspamd + ClamAV ----------
     log "Levelezés: Rspamd (greylisting, víruskeresés a ClamAV Unix socketjén)"
     install -d -m 0755 /etc/rspamd/local.d
+    install -d -m 0750 -o root -g _rspamd /var/lib/rspamd/dkim
     write_conf /etc/rspamd/local.d/greylisting.conf 0644 root:root <<'EOF'
 # DokyPanel: greylisting bekapcsolva
 enabled = true;

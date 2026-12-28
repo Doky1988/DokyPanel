@@ -19,6 +19,7 @@ var panelSelfUpdateScript string
 
 var (
 	panelRepoURL         = "https://github.com/Doky1988/DokyPanel.git"
+	panelReleaseAPIURL   = "https://api.github.com/repos/Doky1988/DokyPanel/releases/latest"
 	panelVersionFile     = "/opt/dokypanel/panel/config/dokypanel.php"
 	panelUpdateStateFile = "/var/lib/dokypanel/panel-update.json"
 	panelUpdateScriptDir = "/run/dokypanel"
@@ -93,8 +94,24 @@ type panelLatestCache struct {
 
 var panelCache = &panelLatestCache{}
 
-// fetchPanelLatest asks the public GitHub repository for the newest vX.Y.Z tag.
-// Only the stable x.y.z tags are accepted.
+func parsePanelReleaseTag(out string) string {
+	var payload struct {
+		TagName string `json:"tag_name"`
+		Draft   bool   `json:"draft"`
+	}
+	if json.Unmarshal([]byte(out), &payload) != nil || payload.Draft {
+		return ""
+	}
+	tag := strings.TrimSpace(payload.TagName)
+	tag = strings.TrimPrefix(tag, "v")
+	if !validPmaVersion(tag) {
+		return ""
+	}
+	return tag
+}
+
+// fetchPanelLatest asks the GitHub API for the newest published release.
+// Draft releases (still uploading assets) are never offered to panels.
 func fetchPanelLatest(force bool) (string, error) {
 	panelCache.mu.Lock()
 	defer panelCache.mu.Unlock()
@@ -105,14 +122,15 @@ func fetchPanelLatest(force bool) (string, error) {
 	if !force && now.Before(panelCache.expires) && panelCache.version != "" {
 		return panelCache.version, nil
 	}
-	out, err := runCmd(25*time.Second, "git", "ls-remote", "--tags", "--refs", panelRepoURL)
+	out, err := runCmd(25*time.Second, "curl", "-fsSL", "--max-time", "20",
+		"-H", "Accept: application/vnd.github+json", panelReleaseAPIURL)
 	if err != nil {
 		msg := "a GitHub kiadások lekérdezése sikertelen"
 		panelCache.failUntil = time.Now().Add(versionFetchFailTTL)
 		panelCache.lastErr = msg
 		return "", errors.New(msg)
 	}
-	latest := panelLatestFromTags(parsePanelTags(out))
+	latest := parsePanelReleaseTag(out)
 	if latest == "" {
 		msg := "még nincs közzétett DokyPanel kiadás"
 		panelCache.failUntil = time.Now().Add(versionFetchFailTTL)
@@ -289,6 +307,12 @@ func (a *Agent) handlePanelUpdate(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusConflict, "már fut egy panelfrissítés")
 		return
 	}
+	lock, lockErr := acquireMaintenanceLock()
+	if lockErr != nil {
+		writeJSONError(w, http.StatusConflict, "%s", lockErr.Error())
+		return
+	}
+	releaseMaintenanceLock(lock)
 	latest, err := fetchPanelLatest(true)
 	if err != nil {
 		writeJSONError(w, http.StatusBadGateway, "%s", err.Error())

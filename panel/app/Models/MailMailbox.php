@@ -39,7 +39,7 @@ class MailMailbox extends Model
             $salt .= $alphabet[random_int(0, strlen($alphabet) - 1)];
         }
 
-        return '{SHA512-CRYPT}'.crypt($password, '$6$rounds=5000$'.$salt.'$');
+        return '{SHA512-CRYPT}'.crypt($password, '$6$rounds=50000$'.$salt.'$');
     }
 
     /**

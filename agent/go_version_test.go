@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 )
 
@@ -69,9 +70,9 @@ func TestGoInfoHandlerAndCache(t *testing.T) {
 		goRuntimeVersion = oldRuntime
 	})
 
-	hits := 0
+	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits++
+		hits.Add(1)
 		_, _ = w.Write([]byte(`[
 			{"version":"go1.27.5","stable":true},
 			{"version":"go1.26.12","stable":true}
@@ -107,12 +108,12 @@ func TestGoInfoHandlerAndCache(t *testing.T) {
 	}
 
 	// Az ismételt kérés a cache-ből jön, nem kérdezi újra a go.dev-et.
-	if out = call(""); out["latest"] != "1.27.5" || hits != 1 {
-		t.Fatalf("cached go info = %#v, hits = %d", out, hits)
+	if out = call(""); out["latest"] != "1.27.5" || hits.Load() != 1 {
+		t.Fatalf("cached go info = %#v, hits = %d", out, hits.Load())
 	}
 	// A refresh=1 kényszeríti az új lekérdezést.
-	if out = call("?refresh=1"); out["latest"] != "1.27.5" || hits != 2 {
-		t.Fatalf("forced go info = %#v, hits = %d", out, hits)
+	if out = call("?refresh=1"); out["latest"] != "1.27.5" || hits.Load() != 2 {
+		t.Fatalf("forced go info = %#v, hits = %d", out, hits.Load())
 	}
 
 	rec := httptest.NewRecorder()

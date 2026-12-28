@@ -33,6 +33,7 @@ exec >>"$LOG" 2>&1
 
 STARTED="$(date -Iseconds)"
 TMP_DIR=""
+TMP_CONF=""
 ROLLBACK_READY=0
 ROLLED=false
 BACKUP_TAR=""
@@ -133,6 +134,9 @@ fail() {
 
 cleanup() {
     rm -rf "${TMP_DIR:-}"
+    if [[ -n "${TMP_CONF:-}" ]]; then
+        rm -f "$TMP_CONF"
+    fi
     panel_maintenance up
 }
 trap 'fail "váratlan hiba a(z) ${LINENO}. sorban"' ERR
@@ -141,6 +145,16 @@ trap cleanup EXIT
 OLD_VERSION="$(read_version "$PANEL_DIR/config/dokypanel.php")"
 [[ -n "$OLD_VERSION" ]] || fail "a jelenlegi panelverzió nem olvasható"
 log "== DokyPanel önfrissítés: $OLD_VERSION -> $TARGET (id: $ID)"
+
+# Ugyanaz a zár védi az automatikus karbantartást és a többi frissítési feladatot.
+LOCK_PATH="/run/dokypanel/maintenance.lock"
+exec 9>"$LOCK_PATH"
+if ! flock -n 9; then
+    reason="már fut egy karbantartási vagy frissítési feladat"
+    log "HIBA: $reason"
+    write_state false false "$reason" false "$(date -Iseconds)" || true
+    exit 1
+fi
 write_state true false "" false ""
 
 DB_NAME="$(env_value /etc/dokypanel/panel.env PANEL_DB_NAME)"

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -31,6 +32,11 @@ var (
 
 var rcVersionRe = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 var rcDigestRe = regexp.MustCompile(`^sha256:([0-9a-fA-F]{64})$`)
+
+var rcValidateDownloadURL = func(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	return err == nil && u.Scheme == "https" && u.Host == "github.com"
+}
 
 func validRcVersion(v string) bool { return rcVersionRe.MatchString(v) }
 
@@ -89,6 +95,9 @@ func parseRoundcubeRelease(data []byte) (roundcubeRelease, error) {
 		m := rcDigestRe.FindStringSubmatch(strings.TrimSpace(a.Digest))
 		if m == nil {
 			return roundcubeRelease{}, errors.New("a Roundcube csomag SHA256 lenyomata nem érhető el")
+		}
+		if !rcValidateDownloadURL(a.BrowserDownloadURL) {
+			return roundcubeRelease{}, errors.New("a Roundcube letöltési címe nem megbízható")
 		}
 		date := raw.PublishedAt
 		if len(date) >= 10 {
@@ -277,7 +286,12 @@ func runRoundcubeUpdate(force bool, wantVersion string) (map[string]any, error) 
 	defer os.RemoveAll(tmpDir)
 
 	tarPath := filepath.Join(tmpDir, "roundcube.tar.gz")
-	if out, err := runCmd(240*time.Second, "curl", "-fsSL", "--max-time", "220", "-o", tarPath, latest.URL); err != nil {
+	curlArgs := []string{"-fsSL", "--max-time", "220", "-o", tarPath}
+	if strings.HasPrefix(latest.URL, "https://") {
+		curlArgs = append(curlArgs, "--proto", "=https", "--proto-redir", "=https")
+	}
+	curlArgs = append(curlArgs, "--", latest.URL)
+	if out, err := runCmd(240*time.Second, "curl", curlArgs...); err != nil {
 		return nil, fmt.Errorf("a Roundcube %s letöltése sikertelen: %s", target, lastLines(out, 1))
 	}
 

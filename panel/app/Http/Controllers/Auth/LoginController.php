@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\AuthLog;
+use App\Support\LoginChallenge;
+use App\Support\PmaSession;
 use App\Support\TrustedDevices;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,14 +43,18 @@ class LoginController extends Controller
             'remember' => ['nullable', 'boolean'],
         ]);
 
-        $throttleKey = 'login:'.Str::lower($data['email']).'|'.$request->ip();
+        $emailKey = Str::lower($data['email']);
+        $throttleKey = 'login:'.$emailKey.'|'.$request->ip();
         $ipThrottleKey = 'login-ip:'.$request->ip();
+        $accountThrottleKey = 'login-account:'.hash('sha256', $emailKey);
         $emailBlocked = RateLimiter::tooManyAttempts($throttleKey, self::LOGIN_ATTEMPTS_PER_EMAIL);
         $ipBlocked = RateLimiter::tooManyAttempts($ipThrottleKey, self::LOGIN_ATTEMPTS_PER_IP);
-        if ($emailBlocked || $ipBlocked) {
+        $accountBlocked = RateLimiter::tooManyAttempts($accountThrottleKey, 30);
+        if ($emailBlocked || $ipBlocked || $accountBlocked) {
             $seconds = max(
                 $emailBlocked ? RateLimiter::availableIn($throttleKey) : 0,
                 $ipBlocked ? RateLimiter::availableIn($ipThrottleKey) : 0,
+                $accountBlocked ? RateLimiter::availableIn($accountThrottleKey) : 0,
             );
 
             throw ValidationException::withMessages([
@@ -61,6 +67,7 @@ class LoginController extends Controller
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($throttleKey, self::LOGIN_DECAY_SECONDS);
             RateLimiter::hit($ipThrottleKey, self::LOGIN_DECAY_SECONDS);
+            RateLimiter::hit($accountThrottleKey, 900);
             AuthLog::loginFailed($request, $data['email']);
             AuditLogger::log('login.failed', $data['email']);
             throw ValidationException::withMessages([
@@ -75,10 +82,7 @@ class LoginController extends Controller
         if ($user->hasTwoFactor()) {
             $request->session()->regenerate();
             $request->session()->forget(['2fa_passed', '2fa_state']);
-            $request->session()->put([
-                'login_user_id' => $user->id,
-                'login_remember' => $remember,
-            ]);
+            LoginChallenge::start($request, $user, $remember);
 
             return redirect()->route('two-factor.show');
         }
@@ -97,14 +101,13 @@ class LoginController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        PmaSession::destroy($request->session()->get('pma_session_id'));
+        PmaSession::forgetCookie();
         if ($user = $request->user()) {
             AuditLogger::log('logout', $user->email);
             $user->trustedDevices()->delete();
         }
-        TrustedDevices::forgetCookie();
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        TrustedDevices::logoutBrowser($request);
 
         return redirect()->route('login');
     }

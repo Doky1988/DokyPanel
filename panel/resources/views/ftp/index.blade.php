@@ -121,7 +121,7 @@
                 </div>
                 <div class="field field-wide">
                     <label for="password">Jelszó (opcionális)</label>
-                    <input id="password" name="password" type="text" class="input mono" value="{{ old('password') }}" placeholder="Ha üresen hagyod, generálunk egyet" minlength="8" maxlength="64" autocomplete="new-password" spellcheck="false">
+                    <input id="password" name="password" type="text" class="input mono" value="" placeholder="Ha üresen hagyod, generálunk egyet" minlength="12" maxlength="64" autocomplete="new-password" spellcheck="false">
                     @error('password') <span class="error-text">{{ $message }}</span> @enderror
                     <span class="hint">Legalább 8 karakter. A jelszó csak létrehozáskor jelenik meg egyszer.</span>
                 </div>

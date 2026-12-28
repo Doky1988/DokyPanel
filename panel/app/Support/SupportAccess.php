@@ -97,6 +97,7 @@ class SupportAccess
             'expires_at' => (string) ($support['expires_at'] ?? ''),
             'connections' => $connections,
             'last_ended' => (string) ($support['last_ended']['id'] ?? ''),
+            'cleanup_error' => (string) ($support['cleanup_error'] ?? ''),
         ]));
     }
 
@@ -120,7 +121,19 @@ class SupportAccess
             $port = 22;
         }
         $user = trim((string) ($support['user'] ?? 'dokypanel-support')) ?: 'dokypanel-support';
-        $command = sprintf('ssh -i dokypanel-support.key -o IdentitiesOnly=yes -p %d %s@%s', $port, $user, $host);
+        $hostKeyType = (string) ($support['host_key_type'] ?? '');
+        $hostKeyFingerprint = (string) ($support['host_key_fingerprint'] ?? '');
+        $hostKeyPublic = trim((string) ($support['host_key_public'] ?? ''));
+        $knownHostsLine = '';
+        if ($host !== '' && $hostKeyPublic !== '' && preg_match('/^ssh-[a-z0-9-]+ [A-Za-z0-9+\/=]+$/', $hostKeyPublic)) {
+            $hostToken = $port === 22 ? $host : '['.$host.']:'.$port;
+            $knownHostsLine = $hostToken.' '.$hostKeyPublic;
+        }
+        $command = 'ssh -i dokypanel-support.key -o IdentitiesOnly=yes';
+        if ($knownHostsLine !== '') {
+            $command .= ' -o StrictHostKeyChecking=yes -o UserKnownHostsFile=dokypanel-support_known_hosts';
+        }
+        $command .= sprintf(' -p %d %s@%s', $port, $user, $host);
 
         return [
             'host' => $host,
@@ -131,8 +144,10 @@ class SupportAccess
             'mode_label' => self::modeLabel($support['mode'] ?? null),
             'started_at' => $support['started_at'] ?? null,
             'expires_at' => $support['expires_at'] ?? null,
-            'host_key_type' => (string) ($support['host_key_type'] ?? ''),
-            'host_key_fingerprint' => (string) ($support['host_key_fingerprint'] ?? ''),
+            'host_key_type' => $hostKeyType,
+            'host_key_fingerprint' => $hostKeyFingerprint,
+            'host_key_public' => $hostKeyPublic,
+            'known_hosts_line' => $knownHostsLine,
             'command' => $command,
         ];
     }
@@ -149,6 +164,10 @@ class SupportAccess
         if ($d['host_key_fingerprint'] !== '') {
             $lines[] = 'Hostkulcs ujjlenyomat: '.$d['host_key_fingerprint']
                 .($d['host_key_type'] !== '' ? ' ('.$d['host_key_type'].')' : '');
+        }
+        if ($d['known_hosts_line'] !== '') {
+            $lines[] = 'Ismert gazda (mentsd dokypanel-support_known_hosts néven):';
+            $lines[] = $d['known_hosts_line'];
         }
         $lines[] = 'Parancs: '.$d['command'];
         if ($d['mode'] !== '') {

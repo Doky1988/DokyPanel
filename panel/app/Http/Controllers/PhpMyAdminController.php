@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\AgentClient;
 use App\Services\AgentException;
 use App\Services\AuditLogger;
+use App\Support\PmaSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -46,6 +47,10 @@ class PhpMyAdminController extends Controller
             return redirect()->route('databases.index')->with('error', 'A phpMyAdmin egyszeri bejelentkezési session könyvtára nem érhető el ('.$sessionDir.').');
         }
         session_save_path($sessionDir);
+
+        // A korábbi signon munkamenet ne maradjon visszanyithatóan a lemezen.
+        PmaSession::destroy($request->session()->get('pma_session_id'));
+        $request->session()->forget('pma_session_id');
 
         $sessionId = bin2hex(random_bytes(16));
         $sessionFile = $sessionDir.DIRECTORY_SEPARATOR.'sess_'.$sessionId;
@@ -98,9 +103,11 @@ class PhpMyAdminController extends Controller
         try {
             $agent->chownPmaSession($sessionId);
         } catch (AgentException $e) {
+            PmaSession::destroy($sessionId);
             return redirect()->route('databases.index')->with('error', 'A phpMyAdmin session tulajdonjogának átadása sikertelen: '.$e->getMessage());
         }
 
+        $request->session()->put('pma_session_id', $sessionId);
         AuditLogger::log('phpmyadmin.open');
 
         return redirect('/phpmyadmin/index.php');

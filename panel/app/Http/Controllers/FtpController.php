@@ -28,7 +28,7 @@ class FtpController extends Controller
         $data = $request->validate([
             'site_id' => ['required', 'integer', 'exists:sites,id'],
             'username' => ['required', 'string', 'max:32'],
-            'password' => ['nullable', 'string', 'min:8', 'max:64'],
+            'password' => ['nullable', 'string', 'min:12', 'max:64'],
         ]);
 
         $username = strtolower(trim($data['username']));
@@ -56,7 +56,7 @@ class FtpController extends Controller
             }
         }
         if (! $uid) {
-            return back()->withInput()->with('error', 'A weboldal rendszerfelhasználója ('.$site->user.') nem található, ezért FTP fiók nem hozható létre.');
+            return back()->withInput($request->except(['password']))->with('error', 'A weboldal rendszerfelhasználója ('.$site->user.') nem található, ezért FTP fiók nem hozható létre.');
         }
 
         FtpUser::create([
@@ -80,7 +80,7 @@ class FtpController extends Controller
     {
         $data = $request->validate([
             'active' => ['nullable', 'boolean'],
-            'password' => ['nullable', 'string', 'min:8', 'max:64'],
+            'password' => ['nullable', 'string', 'min:12', 'max:64'],
         ]);
 
         $ftp->active = $request->boolean('active');

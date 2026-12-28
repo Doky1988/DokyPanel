@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net/http"
 	"os"
 	"os/user"
@@ -423,35 +424,11 @@ func isLegacyStarterPage(data []byte) bool {
 		strings.Contains(s, "A weboldal elkészült")
 }
 
-func replaceFileKeepingOwner(path string, data []byte, perm os.FileMode, uid, gid int) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".starter-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(perm); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Chown(uid, gid); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, path)
-}
+const starterPageMaxBytes = 64 << 10
 
 // upgradeStarterPages frissíti a korábbi DokyPanel kezdőoldalakat az új
 // sablonra. A saját tartalmú vagy módosított index.html fájlokhoz nem nyúl,
-// és szimbolikus linkeket sem követ.
+// és a fájlrendszer-műveletek FD-alapúak, symlink-követés nélkül.
 func upgradeStarterPages(base string) int {
 	entries, err := os.ReadDir(base)
 	if err != nil {
@@ -462,28 +439,34 @@ func upgradeStarterPages(base string) int {
 		if !e.IsDir() || !validDomain(e.Name()) {
 			continue
 		}
-		home := filepath.Join(base, e.Name())
-		publicDir := filepath.Join(home, "public")
-		pfi, err := os.Lstat(publicDir)
-		if err != nil || !pfi.IsDir() {
+		dirFD, err := openDirPathNoFollow(filepath.Join(base, e.Name(), "public"), false, 0755)
+		if err != nil {
 			continue
 		}
-		idx := filepath.Join(publicDir, "index.html")
-		fi, err := os.Lstat(idx)
-		if err != nil || !fi.Mode().IsRegular() {
+		idxFD, err := syscall.Openat(dirFD, "index.html", syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+		if err != nil {
+			_ = syscall.Close(dirFD)
 			continue
 		}
-		st, ok := fi.Sys().(*syscall.Stat_t)
-		if !ok {
+		var st syscall.Stat_t
+		statErr := syscall.Fstat(idxFD, &st)
+		if statErr != nil || st.Mode&syscall.S_IFMT != syscall.S_IFREG || st.Size > starterPageMaxBytes {
+			_ = syscall.Close(idxFD)
+			_ = syscall.Close(dirFD)
 			continue
 		}
-		data, err := os.ReadFile(idx)
-		if err != nil || !isLegacyStarterPage(data) {
+		idxFile := os.NewFile(uintptr(idxFD), "index.html")
+		data, readErr := io.ReadAll(io.LimitReader(idxFile, starterPageMaxBytes+1))
+		_ = idxFile.Close()
+		if readErr != nil || len(data) > starterPageMaxBytes || !isLegacyStarterPage(data) {
+			_ = syscall.Close(dirFD)
 			continue
 		}
-		if err := replaceFileKeepingOwner(idx, []byte(starterPageHTML(e.Name())), fi.Mode().Perm(), int(st.Uid), int(st.Gid)); err != nil {
+		if err := writeFileAtOwner(dirFD, "index.html", []byte(starterPageHTML(e.Name())), os.FileMode(st.Mode&0o777), int(st.Uid), int(st.Gid)); err != nil {
+			_ = syscall.Close(dirFD)
 			continue
 		}
+		_ = syscall.Close(dirFD)
 		upgraded++
 	}
 	return upgraded

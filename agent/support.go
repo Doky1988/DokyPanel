@@ -15,6 +15,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"sort"
@@ -73,6 +74,7 @@ var (
 	supportScheduleExpiry = func(d time.Duration, f func()) *time.Timer {
 		return time.AfterFunc(d, f)
 	}
+	supportVerifyProcesses = supportUserProcessesRunning
 )
 
 var supportDurations = map[int]bool{1: true, 2: true, 4: true, 8: true, 12: true}
@@ -120,9 +122,11 @@ type SupportStatus struct {
 	SSHPort            int                 `json:"ssh_port"`
 	HostKeyType        string              `json:"host_key_type,omitempty"`
 	HostKeyFingerprint string              `json:"host_key_fingerprint,omitempty"`
+	HostKeyPublic      string              `json:"host_key_public,omitempty"`
 	Connected          bool                `json:"connected"`
 	Connections        []SupportConnection `json:"connections"`
 	LastEnded          *SupportEnded       `json:"last_ended,omitempty"`
+	CleanupError       string              `json:"cleanup_error,omitempty"`
 }
 
 type supportConnectionInfo struct {
@@ -132,6 +136,7 @@ type supportConnectionInfo struct {
 	Command            string `json:"command"`
 	HostKeyType        string `json:"host_key_type,omitempty"`
 	HostKeyFingerprint string `json:"host_key_fingerprint,omitempty"`
+	HostKeyPublic      string `json:"host_key_public,omitempty"`
 }
 
 type supportStartResult struct {
@@ -159,6 +164,9 @@ type supportManager struct {
 	serverPort        int
 	serverHostKeyType string
 	serverHostKeyFpr  string
+	serverHostKeyPub  string
+	cleanupErr        string
+	cleanupAttempts   int
 }
 
 func newSupportManager(logger *log.Logger) *supportManager {
@@ -379,7 +387,7 @@ func (m *supportManager) statusLocked() SupportStatus {
 	if m.serverInfoExpires.IsZero() || !now.Before(m.serverInfoExpires) {
 		m.serverHostname = supportHostnameValue()
 		m.serverPort = supportSSHPort()
-		m.serverHostKeyType, m.serverHostKeyFpr = supportHostKeyInfo()
+		m.serverHostKeyType, m.serverHostKeyFpr, m.serverHostKeyPub = supportHostKeyInfo()
 		m.serverInfoExpires = now.Add(60 * time.Second)
 	}
 	res := SupportStatus{
@@ -388,7 +396,9 @@ func (m *supportManager) statusLocked() SupportStatus {
 		SSHPort:            m.serverPort,
 		HostKeyType:        m.serverHostKeyType,
 		HostKeyFingerprint: m.serverHostKeyFpr,
+		HostKeyPublic:      m.serverHostKeyPub,
 		Connections:        []SupportConnection{},
+		CleanupError:       m.cleanupErr,
 	}
 
 	if m.state != nil {
@@ -431,6 +441,7 @@ func buildSupportConnectionInfo(status SupportStatus) supportConnectionInfo {
 		Command:            fmt.Sprintf("ssh -i dokypanel-support.key -o IdentitiesOnly=yes -p %d %s@%s", status.SSHPort, status.User, status.Hostname),
 		HostKeyType:        status.HostKeyType,
 		HostKeyFingerprint: status.HostKeyFingerprint,
+		HostKeyPublic:      status.HostKeyPublic,
 	}
 }
 
@@ -440,14 +451,46 @@ func (m *supportManager) cleanupLocked(reason string, st *supportSession) error 
 		m.timer = nil
 	}
 	err := m.removeSupportArtifactsLocked()
+	if err != nil {
+		// Hiba esetén az állapot és a state fájl marad, hogy a lejárat továbbra is
+		// aktívnak látszódjon, és a takarítás backoffal újrapróbálható legyen.
+		m.cleanupErr = err.Error()
+		m.cleanupAttempts++
+		if st != nil {
+			m.state = st
+			_ = writeSupportStateFile(st)
+			delay := time.Duration(m.cleanupAttempts) * 15 * time.Second
+			if delay > 5*time.Minute {
+				delay = 5 * time.Minute
+			}
+			id := st.ID
+			retryReason := reason
+			if m.timer != nil {
+				m.timer.Stop()
+			}
+			m.timer = supportScheduleExpiry(delay, func() {
+				m.mu.Lock()
+				defer m.mu.Unlock()
+				if m.state == nil || m.state.ID != id {
+					return
+				}
+				if err := m.cleanupLocked(retryReason, m.state); err != nil && m.logger != nil {
+					m.logger.Printf("support access cleanup retry failed: id=%s err=%v", id, err)
+				}
+			})
+		}
+		return err
+	}
+	m.cleanupErr = ""
+	m.cleanupAttempts = 0
 	m.state = nil
 	_ = removeIfExists(supportStateFile)
-	if st != nil && err == nil {
+	if st != nil {
 		if werr := writeSupportLastEnded(st, reason); werr != nil && m.logger != nil {
 			m.logger.Printf("support access last-event write failed: %v", werr)
 		}
 	}
-	return err
+	return nil
 }
 
 func (m *supportManager) setupSupportSessionLocked(st *supportSession, publicKey string) error {
@@ -566,7 +609,9 @@ func (m *supportManager) removeSupportArtifactsLocked() error {
 	_, _, userExists := supportUserLookup()
 	if userExists {
 		// 2. Minden aktív támogatási folyamat és session leállítása.
-		killSupportSessionsLocked()
+		if err := killSupportSessionsLocked(); err != nil {
+			addErr("%v", err)
+		}
 
 		// 3. Csoportok és shell visszaállítása, majd a napló-ACL-ok eltávolítása.
 		if out, err := supportRun(10*time.Second, "usermod", "--groups", "", supportUserName); err != nil {
@@ -586,15 +631,68 @@ func (m *supportManager) removeSupportArtifactsLocked() error {
 	return nil
 }
 
-func killSupportSessionsLocked() {
+func killSupportSessionsLocked() error {
+	var errs []string
 	for _, c := range collectSupportConnections() {
 		if c.Session == "" {
 			continue
 		}
-		_, _ = supportRun(10*time.Second, "loginctl", "--signal=SIGKILL", "--kill-whom=all", "kill-session", c.Session)
+		if out, err := supportRun(10*time.Second, "loginctl", "--signal=SIGKILL", "--kill-whom=all", "kill-session", c.Session); err != nil {
+			errs = append(errs, fmt.Sprintf("%s session leállítása sikertelen: %s", c.Session, cmdError(out, err)))
+		}
 	}
-	_, _ = supportRun(15*time.Second, "loginctl", "terminate-user", supportUserName)
-	_, _ = supportRun(15*time.Second, "pkill", "-KILL", "-u", supportUserName)
+	if out, err := supportRun(15*time.Second, "loginctl", "terminate-user", supportUserName); err != nil {
+		errs = append(errs, fmt.Sprintf("a támogatási felhasználó munkameneteinek leállítása sikertelen: %s", cmdError(out, err)))
+	}
+	if out, err := supportRun(15*time.Second, "pkill", "-KILL", "-u", supportUserName); err != nil && !isExitStatus(err, 1) {
+		errs = append(errs, fmt.Sprintf("a támogatási folyamatok leállítása sikertelen: %s", cmdError(out, err)))
+	}
+	if remaining := collectSupportConnections(); len(remaining) > 0 {
+		errs = append(errs, fmt.Sprintf("%d támogatási munkamenet még él", len(remaining)))
+	}
+	if supportVerifyProcesses != nil && supportVerifyProcesses() {
+		errs = append(errs, "támogatási felhasználóhoz tartozó folyamat még fut")
+	}
+	if len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
+	return nil
+}
+
+func isExitStatus(err error, code int) bool {
+	var exitErr *exec.ExitError
+	return errors.As(err, &exitErr) && exitErr.ExitCode() == code
+}
+
+func supportUserProcessesRunning() bool {
+	uid, _, ok := supportUserLookup()
+	if !ok {
+		return true
+	}
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return true
+	}
+	for _, e := range entries {
+		if !isDigits(e.Name()) {
+			continue
+		}
+		b, err := os.ReadFile("/proc/" + e.Name() + "/status")
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if !strings.HasPrefix(line, "Uid:") {
+				continue
+			}
+			fields := strings.Fields(strings.TrimPrefix(line, "Uid:"))
+			if len(fields) > 0 && fields[0] == strconv.Itoa(uid) {
+				return true
+			}
+			break
+		}
+	}
+	return false
 }
 
 func grantSupportLogACLs() error {
@@ -723,7 +821,7 @@ func supportAuthorizedKeyLine(publicKey string, expires time.Time) string {
 	return options + " " + strings.TrimSpace(publicKey) + " " + supportUserName
 }
 
-func supportHostKeyInfo() (string, string) {
+func supportHostKeyInfo() (string, string, string) {
 	for _, p := range supportHostKeyFiles {
 		b, err := os.ReadFile(p)
 		if err != nil {
@@ -738,9 +836,9 @@ func supportHostKeyInfo() (string, string) {
 			continue
 		}
 		sum := sha256.Sum256(blob)
-		return fields[0], "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
+		return fields[0], "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:]), fields[0] + " " + fields[1]
 	}
-	return "", ""
+	return "", "", ""
 }
 
 func decodeBase64Flexible(s string) ([]byte, error) {

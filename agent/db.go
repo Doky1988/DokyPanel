@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -159,14 +162,37 @@ func (a *Agent) handleDBDump(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.logger.Printf("db dump: %s", req.Name)
-	out, err := runCmd(120*time.Second, "mariadb-dump", "--single-transaction", "--quick", "--routines", "--triggers", "--events", "--default-character-set=utf8mb4", req.Name)
+	// A teljes dumpot nem tartjuk memóriában: ideiglenes 0600-os fájlba
+	// streameljük, majd sikeres futás után a válaszba másoljuk.
+	tmp, err := os.CreateTemp("", "dokypanel-db-dump-*.sql")
 	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "mysqldump hiba: %s", out)
+		writeJSONError(w, http.StatusInternalServerError, "a mentési fájl nem hozható létre")
+		return
+	}
+	tmpName := tmp.Name()
+	defer func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+	}()
+	_ = tmp.Chmod(0600)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	cmd := newManagedCmd(ctx, "mariadb-dump", "--single-transaction", "--quick", "--routines", "--triggers", "--events", "--default-character-set=utf8mb4", req.Name)
+	cmd.Stdout = tmp
+	errOut := &limitedBuffer{max: 16 << 10}
+	cmd.Stderr = errOut
+	if err := cmd.Run(); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "mysqldump hiba: %s", strings.TrimSpace(errOut.String()))
+		return
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "a mentési fájl nem olvasható")
 		return
 	}
 	w.Header().Set("Content-Type", "application/sql; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(out))
+	_, _ = io.Copy(w, tmp)
 	_, _ = w.Write([]byte("\n"))
 }

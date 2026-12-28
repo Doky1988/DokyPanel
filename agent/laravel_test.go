@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -42,9 +43,9 @@ func TestLaravelInfoHandlerAndCache(t *testing.T) {
 		laravelMetadataURL = oldURL
 		laravelCache = oldCache
 	})
-	hits := 0
+	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits++
+		hits.Add(1)
 		_, _ = w.Write([]byte(`{"packages":{"laravel/framework":[
 			{"version":"v12.79.0","time":"2026-12-27T10:00:00+00:00"},
 			{"version":"v13.1.0","time":"2026-12-20T10:00:00+00:00"}
@@ -75,18 +76,18 @@ func TestLaravelInfoHandlerAndCache(t *testing.T) {
 	}
 	// Ugyanaz a cache: nem kérdezi újra a Packagistet.
 	out = call("?major=12")
-	if out["latest"] != "12.79.0" || hits != 1 {
-		t.Fatalf("cached laravel info = %#v, hits = %d", out, hits)
+	if out["latest"] != "12.79.0" || hits.Load() != 1 {
+		t.Fatalf("cached laravel info = %#v, hits = %d", out, hits.Load())
 	}
 	// Másik főverzió ugyanabból a letöltött metadata-ból.
 	out = call("?major=13")
-	if out["latest"] != "13.1.0" || hits != 1 {
-		t.Fatalf("13.x laravel info = %#v, hits = %d", out, hits)
+	if out["latest"] != "13.1.0" || hits.Load() != 1 {
+		t.Fatalf("13.x laravel info = %#v, hits = %d", out, hits.Load())
 	}
 	// Kényszerített frissítés újra lekérdez.
 	out = call("?major=12&refresh=1")
-	if out["latest"] != "12.79.0" || hits != 2 {
-		t.Fatalf("forced laravel info = %#v, hits = %d", out, hits)
+	if out["latest"] != "12.79.0" || hits.Load() != 2 {
+		t.Fatalf("forced laravel info = %#v, hits = %d", out, hits.Load())
 	}
 	// Hiányzó ág nem hibásítja el az oldalt, csak nem ellenőrizhető.
 	out = call("?major=9")

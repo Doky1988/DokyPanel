@@ -54,6 +54,13 @@
                 <span><strong>Lejár:</strong> {{ SupportAccess::formatDateTime($details['expires_at']) }}</span>
             </p>
 
+            @if (! empty($support['cleanup_error']))
+                <div class="alert error" role="alert">
+                    <svg class="ic"><use href="#i-alert"></use></svg>
+                    <div><strong>A támogatási hozzáférés lezárása nem fejeződött be.</strong> Az agent újrapróbálja; ha nem szűnik meg, próbáld újra a megszakítást. Részlet: {{ $support['cleanup_error'] }}</div>
+                </div>
+            @endif
+
             @if ($mode === 'fix')
                 <p class="note mt-1"><strong>Javítási mód:</strong> a <span class="mono">dokypanel-support</span> felhasználó ideiglenesen jelszó nélküli, teljes sudo hozzáféréssel rendelkezik. A munkamenet végén ez automatikusan törlődik.</p>
             @endif

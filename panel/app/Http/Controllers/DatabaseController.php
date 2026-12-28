@@ -63,7 +63,7 @@ class DatabaseController extends Controller
         try {
             $agent->dbApply($name, $user, $password);
         } catch (AgentException $e) {
-            return back()->withInput()->with('error', 'Az adatbázis létrehozása sikertelen: '.$e->getMessage());
+            return back()->withInput($request->except(['password']))->with('error', 'Az adatbázis létrehozása sikertelen: '.$e->getMessage());
         }
 
         Database::create(['name' => $name, 'username' => $user, 'password' => $password]);
@@ -98,7 +98,7 @@ class DatabaseController extends Controller
     public function dump(Database $database, AgentClient $agent): Response|RedirectResponse
     {
         try {
-            $sql = $agent->dumpDatabase($database->name);
+            $stream = $agent->databaseDumpStream($database->name);
         } catch (AgentException $e) {
             return redirect()->route('databases.index')->with('error', 'A mentés sikertelen: '.$e->getMessage());
         }
@@ -106,9 +106,16 @@ class DatabaseController extends Controller
         AuditLogger::log('db.dump', $database->name);
         $filename = $database->name.'-'.now()->format('Ymd-His').'.sql';
 
-        return response($sql, 200, [
+        return response()->streamDownload(function () use ($stream) {
+            try {
+                while (! $stream->eof()) {
+                    echo $stream->read(65536);
+                }
+            } finally {
+                $stream->close();
+            }
+        }, $filename, [
             'Content-Type' => 'application/sql; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'no-store',
         ]);
     }

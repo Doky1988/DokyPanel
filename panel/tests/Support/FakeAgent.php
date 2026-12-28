@@ -682,9 +682,14 @@ class FakeAgent extends AgentClient
 
     public function dumpDatabase(string $name): string
     {
+        return $this->databaseDumpStream($name)->getContents();
+    }
+
+    public function databaseDumpStream(string $name): \Psr\Http\Message\StreamInterface
+    {
         $this->calls[] = ['dumpDatabase', $name];
 
-        return "-- DokyPanel dump of {$name}\nCREATE TABLE t (id INT);\n";
+        return \GuzzleHttp\Psr7\Utils::streamFor("-- DokyPanel dump of {$name}\nCREATE TABLE t (id INT);\n");
     }
 
     // ---------- Temporary support access ----------
@@ -698,6 +703,7 @@ class FakeAgent extends AgentClient
         'ssh_port' => 22,
         'host_key_type' => 'ssh-ed25519',
         'host_key_fingerprint' => 'SHA256:testhostkeyfingerprint',
+        'host_key_public' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestHostKey',
         'connected' => false,
         'connections' => [],
         'remaining_seconds' => 0,
@@ -748,9 +754,10 @@ class FakeAgent extends AgentClient
                 'host' => $this->support['hostname'],
                 'port' => $this->support['ssh_port'],
                 'user' => $this->support['user'],
-                'command' => 'ssh -i dokypanel-support.key -o IdentitiesOnly=yes -p '.$this->support['ssh_port'].' '.$this->support['user'].'@'.$this->support['hostname'],
+                'command' => 'ssh -i dokypanel-support.key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=dokypanel-support_known_hosts -p '.$this->support['ssh_port'].' '.$this->support['user'].'@'.$this->support['hostname'],
                 'host_key_type' => $this->support['host_key_type'],
                 'host_key_fingerprint' => $this->support['host_key_fingerprint'],
+                'host_key_public' => $this->support['host_key_public'],
             ],
         ];
     }

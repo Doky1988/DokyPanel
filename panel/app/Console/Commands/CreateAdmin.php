@@ -13,6 +13,7 @@ class CreateAdmin extends Command
         {--email= : Admin e-mail cím (bejelentkezési név)}
         {--name=Admin : Megjelenített név}
         {--password= : Jelszó (ha nincs megadva, generálunk egyet)}
+        {--password-stdin : Jelszó beolvasása a szabványos bemenetről}
         {--reset : Meglévő admin jelszavának felülírása}';
 
     protected $description = 'Create or update the DokyPanel administrator account';
@@ -27,6 +28,14 @@ class CreateAdmin extends Command
         }
 
         $password = (string) $this->option('password');
+        if ($this->option('password-stdin')) {
+            $password = trim((string) fgets(STDIN));
+            if ($password === '') {
+                $this->error('A szabványos bemeneten nem érkezett jelszó.');
+
+                return self::FAILURE;
+            }
+        }
         $generated = false;
         if ($password === '') {
             $password = Str::password(20, symbols: true);

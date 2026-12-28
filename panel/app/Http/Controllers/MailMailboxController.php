@@ -24,7 +24,7 @@ class MailMailboxController extends Controller
             'local_part' => ['required', 'string', 'max:64'],
             'name' => ['nullable', 'string', 'max:120'],
             'quota_mb' => ['nullable', 'integer', 'min:64', 'max:102400'],
-            'password' => ['nullable', 'string', 'min:8', 'max:100'],
+            'password' => ['nullable', 'string', 'min:12', 'max:100'],
         ]);
 
         $local = strtolower(trim($data['local_part']));
@@ -78,7 +78,7 @@ class MailMailboxController extends Controller
         $data = $request->validate([
             'name' => ['nullable', 'string', 'max:120'],
             'quota_mb' => ['required', 'integer', 'min:64', 'max:102400'],
-            'password' => ['nullable', 'string', 'min:8', 'max:100'],
+            'password' => ['nullable', 'string', 'min:12', 'max:100'],
             'autoresponder_subject' => ['nullable', 'string', 'max:200', 'required_if:autoresponder_enabled,1'],
             'autoresponder_body' => ['nullable', 'string', 'max:5000', 'required_if:autoresponder_enabled,1'],
         ]);
@@ -100,7 +100,7 @@ class MailMailboxController extends Controller
         try {
             $agent->applyMailSieve($mailbox->email, $mailbox->sieveScript());
         } catch (AgentException $e) {
-            return back()->withInput()->with('error', 'A mentés sikertelen (levelezési szűrő): '.$e->getMessage());
+            return back()->withInput($request->except(['password']))->with('error', 'A mentés sikertelen (levelezési szűrő): '.$e->getMessage());
         }
 
         $mailbox->save();
