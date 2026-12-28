@@ -291,7 +291,11 @@ class SheetFormTest extends TestCase
         $end = strpos($css, '@media (max-width:20em)', $start);
         $mobile = substr($css, $start, $end - $start);
         $this->assertStringContainsString('.sheet[open]{align-items:flex-end}', $mobile);
-        $this->assertStringContainsString('.sheet-panel{width:100%;height:auto;max-height:92dvh;', $mobile);
+        $this->assertStringContainsString('.sheet-panel{width:100%;height:auto;max-height:92vh;max-height:92dvh;', $mobile);
+        $this->assertStringContainsString('.alert > div{min-width:0;overflow-wrap:anywhere}', $css);
+        $this->assertStringContainsString('max-height:100vh;max-height:100dvh', $css);
+        $this->assertStringContainsString('.card-head > .badge{max-width:100%;white-space:normal;text-align:right}', $css);
+        $this->assertStringNotContainsString('.record-form', $css);
         $this->assertStringContainsString('.sheet-body .form-grid{grid-template-columns:minmax(0,1fr)}', $mobile);
         $this->assertStringContainsString('padding:.875rem .875rem calc(1rem + env(safe-area-inset-bottom,0rem))', $mobile);
     }

@@ -58,6 +58,7 @@ class DesktopLayoutTest extends TestCase
         $end = strpos($css, '@media (max-width:48em)', $start);
         $block = substr($css, $start, $end - $start);
         $this->assertStringContainsString('.grid-main,.grid-half,.settings-grid{grid-template-columns:minmax(0,1fr)}', $block);
+        $this->assertStringContainsString('.upd-apps{grid-template-columns:repeat(2,minmax(0,1fr))}', $block);
     }
 
     public function test_layout_views_use_full_width_history_and_balanced_forms(): void

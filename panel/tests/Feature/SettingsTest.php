@@ -41,7 +41,7 @@ class SettingsTest extends TestCase
                 'current_password' => 'wrong-password',
             ])
             ->assertRedirect('/beallitasok')
-            ->assertSessionHasErrors('current_password');
+            ->assertSessionHasErrors('current_password', null, 'email_form');
 
         $this->assertSame($original, $user->fresh()->email);
     }
@@ -58,7 +58,7 @@ class SettingsTest extends TestCase
                 'email' => 'nem-email',
                 'current_password' => 'correct-horse-battery',
             ])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('email', null, 'email_form');
 
         $this->actingAs($user)
             ->from('/beallitasok')
@@ -66,7 +66,7 @@ class SettingsTest extends TestCase
                 'email' => $other->email,
                 'current_password' => 'correct-horse-battery',
             ])
-            ->assertSessionHasErrors('email');
+            ->assertSessionHasErrors('email', null, 'email_form');
 
         $this->assertSame($original, $user->fresh()->email);
     }

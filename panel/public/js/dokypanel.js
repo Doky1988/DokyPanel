@@ -262,6 +262,11 @@
         } catch (e) {
           target.focus();
         }
+        if (errorField && typeof target.scrollIntoView === 'function') {
+          try {
+            target.scrollIntoView({ block: 'center', inline: 'nearest' });
+          } catch (e) {}
+        }
       }, 0);
     }
   }

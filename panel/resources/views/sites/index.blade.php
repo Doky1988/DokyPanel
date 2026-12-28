@@ -146,6 +146,7 @@
                     <option value="8.4" @selected(old('php_version', '8.4') === '8.4')>PHP 8.4</option>
                     <option value="8.5" @selected(old('php_version') === '8.5')>PHP 8.5</option>
                 </select>
+                @error('php_version') <span class="error-text">{{ $message }}</span> @enderror
                 <span class="hint">Minden weboldal külön PHP-FPM pool-ban, saját rendszerfelhasználóval fut.</span>
             </div>
             <div class="field field-wide">

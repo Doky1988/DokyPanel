@@ -61,12 +61,21 @@
             <div class="support-connections">
                 <div class="support-section-title"><svg class="ic"><use href="#i-terminal"></use></svg>Bejelentkezett kapcsolatok</div>
                 @forelse ($connections as $connection)
+                    @php
+                        $connectionState = (string) ($connection['state'] ?? '');
+                        $connectionStateLabel = match ($connectionState) {
+                            'active' => 'aktív',
+                            'online' => 'csatlakozva',
+                            '' => 'kapcsolat',
+                            default => $connectionState,
+                        };
+                    @endphp
                     <div class="support-connection">
                         <div>
                             <div class="support-connection-ip mono">{{ ($connection['remote_host'] ?? '') !== '' ? $connection['remote_host'] : 'helyi kapcsolat' }}</div>
                             <div class="note">Belépés: {{ SupportAccess::formatDateTime($connection['login_at'] ?? null) }}@if (! empty($connection['tty'])) · terminál: <span class="mono">{{ $connection['tty'] }}</span>@endif</div>
                         </div>
-                        <span class="badge {{ ($connection['state'] ?? '') === 'active' ? 'red' : 'amber' }}"><span class="dot"></span>{{ ($connection['state'] ?? '') === 'active' ? 'aktív' : ($connection['state'] ?? 'kapcsolat') }}</span>
+                        <span class="badge {{ $connectionState === 'active' ? 'red' : 'amber' }}"><span class="dot"></span>{{ $connectionStateLabel }}</span>
                     </div>
                 @empty
                     <p class="note mt-1 mb-0">Jelenleg nincs aktív SSH-kapcsolat. Amint valaki belép a támogatási felhasználóval, itt néhány másodpercen belül megjelenik a forrás IP-je és a belépés ideje.</p>
@@ -128,7 +137,7 @@
                             </span>
                         </label>
                     </div>
-                    @error('mode') <span class="error-text">{{ $message }}</span> @enderror
+                    @error('mode', 'support_start') <span class="error-text">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field support-fix-confirm" data-support-fix-confirm @if ($selectedMode !== 'fix') hidden @endif>
@@ -136,7 +145,7 @@
                         <input type="checkbox" name="confirm_fix" value="1" @checked(old('confirm_fix')) data-support-fix-checkbox>
                         <span>Megértem, hogy a javítási mód ideiglenes, korlátlan sudo hozzáférést ad a támogatási felhasználónak a szerveren.</span>
                     </label>
-                    @error('confirm_fix') <span class="error-text">{{ $message }}</span> @enderror
+                    @error('confirm_fix', 'support_start') <span class="error-text">{{ $message }}</span> @enderror
                 </div>
 
                 <div class="field">
@@ -149,7 +158,7 @@
                             </label>
                         @endforeach
                     </div>
-                    @error('duration_hours') <span class="error-text">{{ $message }}</span> @enderror
+                    @error('duration_hours', 'support_start') <span class="error-text">{{ $message }}</span> @enderror
                     <span class="hint">A munkamenet legfeljebb 12 óráig tart, és a lejárat után automatikusan megszűnik.</span>
                 </div>
 
@@ -157,7 +166,7 @@
                     <div class="field">
                         <label for="support_current_password">Jelenlegi jelszó</label>
                         <input id="support_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
-                        @error('current_password') <span class="error-text">{{ $message }}</span> @enderror
+                        @error('current_password', 'support_start') <span class="error-text">{{ $message }}</span> @enderror
                         <span class="hint">Az indításhoz a jelenlegi panel-jelszavad megerősítése szükséges.</span>
                     </div>
                 </div>

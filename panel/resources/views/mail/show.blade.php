@@ -47,7 +47,7 @@
                     </form>
                     <span class="note">A gomb csak a szerver helyi BIND zónáját frissíti (későbbi átálláshoz); a nyilvános DNS-t a külső szolgáltatónál kell módosítani.</span>
                 @else
-                    <span>Ez a domain <strong>külső DNS-szolgáltatónál</strong> van ({{ count($publicNs) ? implode(', ', $publicNs) : 'pl. Hetzner DNS, Cloudflare' }}). A jobb oldali táblázatban látható rekordokat ott kell felvenned – a BIND zóna ehhez nem kell.</span>
+                    <span>Ez a domain <strong>külső DNS-szolgáltatónál</strong> van ({{ count($publicNs) ? implode(', ', $publicNs) : 'pl. Hetzner DNS, Cloudflare' }}). Az alábbi táblázatban látható rekordokat ott kell felvenned – a BIND zóna ehhez nem kell.</span>
                 @endif
             </div>
         </div>

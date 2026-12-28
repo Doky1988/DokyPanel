@@ -84,9 +84,9 @@ class SettingsController extends Controller
 
     public function supportStart(Request $request, AgentClient $agent): View|RedirectResponse|Response
     {
-        $this->requirePassword($request);
+        $this->requirePassword($request, 'support_start');
 
-        $data = $request->validate([
+        $data = $request->validateWithBag('support_start', [
             'mode' => ['required', Rule::in(array_keys(SupportAccess::MODES))],
             'duration_hours' => ['required', 'integer', Rule::in(SupportAccess::DURATIONS)],
             'confirm_fix' => ['nullable', 'boolean'],
@@ -107,7 +107,7 @@ class SettingsController extends Controller
         if ($mode === 'fix' && ! $request->boolean('confirm_fix')) {
             throw ValidationException::withMessages([
                 'confirm_fix' => 'A javítási módhoz külön meg kell erősítened, hogy ideiglenes teljes sudo hozzáférést engedélyezel.',
-            ]);
+            ])->errorBag('support_start');
         }
 
         try {
@@ -204,19 +204,19 @@ class SettingsController extends Controller
         return $writer->writeString($data);
     }
 
-    private function requirePassword(Request $request): void
+    private function requirePassword(Request $request, string $errorBag = 'default'): void
     {
-        $request->validate(['current_password' => ['required', 'string']]);
+        $request->validateWithBag($errorBag, ['current_password' => ['required', 'string']]);
         if (! Hash::check((string) $request->input('current_password'), $request->user()->password)) {
-            throw ValidationException::withMessages(['current_password' => 'A jelenlegi jelszó nem megfelelő.']);
+            throw ValidationException::withMessages(['current_password' => 'A jelenlegi jelszó nem megfelelő.'])->errorBag($errorBag);
         }
     }
 
     public function updatePassword(Request $request): RedirectResponse
     {
-        $this->requirePassword($request);
+        $this->requirePassword($request, 'password_form');
 
-        $data = $request->validate([
+        $data = $request->validateWithBag('password_form', [
             'password' => ['required', 'confirmed', Password::min(12)->letters()->mixedCase()->numbers()],
         ]);
 
@@ -232,9 +232,9 @@ class SettingsController extends Controller
 
     public function updateEmail(Request $request): RedirectResponse
     {
-        $this->requirePassword($request);
+        $this->requirePassword($request, 'email_form');
 
-        $data = $request->validate([
+        $data = $request->validateWithBag('email_form', [
             'email' => [
                 'required',
                 'string',
@@ -258,7 +258,7 @@ class SettingsController extends Controller
 
     public function totpInit(Request $request): RedirectResponse
     {
-        $this->requirePassword($request);
+        $this->requirePassword($request, 'totp_init');
         $request->session()->put('totp_setup_secret', Totp::generateSecret());
 
         return redirect()->route('settings.index')->with('success', 'Olvasd be a QR-kódot a hitelesítő alkalmazásba, majd írd be az ott megjelenő 6 jegyű kódot.');
@@ -273,7 +273,7 @@ class SettingsController extends Controller
 
     public function totpEnable(Request $request): RedirectResponse
     {
-        $data = $request->validate(['code' => ['required', 'string', 'max:12']]);
+        $data = $request->validateWithBag('totp_enable', ['code' => ['required', 'string', 'max:12']]);
         $secret = (string) $request->session()->get('totp_setup_secret');
         if ($secret === '') {
             return redirect()->route('settings.index')->with('error', 'Nincs folyamatban lévő kétfaktoros beállítás.');
@@ -281,7 +281,7 @@ class SettingsController extends Controller
 
         $user = $request->user();
         if (! Totp::verify($secret, $data['code'])) {
-            throw ValidationException::withMessages(['code' => 'A kód nem megfelelő. Ellenőrizd az eszközön megjelenő aktuális kódot.']);
+            throw ValidationException::withMessages(['code' => 'A kód nem megfelelő. Ellenőrizd az eszközön megjelenő aktuális kódot.'])->errorBag('totp_enable');
         }
 
         $plainCodes = Totp::recoveryCodes();
@@ -302,7 +302,7 @@ class SettingsController extends Controller
 
     public function totpDisable(Request $request): RedirectResponse
     {
-        $this->requirePassword($request);
+        $this->requirePassword($request, 'totp_disable');
         $user = $request->user();
         $user->forceFill([
             'totp_secret' => null,
@@ -317,7 +317,7 @@ class SettingsController extends Controller
 
     public function recoveryCodes(Request $request): RedirectResponse
     {
-        $this->requirePassword($request);
+        $this->requirePassword($request, 'totp_recovery');
         $user = $request->user();
         if (! $user->hasTwoFactor()) {
             return redirect()->route('settings.index')->with('error', 'A kétfaktoros hitelesítés nincs bekapcsolva.');

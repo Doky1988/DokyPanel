@@ -62,12 +62,12 @@
                         <div class="field">
                             <label for="new_email">Új e-mail cím</label>
                             <input id="new_email" name="email" type="email" class="input" value="{{ old('email', $user->email) }}" autocomplete="username" required maxlength="190">
-                            @error('email') <span class="error-text">{{ $message }}</span> @enderror
+                            @error('email', 'email_form') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
                         <div class="field">
                             <label for="email_current_password">Jelenlegi jelszó</label>
                             <input id="email_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
-                            @error('current_password') <span class="error-text">{{ $message }}</span> @enderror
+                            @error('current_password', 'email_form') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
                     </div>
                     <button type="submit" class="btn primary">E-mail cím módosítása</button>
@@ -89,13 +89,13 @@
                     <div class="field">
                         <label for="current_password">Jelenlegi jelszó</label>
                         <input id="current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
-                        @error('current_password') <span class="error-text">{{ $message }}</span> @enderror
+                        @error('current_password', 'password_form') <span class="error-text">{{ $message }}</span> @enderror
                     </div>
                     <div class="form-grid">
                         <div class="field">
                             <label for="password">Új jelszó</label>
                             <input id="password" name="password" type="password" class="input" autocomplete="new-password" required minlength="12">
-                            @error('password') <span class="error-text">{{ $message }}</span> @enderror
+                            @error('password', 'password_form') <span class="error-text">{{ $message }}</span> @enderror
                         </div>
                         <div class="field">
                             <label for="password_confirmation">Új jelszó újra</label>
@@ -133,7 +133,7 @@
                                 <div class="field">
                                     <label for="code">Hitelesítő kód</label>
                                     <input id="code" name="code" type="text" class="input code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="000000">
-                                    @error('code') <span class="error-text">{{ $message }}</span> @enderror
+                                    @error('code', 'totp_enable') <span class="error-text">{{ $message }}</span> @enderror
                                 </div>
                                 <div class="actions">
                                     <button type="submit" class="btn primary">2FA bekapcsolása</button>
@@ -154,6 +154,7 @@
                             <div class="field">
                                 <label for="rc_current_password">Jelenlegi jelszó</label>
                                 <input id="rc_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                                @error('current_password', 'totp_recovery') <span class="error-text">{{ $message }}</span> @enderror
                             </div>
                             <div class="field end">
                                 <button type="submit" class="btn">Új helyreállítási kódok</button>
@@ -166,6 +167,7 @@
                             <div class="field">
                                 <label for="d_current_password">Jelenlegi jelszó</label>
                                 <input id="d_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+                                @error('current_password', 'totp_disable') <span class="error-text">{{ $message }}</span> @enderror
                             </div>
                             <div class="field end">
                                 <button type="submit" class="btn danger">2FA kikapcsolása</button>
@@ -180,7 +182,7 @@
                             <div class="field">
                                 <label for="t_current_password">Jelenlegi jelszó</label>
                                 <input id="t_current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
-                                @error('current_password') <span class="error-text">{{ $message }}</span> @enderror
+                                @error('current_password', 'totp_init') <span class="error-text">{{ $message }}</span> @enderror
                             </div>
                             <div class="field end">
                                 <button type="submit" class="btn primary">2FA bekapcsolása</button>

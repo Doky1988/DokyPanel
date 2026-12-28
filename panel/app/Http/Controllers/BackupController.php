@@ -61,7 +61,14 @@ class BackupController extends Controller
         if (! preg_match('/^\d{8}-\d{6}$/', $id)) {
             abort(404);
         }
-        $request->validate(['parts' => ['required', 'array', 'min:1'], 'parts.*' => ['string']]);
+        $request->validate([
+            'parts' => ['required', 'array', 'min:1'],
+            'parts.*' => ['string'],
+        ], [
+            'parts.required' => 'Jelölj ki legalább egy visszaállítandó részt.',
+            'parts.array' => 'Érvénytelen visszaállítási kérés.',
+            'parts.min' => 'Jelölj ki legalább egy visszaállítandó részt.',
+        ]);
 
         $parts = array_values(array_intersect(array_keys(self::PARTS), (array) $request->input('parts', [])));
         if (! $parts) {

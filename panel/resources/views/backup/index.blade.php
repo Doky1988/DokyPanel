@@ -85,14 +85,21 @@
                                     <button class="icon-action" type="submit" title="Törlés" aria-label="Törlés"><svg class="ic"><use href="#i-stop"></use></svg></button>
                                 </form>
                             </div>
-                            <details class="restore">
+                            @php
+                                $restoreError = $errors->has('parts') && old('backup_id') === $b['id'];
+                            @endphp
+                            <details class="restore"{{ $restoreError ? ' open' : '' }}>
                                 <summary>Visszaállítás ebből a mentésből</summary>
                                 <form method="POST" action="{{ route('backup.restore', $b['id']) }}" class="restore-box" data-submit-once data-confirm="Biztosan visszaállítod a kiválasztott részeket a(z) {{ $b['id'] }} mentésből? A visszaállítás felülírja az aktuális adatokat (előtte automatikus biztonsági mentés készül).">
                                     @csrf
+                                    <input type="hidden" name="backup_id" value="{{ $b['id'] }}">
                                     <span class="hint strong">Mit állítsunk vissza?</span>
+                                    @if ($restoreError)
+                                        <span class="error-text" role="alert">{{ $errors->first('parts') }}</span>
+                                    @endif
                                     <div class="check-list">
                                         @foreach (($b['parts'] ?? []) as $p)
-                                            <label class="check"><input type="checkbox" name="parts[]" value="{{ $p }}"> {{ $partLabels[$p] ?? $p }}</label>
+                                            <label class="check"><input type="checkbox" name="parts[]" value="{{ $p }}" @checked($restoreError && in_array($p, (array) old('parts', []), true))> {{ $partLabels[$p] ?? $p }}</label>
                                         @endforeach
                                     </div>
                                     <span class="hint">Visszaállítás előtt a jelenlegi állapotról is készül egy mentés.</span>

@@ -121,7 +121,7 @@ class SiteController extends Controller
 
     public function edit(Site $site, AgentClient $agent): View
     {
-        return view('sites.form', ['site' => $site, 'mode' => 'edit', 'serverIp' => $this->serverIp($agent)]);
+        return view('sites.form', ['site' => $site, 'serverIp' => $this->serverIp($agent)]);
     }
 
     public function update(Request $request, Site $site, AgentClient $agent): RedirectResponse

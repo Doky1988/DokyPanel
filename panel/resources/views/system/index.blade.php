@@ -28,6 +28,17 @@
     $nextCert = collect($certs)->sortBy('days_left')->first();
     $rootLogin = $ssh['permitrootlogin'] ?? null;
     $pwAuth = $ssh['passwordauthentication'] ?? null;
+    $rootLoginKnown = in_array($rootLogin, ['yes', 'no', 'prohibit-password', 'forced-commands-only'], true);
+    $rootLoginLabel = match ($rootLogin) {
+        'yes' => 'engedélyezve',
+        'no' => 'tiltva',
+        'prohibit-password' => 'csak kulccsal',
+        'forced-commands-only' => 'csak kötelező parancsokkal',
+        default => 'ismeretlen',
+    };
+    $pwAuthKnown = in_array($pwAuth, ['yes', 'no'], true);
+    $f2bJailCount = count($f2b['jails'] ?? []);
+    $f2bOk = $f2bJailCount > 0;
 @endphp
 
 @section('content')
@@ -174,10 +185,13 @@
                     </div>
                 </div>
                 <div class="check-row">
-                    <svg class="ic {{ ($f2b['banned'] ?? 0) >= 0 ? 'check-ok' : 'check-warn' }}"><use href="#i-check"></use></svg>
+                    <svg class="ic {{ $f2bOk ? 'check-ok' : 'check-warn' }}"><use href="#i-{{ $f2bOk ? 'check' : 'alert' }}"></use></svg>
                     <div class="grow">
-                        <div class="check-title">fail2ban · {{ count($f2b['jails']) }} jail · {{ $f2b['banned'] }} tiltott IP</div>
+                        <div class="check-title">fail2ban · {{ $f2bJailCount }} jail · {{ $f2b['banned'] }} tiltott IP</div>
                         <div class="check-desc">
+                            @if (! $f2bOk)
+                                <div>A fail2ban állapota nem ellenőrizhető, vagy nincs aktív jail.</div>
+                            @endif
                             <span class="badge-list">
                                 @foreach (($f2b['jails'] ?? []) as $j)
                                     <span class="badge gray">{{ $j['name'] }}: {{ $j['banned'] }} most / {{ $j['total_banned'] }} összesen</span>
@@ -194,17 +208,34 @@
                     </div>
                 </div>
                 <div class="check-row">
-                    <svg class="ic {{ $rootLogin === 'yes' ? 'check-warn' : 'check-ok' }}"><use href="#i-{{ $rootLogin === 'yes' ? 'alert' : 'check' }}"></use></svg>
+                    <svg class="ic {{ $rootLogin === 'yes' ? 'check-warn' : ($rootLoginKnown ? 'check-ok' : 'check-info') }}"><use href="#i-{{ $rootLogin === 'yes' || ! $rootLoginKnown ? 'alert' : 'check' }}"></use></svg>
                     <div class="grow">
-                        <div class="check-title">SSH root belépés: {{ $rootLogin === 'yes' ? 'engedélyezve' : ($rootLogin ?: 'ismeretlen') }}</div>
-                        <div class="check-desc">{{ $rootLogin === 'yes' ? 'Ajánlott az SSH kulcsos belépés beállítása és a root jelszavas belépés kikapcsolása.' : 'A root belépés korlátozott.' }} A felület csak figyelmeztet, az SSH beállításait nem módosítja.</div>
+                        <div class="check-title">SSH root belépés: {{ $rootLoginLabel }}</div>
+                        <div class="check-desc">
+                            @if ($rootLogin === 'yes')
+                                Ajánlott az SSH kulcsos belépés beállítása és a root jelszavas belépés kikapcsolása.
+                            @elseif ($rootLoginKnown)
+                                A root belépés korlátozott.
+                            @else
+                                Az SSH beállítás nem ellenőrizhető (az sshd -T nem adott értéket).
+                            @endif
+                            A felület csak figyelmeztet, az SSH beállításait nem módosítja.
+                        </div>
                     </div>
                 </div>
                 <div class="check-row">
-                    <svg class="ic {{ $pwAuth === 'yes' ? 'check-warn' : 'check-ok' }}"><use href="#i-{{ $pwAuth === 'yes' ? 'alert' : 'check' }}"></use></svg>
+                    <svg class="ic {{ $pwAuth === 'yes' ? 'check-warn' : ($pwAuthKnown ? 'check-ok' : 'check-info') }}"><use href="#i-{{ $pwAuth === 'yes' || ! $pwAuthKnown ? 'alert' : 'check' }}"></use></svg>
                     <div class="grow">
-                        <div class="check-title">SSH jelszavas belépés: {{ $pwAuth === 'yes' ? 'engedélyezve' : ($pwAuth ?: 'ismeretlen') }}</div>
-                        <div class="check-desc">{{ $pwAuth === 'yes' ? 'A jelszavas SSH belépés engedélyezett; a fail2ban és az erős jelszó védi. Publikus kulcs megadásával kikapcsolható.' : 'Csak kulcsos belépés lehetséges.' }}</div>
+                        <div class="check-title">SSH jelszavas belépés: {{ $pwAuth === 'yes' ? 'engedélyezve' : ($pwAuth === 'no' ? 'tiltva' : 'ismeretlen') }}</div>
+                        <div class="check-desc">
+                            @if ($pwAuth === 'yes')
+                                A jelszavas SSH belépés engedélyezett; a fail2ban és az erős jelszó védi. Publikus kulcs megadásával kikapcsolható.
+                            @elseif ($pwAuthKnown)
+                                Csak kulcsos belépés lehetséges.
+                            @else
+                                Az SSH jelszavas belépés állapota nem ellenőrizhető.
+                            @endif
+                        </div>
                     </div>
                 </div>
                 <div class="check-row">
@@ -224,7 +255,7 @@
                     <svg class="ic {{ ($updates['security'] ?? 0) > 0 ? 'check-warn' : 'check-ok' }}"><use href="#i-{{ ($updates['security'] ?? 0) > 0 ? 'alert' : 'check' }}"></use></svg>
                     <div class="grow">
                         <div class="check-title">{{ $updates['total'] ?? 0 }} elérhető csomagfrissítés ({{ $updates['security'] ?? 0 }} biztonsági)</div>
-                        <div class="check-desc">A biztonsági frissítéseket (Debian és PHP) az unattended-upgrades naponta automatikusan telepíti. A maradék frissítéseket lent, a „Frissítések” kártyán telepítheted – előtte automatikus biztonsági mentés készül, a rendszer soha nem indul újra magától.</div>
+                        <div class="check-desc">A biztonsági frissítéseket (Debian és PHP) az unattended-upgrades naponta automatikusan telepíti. A maradék frissítéseket a „Frissítések” kártyán telepítheted – előtte automatikus biztonsági mentés készül, a rendszer soha nem indul újra magától.</div>
                     </div>
                 </div>
                 <div class="check-row">

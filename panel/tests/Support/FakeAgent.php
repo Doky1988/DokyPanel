@@ -440,8 +440,14 @@ class FakeAgent extends AgentClient
 
     public bool $failReboot = false;
 
+    public ?array $systemCheckOverride = null;
+
     public function systemCheck(): array
     {
+        if ($this->systemCheckOverride !== null) {
+            return $this->systemCheckOverride;
+        }
+
         return [
             'time' => '2026-12-27T10:00:00+01:00',
             'installed_at' => $this->installedAt ?? '',

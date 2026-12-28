@@ -93,7 +93,7 @@ class SupportAccessTest extends TestCase
                 'current_password' => 'wrong-password',
             ])
             ->assertRedirect('/beallitasok')
-            ->assertSessionHasErrors('current_password');
+            ->assertSessionHasErrors('current_password', null, 'support_start');
 
         $this->assertSame([], $this->agent->supportCalls);
         $this->assertDatabaseCount('audit_logs', 0);
@@ -108,7 +108,7 @@ class SupportAccessTest extends TestCase
                 'duration_hours' => 3,
                 'current_password' => 'correct-horse-battery',
             ])
-            ->assertSessionHasErrors('duration_hours');
+            ->assertSessionHasErrors('duration_hours', null, 'support_start');
 
         $this->actingAs($this->user)
             ->from('/beallitasok')
@@ -117,7 +117,7 @@ class SupportAccessTest extends TestCase
                 'duration_hours' => 1,
                 'current_password' => 'correct-horse-battery',
             ])
-            ->assertSessionHasErrors('confirm_fix');
+            ->assertSessionHasErrors('confirm_fix', null, 'support_start');
 
         $this->actingAs($this->user)
             ->from('/beallitasok')
@@ -126,7 +126,7 @@ class SupportAccessTest extends TestCase
                 'duration_hours' => 1,
                 'current_password' => 'correct-horse-battery',
             ])
-            ->assertSessionHasErrors('mode');
+            ->assertSessionHasErrors('mode', null, 'support_start');
 
         $this->assertSame([], $this->agent->supportCalls);
         $this->assertDatabaseCount('audit_logs', 0);
