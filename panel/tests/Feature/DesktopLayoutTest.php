@@ -38,7 +38,7 @@ class DesktopLayoutTest extends TestCase
             '.grid-main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--gap);align-items:start}',
             $css
         );
-        $this->assertStringContainsString('.cap-md{max-width:52rem;margin-inline:auto}', $css);
+        $this->assertStringContainsString('.cap-md{width:100%;max-width:52rem;margin-inline:auto;min-width:0}', $css);
         $this->assertStringContainsString('.firewall-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--gap);align-items:start}', $css);
         $this->assertStringContainsString('@media (max-width:90em)', $css);
         $this->assertStringContainsString('.firewall-layout{grid-template-columns:minmax(0,1fr)}', $css);

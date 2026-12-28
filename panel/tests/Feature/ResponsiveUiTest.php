@@ -108,6 +108,8 @@ class ResponsiveUiTest extends TestCase
         $this->assertStringContainsString('overflow-wrap:anywhere', $mobile);
         $this->assertStringContainsString('td > *{min-width:0;max-width:100%}', $mobile);
         $this->assertStringContainsString('.audit-details{min-width:0;overflow-wrap:anywhere;word-break:break-word}', $css);
+        $this->assertStringContainsString('white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word', $css);
+        $this->assertStringContainsString('.support-key-card{border-color:#fde68a;background:linear-gradient(180deg,#fffdf5,#fff);min-width:0;max-width:100%}', $css);
 
         $long = 'Mód: Javítás + sudo · Azonosító: 16f8017d0830ed6580b47e4a96a90d7';
         \App\Models\AuditLog::create([
