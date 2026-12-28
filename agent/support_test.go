@@ -33,6 +33,7 @@ type supportTestEnv struct {
 	failVisudo   bool
 	failACL      bool
 	failKill     bool
+	terminateErr bool
 }
 
 func newSupportTestEnv(t *testing.T) *supportTestEnv {
@@ -144,6 +145,9 @@ func newSupportTestEnv(t *testing.T) *supportTestEnv {
 			if args[0] == "terminate-user" {
 				if env.failKill {
 					return "terminate failed", errors.New("exit 1")
+				}
+				if env.terminateErr {
+					return "Could not terminate user: User ID 993 is not logged in or lingering", errors.New("exit 1")
 				}
 				env.listSessions = ""
 				return "", nil
@@ -542,6 +546,36 @@ func TestSupportStopIsImmediateAndIdempotent(t *testing.T) {
 	}
 	if res2.Stopped || res2.Support.Active {
 		t.Fatalf("second stop must be a no-op: %#v", res2)
+	}
+}
+
+func TestSupportStartSkipsTerminateUserWhenNoSessionExists(t *testing.T) {
+	env := newSupportTestEnv(t)
+	env.userExists = true
+	m := env.manager()
+
+	if _, err := m.start("diagnostics", 1); err != nil {
+		t.Fatalf("start without active session must succeed: %v", err)
+	}
+	if env.ran("loginctl", "terminate-user") {
+		t.Fatalf("terminate-user must not run when there is no session: %v", env.cmds)
+	}
+}
+
+func TestSupportStartIgnoresNotLoggedInFromTerminateUser(t *testing.T) {
+	env := newSupportTestEnv(t)
+	env.userExists = true
+	env.terminateErr = true
+	env.listSessions = "SESSION UID USER SEAT LEADER CLASS TTY IDLE SINCE\n341 1001 dokypanel-support - 1234 user pts/0 no -\n"
+	env.showSessions["341"] = "Id=341\nName=dokypanel-support\nRemoteHost=203.0.113.24\nService=sshd\nState=active\nTTY=pts/0\nTimestamp=\n"
+	m := env.manager()
+
+	res, err := m.start("diagnostics", 1)
+	if err != nil {
+		t.Fatalf("start must ignore 'not logged in or lingering': %v", err)
+	}
+	if !res.OK || !res.Support.Active {
+		t.Fatalf("unexpected start result: %#v", res)
 	}
 }
 

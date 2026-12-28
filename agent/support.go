@@ -631,18 +631,30 @@ func (m *supportManager) removeSupportArtifactsLocked() error {
 	return nil
 }
 
+func benignLoginctlError(out string, err error) bool {
+	text := strings.ToLower(out + " " + err.Error())
+	return strings.Contains(text, "not logged in or lingering") ||
+		strings.Contains(text, "no such session") ||
+		strings.Contains(text, "no session")
+}
+
 func killSupportSessionsLocked() error {
 	var errs []string
-	for _, c := range collectSupportConnections() {
+	connections := collectSupportConnections()
+	for _, c := range connections {
 		if c.Session == "" {
 			continue
 		}
-		if out, err := supportRun(10*time.Second, "loginctl", "--signal=SIGKILL", "--kill-whom=all", "kill-session", c.Session); err != nil {
+		if out, err := supportRun(10*time.Second, "loginctl", "--signal=SIGKILL", "--kill-whom=all", "kill-session", c.Session); err != nil && !benignLoginctlError(out, err) {
 			errs = append(errs, fmt.Sprintf("%s session leállítása sikertelen: %s", c.Session, cmdError(out, err)))
 		}
 	}
-	if out, err := supportRun(15*time.Second, "loginctl", "terminate-user", supportUserName); err != nil {
-		errs = append(errs, fmt.Sprintf("a támogatási felhasználó munkameneteinek leállítása sikertelen: %s", cmdError(out, err)))
+	// Ha nincs munkamenet, a terminate-user normál esetben hibával tér vissza
+	// ("not logged in or lingering"); ilyenkor nincs mit leállítani.
+	if len(connections) > 0 {
+		if out, err := supportRun(15*time.Second, "loginctl", "terminate-user", supportUserName); err != nil && !benignLoginctlError(out, err) {
+			errs = append(errs, fmt.Sprintf("a támogatási felhasználó munkameneteinek leállítása sikertelen: %s", cmdError(out, err)))
+		}
 	}
 	if out, err := supportRun(15*time.Second, "pkill", "-KILL", "-u", supportUserName); err != nil && !isExitStatus(err, 1) {
 		errs = append(errs, fmt.Sprintf("a támogatási folyamatok leállítása sikertelen: %s", cmdError(out, err)))
