@@ -217,12 +217,21 @@ EOF
     mariadb <<SQL >>"$LOG_FILE" 2>&1
 CREATE USER IF NOT EXISTS 'dokypanel_pma'@'localhost' IDENTIFIED BY '${pma_pass}';
 ALTER USER 'dokypanel_pma'@'localhost' IDENTIFIED BY '${pma_pass}';
-GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'dokypanel_pma'@'localhost';
 CREATE USER IF NOT EXISTS 'dokypanel_ftp'@'localhost' IDENTIFIED BY '${ftp_pass}';
 ALTER USER 'dokypanel_ftp'@'localhost' IDENTIFIED BY '${ftp_pass}';
 GRANT SELECT ON \`${db_name}\`.\`ftp_users\` TO 'dokypanel_ftp'@'localhost';
 FLUSH PRIVILEGES;
 SQL
+    # A phpMyAdmin csak a panelen kezelt felhasználói adatbázisokra kap hozzáférést,
+    # a panel saját és a rendszer-sémákra nem. Az új adatbázisok grantját az agent adja.
+    local user_db
+    while IFS= read -r user_db; do
+        [[ "$user_db" =~ ^[a-z][a-z0-9_]{1,31}$ ]] || continue
+        mariadb -e "GRANT ALL PRIVILEGES ON \`${user_db}\`.* TO 'dokypanel_pma'@'localhost';" >>"$LOG_FILE" 2>&1 \
+            || warn "A phpMyAdmin jogosultságának beállítása sikertelen (${user_db})"
+    done < <(mariadb -N -B -e "SELECT name FROM \`${db_name}\`.\`databases\`" 2>/dev/null || true)
+    mariadb -e "FLUSH PRIVILEGES;" >>"$LOG_FILE" 2>&1 || true
 
     log "ProFTPD virtuális FTP (MariaDB + FTPS) beállítása"
     sed -i -E 's/^#LoadModule mod_sql\.c/LoadModule mod_sql.c/; s/^#LoadModule mod_sql_mysql\.c/LoadModule mod_sql_mysql.c/; s/^#LoadModule mod_tls\.c/LoadModule mod_tls.c/' /etc/proftpd/modules.conf

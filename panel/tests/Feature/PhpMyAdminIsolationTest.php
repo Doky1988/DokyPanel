@@ -22,7 +22,10 @@ class PhpMyAdminIsolationTest extends TestCase
         $this->assertStringContainsString('restore_fpm_pools', $panel);
         $this->assertStringContainsString('SignonCookieParams', $panel);
         $this->assertStringContainsString("'path' => '/phpmyadmin'", $panel);
-        $this->assertStringContainsString("GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost';", $panel);
+        $this->assertStringNotContainsString("GRANT ALL PRIVILEGES ON *.* TO 'dokypanel_pma'@'localhost';", $panel);
+        $this->assertStringContainsString("REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'dokypanel_pma'@'localhost';", $panel);
+        $this->assertStringContainsString('GRANT ALL PRIVILEGES ON \`${user_db}\`.* TO \'dokypanel_pma\'@\'localhost\';', $panel);
+        $this->assertStringContainsString('SELECT name FROM \`${db_name}\`.\`databases\`', $panel);
         $this->assertStringNotContainsString("'dokypanel_pma'@'localhost' WITH GRANT OPTION", $panel);
     }
 

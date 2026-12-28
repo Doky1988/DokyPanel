@@ -31,10 +31,30 @@ func sqlQuote(s string) string {
 	return "'" + s + "'"
 }
 
+const pmaDBUser = "dokypanel_pma"
+
 type dbApplyReq struct {
 	Name     string `json:"name"`
 	User     string `json:"user"`
 	Password string `json:"password"`
+}
+
+func dbApplySQL(req dbApplyReq) string {
+	return fmt.Sprintf(`CREATE DATABASE IF NOT EXISTS `+"`%s`"+` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '%s'@'localhost' IDENTIFIED BY %s;
+ALTER USER '%s'@'localhost' IDENTIFIED BY %s;
+GRANT ALL PRIVILEGES ON `+"`%s`"+`.* TO '%s'@'localhost';
+GRANT ALL PRIVILEGES ON `+"`%s`"+`.* TO '%s'@'localhost';
+FLUSH PRIVILEGES;
+`, req.Name, req.User, sqlQuote(req.Password), req.User, sqlQuote(req.Password), req.Name, req.User, req.Name, pmaDBUser)
+}
+
+func dbDeleteSQL(req dbDeleteReq) string {
+	return fmt.Sprintf("DROP DATABASE IF EXISTS `%s`;\nDROP USER IF EXISTS '%s'@'localhost';\nFLUSH PRIVILEGES;\n", req.Name, req.User)
+}
+
+func dbRevokePmaSQL(name string) string {
+	return fmt.Sprintf("REVOKE ALL PRIVILEGES ON `%s`.* FROM '%s'@'localhost';\nFLUSH PRIVILEGES;\n", name, pmaDBUser)
 }
 
 func (a *Agent) handleDBApply(w http.ResponseWriter, r *http.Request) {
@@ -55,12 +75,7 @@ func (a *Agent) handleDBApply(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "a jelszó legalább 10 karakter legyen, és ne tartalmazzon szóközt, idézőjelet, pontosvesszőt vagy backslasht")
 		return
 	}
-	sql := fmt.Sprintf(`CREATE DATABASE IF NOT EXISTS `+"`%s`"+` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER IF NOT EXISTS '%s'@'localhost' IDENTIFIED BY %s;
-ALTER USER '%s'@'localhost' IDENTIFIED BY %s;
-GRANT ALL PRIVILEGES ON `+"`%s`"+`.* TO '%s'@'localhost';
-FLUSH PRIVILEGES;
-`, req.Name, req.User, sqlQuote(req.Password), req.User, sqlQuote(req.Password), req.Name, req.User)
+	sql := dbApplySQL(req)
 
 	a.logger.Printf("db apply: %s (user %s)", req.Name, req.User)
 	if out, err := runSQL(sql, 30*time.Second); err != nil {
@@ -117,7 +132,12 @@ func (a *Agent) handleDBDelete(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "érvénytelen adatbázis vagy felhasználó név")
 		return
 	}
-	sql := fmt.Sprintf("DROP DATABASE IF EXISTS `%s`;\nDROP USER IF EXISTS '%s'@'localhost';\nFLUSH PRIVILEGES;\n", req.Name, req.User)
+	// A phpMyAdmin DB-felhasználó esetleges grantjét külön próbáljuk visszavonni;
+	// ha nem volt grant, az nem akadályozhatja az adatbázis törlését.
+	if out, err := runSQL(dbRevokePmaSQL(req.Name), 10*time.Second); err != nil {
+		a.logger.Printf("db delete: pma grant revoke for %s skipped: %s", req.Name, lastLines(out, 2))
+	}
+	sql := dbDeleteSQL(req)
 	a.logger.Printf("db delete: %s (user %s)", req.Name, req.User)
 	if out, err := runSQL(sql, 30*time.Second); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "MariaDB hiba: %s", out)
