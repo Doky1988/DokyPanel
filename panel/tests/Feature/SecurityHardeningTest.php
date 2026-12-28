@@ -461,7 +461,7 @@ class SecurityHardeningTest extends TestCase
         $readme = file_get_contents(base_path('../README.md'));
         $release = file_get_contents(base_path('../scripts/release.sh'));
 
-        $this->assertStringContainsString('**Aktuális verzió:** v'.config('dokypanel.version'), $readme);
+        $this->assertStringContainsString('<strong>Aktuális verzió:</strong> v'.config('dokypanel.version'), $readme);
         $this->assertStringContainsString('docs/features.md', $readme);
         $this->assertStringContainsString('docs/install.md', $readme);
         $this->assertStringNotContainsString('docs/architecture.md', $readme);
