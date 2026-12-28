@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\AuthLog;
+use App\Support\TrustedDevices;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -98,7 +99,9 @@ class LoginController extends Controller
     {
         if ($user = $request->user()) {
             AuditLogger::log('logout', $user->email);
+            $user->trustedDevices()->delete();
         }
+        TrustedDevices::forgetCookie();
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

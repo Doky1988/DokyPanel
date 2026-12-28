@@ -11,5 +11,6 @@ return [
     'pma_env' => env('DOKYPANEL_PMA_ENV', '/etc/dokypanel/pma.env'),
     'pma_session_path' => env('DOKYPANEL_PMA_SESSION_PATH', '/var/lib/php/dokypanel-pma-sessions'),
     'dmarc_rua' => env('DOKYPANEL_DMARC_RUA', ''),
+    'trusted_device_days' => (int) env('DOKYPANEL_TRUSTED_DEVICE_DAYS', 30),
     'sites_base' => '/var/www',
 ];

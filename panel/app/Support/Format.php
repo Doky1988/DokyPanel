@@ -105,6 +105,7 @@ class Format
     {
         return match ($action) {
             'login.success' => 'Sikeres bejelentkezés',
+            'login.trusted_device' => 'Belépés megbízható eszközről',
             'login.failed' => 'Sikertelen bejelentkezés',
             'login.2fa_failed' => 'Sikertelen kétfaktoros kód',
             'logout' => 'Kijelentkezés',
@@ -117,6 +118,8 @@ class Format
             'settings.2fa_enabled' => 'Kétfaktoros hitelesítés bekapcsolva',
             'settings.2fa_disabled' => 'Kétfaktoros hitelesítés kikapcsolva',
             'settings.recovery_codes_regenerated' => 'Helyreállítási kódok újragenerálva',
+            'settings.trusted_device.revoked' => 'Megbízható eszköz visszavonva',
+            'settings.trusted_devices.revoked_all' => 'Minden megbízható eszköz visszavonva',
             'settings.support.start' => 'Támogatási hozzáférés indítása',
             'settings.support.stop' => 'Támogatási hozzáférés megszakítása',
             'settings.support.expire' => 'Támogatási hozzáférés lejárta',
@@ -203,7 +206,7 @@ class Format
             str_starts_with($action, 'system.') => 'blue',
             str_starts_with($action, 'phpmyadmin.') => 'blue',
             str_starts_with($action, 'cert.') => 'green',
-            $action === 'login.success' => 'green',
+            $action === 'login.success', $action === 'login.trusted_device' => 'green',
             default => 'teal',
         };
     }

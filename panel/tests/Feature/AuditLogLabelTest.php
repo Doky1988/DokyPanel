@@ -15,10 +15,11 @@ class AuditLogLabelTest extends TestCase
     public function test_all_logged_actions_have_hungarian_labels_and_icons(): void
     {
         $actions = [
-            'login.success', 'login.failed', 'login.2fa_failed', 'logout',
+            'login.success', 'login.trusted_device', 'login.failed', 'login.2fa_failed', 'logout',
             'service.start', 'service.stop', 'service.restart', 'service.reload',
             'settings.password_changed', 'settings.email_changed',
             'settings.2fa_enabled', 'settings.2fa_disabled', 'settings.recovery_codes_regenerated',
+            'settings.trusted_device.revoked', 'settings.trusted_devices.revoked_all',
             'settings.support.start', 'settings.support.stop', 'settings.support.expire', 'settings.support.closed',
             'site.create', 'site.update', 'site.delete', 'site.ssl',
             'db.create', 'db.delete', 'db.password', 'db.dump',

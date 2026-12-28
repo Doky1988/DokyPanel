@@ -10,6 +10,7 @@ use App\Models\MailMailbox;
 use App\Models\Site;
 use App\Services\AgentClient;
 use App\Services\AgentException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -23,6 +24,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Az „emlékezz rám” süti és a megbízható eszköz ugyanazzal a közös lejárattal él.
+        Auth::guard('web')->setRememberDuration(
+            max(1, (int) config('dokypanel.trusted_device_days', 30)) * 24 * 60
+        );
+
         // A topbar adatait a layout és a Beállítások oldal is használja (agent állapota).
         View::composer(['layouts.app', 'settings.index'], function ($view) {
             $topbar = Cache::remember('dokypanel.topbar', 30, function () {

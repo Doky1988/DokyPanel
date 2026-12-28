@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\AuthLog;
 use App\Support\Totp;
+use App\Support\TrustedDevices;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,6 +28,20 @@ class TwoFactorController extends Controller
             $passed = $request->session()->get('2fa_passed', false) === true;
             $state = (string) $request->session()->get('2fa_state', '');
             if (! $passed || ! hash_equals($user->twoFactorSessionState(), $state)) {
+                if (Auth::guard('web')->viaRemember()) {
+                    $device = TrustedDevices::validate($request, $user);
+                    if ($device !== null) {
+                        $request->session()->put([
+                            '2fa_passed' => true,
+                            '2fa_state' => $user->twoFactorSessionState(),
+                        ]);
+                        AuditLogger::log('login.trusted_device', $user->email, $device->browserLabel());
+
+                        return redirect()->intended(route('dashboard'));
+                    }
+                    $request->session()->put('login_remember', true);
+                }
+
                 return view('auth.two-factor');
             }
         }
@@ -82,7 +97,11 @@ class TwoFactorController extends Controller
         }
 
         RateLimiter::clear($key);
+        $viaRemember = Auth::guard('web')->viaRemember();
         $remember = (bool) $request->session()->pull('login_remember', false);
+        if ($viaRemember) {
+            $remember = true;
+        }
         $request->session()->forget('login_user_id');
 
         Auth::login($user, $remember);
@@ -91,6 +110,9 @@ class TwoFactorController extends Controller
             '2fa_passed' => true,
             '2fa_state' => $user->twoFactorSessionState(),
         ]);
+        if ($remember && $user->hasTwoFactor()) {
+            TrustedDevices::issue($user, $request);
+        }
         $user->markLogin($request->ip());
         AuditLogger::log('login.success', $user->email, 'Második faktor: '.$method);
 

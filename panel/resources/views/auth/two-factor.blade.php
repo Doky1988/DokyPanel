@@ -12,6 +12,7 @@
     </div>
     <h1 class="auth-title">Kétfaktoros hitelesítés</h1>
     <p class="auth-sub">Írd be a hitelesítő alkalmazásban megjelenő 6 jegyű kódot, vagy egy helyreállítási kódot (pl. ABCD-EFGH).</p>
+    <p class="note mt-0">Sikeres kód után, ha az „emlékezz rám” be volt pipálva, ez az eszköz {{ config('dokypanel.trusted_device_days') }} napig megbízható marad.</p>
 
     @if ($errors->any())
         <div class="auth-error" role="alert">{{ $errors->first() }}</div>

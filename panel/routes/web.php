@@ -104,6 +104,11 @@ Route::middleware(['auth', '2fa', AuthenticateSession::class])->group(function (
     Route::post('/beallitasok/2fa/enable', [SettingsController::class, 'totpEnable'])->name('settings.totp.enable');
     Route::post('/beallitasok/2fa/disable', [SettingsController::class, 'totpDisable'])->name('settings.totp.disable');
     Route::post('/beallitasok/2fa/recovery', [SettingsController::class, 'recoveryCodes'])->name('settings.totp.recovery');
+    Route::delete('/beallitasok/2fa/eszkozok/{device}', [SettingsController::class, 'revokeTrustedDevice'])
+        ->whereNumber('device')
+        ->name('settings.trusted_devices.revoke');
+    Route::delete('/beallitasok/2fa/eszkozok', [SettingsController::class, 'revokeAllTrustedDevices'])
+        ->name('settings.trusted_devices.revoke_all');
 
     // Temporary support access
     Route::get('/beallitasok/tamogatas/allapot', [SettingsController::class, 'supportStatus'])->name('settings.support.status');

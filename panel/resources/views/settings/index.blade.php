@@ -25,6 +25,8 @@
 @php
     use App\Support\SupportAccess;
     $supportFingerprint = $supportFingerprint ?? SupportAccess::fingerprint($support ?? null);
+    $trustedDevices = $trustedDevices ?? collect();
+    $currentTrustedDeviceId = $currentTrustedDeviceId ?? null;
 @endphp
 <div class="support-card-slot" data-support-card-slot data-support-fingerprint="{{ $supportFingerprint }}" data-support-active="{{ ! empty($support['active']) ? '1' : '0' }}">
     @include('settings._support_card', ['support' => $support ?? null, 'supportError' => $supportError ?? null])
@@ -166,6 +168,43 @@
                         </div>
                         <button type="submit" class="btn danger-solid">2FA kikapcsolása</button>
                     </form>
+
+                    <div class="divider"></div>
+                    <div class="support-section-title"><svg class="ic"><use href="#i-shield-check"></use></svg>Megbízható eszközök</div>
+                    <p class="note mt-1">A megbízható eszközökön a 2FA kód {{ config('dokypanel.trusted_device_days') }} napig nem kérhető újra, amíg az „emlékezz rám” belépés él. Csak a saját eszközeidet hagyd itt.</p>
+                    <div class="support-connections">
+                        @forelse ($trustedDevices as $device)
+                            <div class="support-connection">
+                                <div>
+                                    <div class="support-connection-ip">
+                                        {{ $device->browserLabel() }}
+                                        @if ((int) $device->id === (int) $currentTrustedDeviceId)
+                                            <span class="badge green"><span class="dot"></span>Ez az eszköz</span>
+                                        @endif
+                                    </div>
+                                    <div class="note">
+                                        Létrehozva: {{ $device->created_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}
+                                        · Utolsó használat: {{ $device->last_used_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') ?? '—' }}
+                                        · Lejár: {{ $device->expires_at?->timezone('Europe/Budapest')->format('Y. m. d. H:i') }}
+                                    </div>
+                                </div>
+                                <form method="POST" action="{{ route('settings.trusted_devices.revoke', $device) }}" data-submit-once data-confirm="Biztosan visszavonod ezt a megbízható eszközt?">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn sm danger">Visszavonás</button>
+                                </form>
+                            </div>
+                        @empty
+                            <p class="note mt-1 mb-0">Jelenleg nincs megbízható eszköz.</p>
+                        @endforelse
+                    </div>
+                    @if ($trustedDevices->isNotEmpty())
+                        <form method="POST" action="{{ route('settings.trusted_devices.revoke_all') }}" class="mt-2" data-submit-once data-confirm="Biztosan visszavonod az összes megbízható eszközt?">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn sm danger">Összes visszavonása</button>
+                        </form>
+                    @endif
                 @else
                     <p class="note mt-0">Erősen ajánlott bekapcsolni: a jelszó mellett egy hitelesítő alkalmazás által generált kódot is kérünk bejelentkezéskor.</p>
                     <form method="POST" action="{{ route('settings.totp.init') }}" data-submit-once>

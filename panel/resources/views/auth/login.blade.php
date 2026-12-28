@@ -29,6 +29,7 @@
         </div>
         <div class="field">
             <label class="check"><input type="checkbox" name="remember" value="1" @checked(old('remember'))> Maradjak bejelentkezve ezen az eszközön</label>
+            <div class="hint">2FA esetén ezen az eszközön {{ config('dokypanel.trusted_device_days') }} napig nem kérünk kódot.</div>
         </div>
         <button type="submit" class="btn primary btn-block">Bejelentkezés</button>
     </form>

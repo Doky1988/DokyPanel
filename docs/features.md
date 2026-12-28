@@ -7,7 +7,8 @@ Az alábbiakban azok a funkciók szerepelnek, amelyeket a panel használata köz
 
 - A felület magyar nyelvű, és telefonon is használható.
 - Belépés e-mail címmel és jelszóval. Kétfaktoros hitelesítés (TOTP) és helyreállítási kódok
-  kapcsolhatók be.
+  kapcsolhatók be. „Emlékezz rám” esetén a 2FA-val megerősített eszköz 30 napig megbízható marad,
+  a Beállításokban pedig látható és visszavonható.
 - Az áttekintés oldalon látszik a processzor, a memória, a lemez és a hálózat terhelése, a legutóbbi
   műveletek, a tanúsítványok és a telepített alkalmazások verziója.
 - A Rendszerállapot oldalon biztonsági ellenőrzőlista, szolgáltatásállapotok, tanúsítványok és

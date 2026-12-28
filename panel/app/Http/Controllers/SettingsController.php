@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\TrustedDevice;
 use App\Services\AgentClient;
 use App\Services\AgentException;
 use App\Services\AuditLogger;
 use App\Support\SupportAccess;
 use App\Support\SupportAudit;
 use App\Support\Totp;
+use App\Support\TrustedDevices;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -32,15 +34,27 @@ class SettingsController extends Controller
 
     private function settingsView(Request $request, AgentClient $agent): View
     {
+        $user = $request->user();
         $setup = null;
         if ($secret = $request->session()->get('totp_setup_secret')) {
-            $user = $request->user();
             $uri = Totp::otpauthUri($secret, $user->email, 'DokyPanel');
             $setup = [
                 'secret' => $secret,
                 'uri' => $uri,
                 'qr' => $this->qrSvg($uri),
             ];
+        }
+
+        $trustedDevices = collect();
+        $currentTrustedDeviceId = null;
+        if ($user->hasTwoFactor()) {
+            TrustedDevices::pruneExpired($user);
+            $trustedDevices = $user->trustedDevices()
+                ->where('expires_at', '>', now())
+                ->orderByDesc('last_used_at')
+                ->orderByDesc('id')
+                ->get();
+            $currentTrustedDeviceId = TrustedDevices::currentId($request, $user);
         }
 
         $laravelInstalled = app()->version();
@@ -69,9 +83,11 @@ class SettingsController extends Controller
         $support = is_array($support) ? $support : null;
 
         return view('settings.index', [
-            'user' => $request->user(),
+            'user' => $user,
             'setup' => $setup,
             'newRecoveryCodes' => $request->session()->get('new_recovery_codes'),
+            'trustedDevices' => $trustedDevices,
+            'currentTrustedDeviceId' => $currentTrustedDeviceId,
             'laravelInstalled' => $laravelInstalled,
             'laravelInfo' => $laravelInfo,
             'laravelError' => $laravelError,
@@ -224,6 +240,7 @@ class SettingsController extends Controller
         $user->password = $data['password'];
         $user->setRememberToken(Str::random(60));
         $user->save();
+        TrustedDevices::revokeAll($user);
         $request->session()->regenerate();
         AuditLogger::log('settings.password_changed', $user->email);
 
@@ -293,6 +310,7 @@ class SettingsController extends Controller
             'recovery_codes' => $hashed,
             'remember_token' => Str::random(60),
         ])->save();
+        TrustedDevices::revokeAll($user);
 
         $request->session()->forget('totp_setup_secret');
         $request->session()->put([
@@ -315,6 +333,7 @@ class SettingsController extends Controller
             'recovery_codes' => null,
             'remember_token' => Str::random(60),
         ])->save();
+        TrustedDevices::revokeAll($user);
         $request->session()->forget(['totp_setup_secret', 'new_recovery_codes', '2fa_state']);
         AuditLogger::log('settings.2fa_disabled', $user->email);
 
@@ -334,9 +353,38 @@ class SettingsController extends Controller
             'recovery_codes' => $hashed,
             'remember_token' => Str::random(60),
         ])->save();
+        TrustedDevices::revokeAll($user);
         $request->session()->flash('new_recovery_codes', $plainCodes);
         AuditLogger::log('settings.recovery_codes_regenerated', $user->email);
 
         return redirect()->route('settings.index')->with('success', 'Új helyreállítási kódok generálva. A korábbiak érvénytelenek.');
+    }
+
+    public function revokeTrustedDevice(Request $request, TrustedDevice $device): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless((int) $device->user_id === (int) $user->id, 404);
+
+        $label = $device->browserLabel();
+        $isCurrent = TrustedDevices::current($request, $user)?->id === $device->id;
+        $device->delete();
+        if ($isCurrent) {
+            TrustedDevices::forgetCookie();
+        }
+        AuditLogger::log('settings.trusted_device.revoked', $user->email, $label);
+
+        return redirect()->route('settings.index')->with('success', 'A megbízható eszköz visszavonva.');
+    }
+
+    public function revokeAllTrustedDevices(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $count = $user->trustedDevices()->count();
+        TrustedDevices::revokeAll($user);
+        AuditLogger::log('settings.trusted_devices.revoked_all', $user->email, $count.' eszköz');
+
+        return redirect()->route('settings.index')->with('success', $count > 0
+            ? 'Minden megbízható eszköz visszavonva.'
+            : 'Jelenleg nem volt visszavonható megbízható eszköz.');
     }
 }

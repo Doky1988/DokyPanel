@@ -45,6 +45,7 @@ class CreateAdmin extends Command
             $user->password = $password;
             $user->setRememberToken(Str::random(60));
             $user->save();
+            $user->trustedDevices()->delete();
             $this->info('Admin jelszó frissítve.');
         } else {
             User::create([
