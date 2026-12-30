@@ -583,6 +583,7 @@ class SecurityHardeningTest extends TestCase
         $sites = file_get_contents(base_path('../agent/sites.go'));
 
         $this->assertStringContainsString('ProtectHome=true', $agentUnit);
+        $this->assertStringNotContainsString('ProtectKernelModules=true', $agentUnit);
         $this->assertStringNotContainsString('RestrictSUIDSGID=true', $agentUnit);
         $this->assertStringContainsString('/var/lib/dokypanel/site-isolation-v2', $sites);
         $this->assertStringNotContainsString('/var/lib/dokypanel/site-isolation-v1', $sites);

@@ -115,7 +115,9 @@ NoNewPrivileges=false
 PrivateTmp=true
 ProtectHome=true
 ProtectKernelTunables=true
-ProtectKernelModules=true
+# A ProtectKernelModules a /usr/lib/modules-t (és a /lib/modules symlinket)
+# read-only-ra mountolná, ezért a panelről indított kernelcsomag-frissítés
+# nem tudná telepíteni az új modulokat. Ezért itt tudatosan nincs bekapcsolva.
 ProtectControlGroups=true
 ProtectClock=true
 LockPersonality=true
