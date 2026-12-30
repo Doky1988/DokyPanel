@@ -299,6 +299,7 @@ tbody tr:hover{background:#fafcff}
 .badge{display:inline-flex;align-items:center;gap:.3125rem;font-size:.6875rem;font-weight:700;padding:.25rem .5rem;border-radius:999rem;white-space:nowrap;line-height:1.1;max-width:100%}
 .badge .ic{width:.75rem;height:.75rem}
 .badge.green{background:#ecfdf5;color:#047857}
+.badge.teal{background:#f0fdfa;color:#0f766e}
 .badge.amber{background:#fffbeb;color:#b45309}
 .badge.red{background:#fef2f2;color:#b91c1c}
 .badge.gray{background:var(--line);color:#475569}
@@ -467,6 +468,13 @@ body.sheet-open{overflow:hidden}
 .support-connection > div{min-width:0}
 .support-connection-ip{font-weight:700;font-size:.8125rem;overflow-wrap:anywhere}
 .support-stop-form{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.pwa-status{display:flex;align-items:flex-start;gap:.625rem;flex-wrap:wrap}
+.pwa-status .badge{flex:0 0 auto;margin-top:.0625rem}
+.pwa-status-text{margin:0;color:var(--muted);font-size:.78125rem;line-height:1.5;flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}
+.pwa-install-row{margin-top:.875rem}
+.pwa-details{margin-top:.625rem;border:1px solid var(--border);border-radius:.75rem;padding:.625rem .75rem;background:#f8fafc}
+.pwa-details summary{cursor:pointer;min-height:1.75rem;display:flex;align-items:center;font-size:.78125rem;font-weight:700;color:var(--text);outline-offset:.125rem}
+.pwa-details p{margin:.5rem 0 0;color:var(--muted);font-size:.75rem;line-height:1.5;overflow-wrap:anywhere}
 .support-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.625rem}
 .support-option{display:flex;align-items:flex-start;gap:.625rem;border:1px solid var(--border);border-radius:.75rem;padding:.6875rem .75rem;cursor:pointer;background:#fff;min-width:0}
 .support-option:hover{border-color:#cbd5e1}
@@ -643,6 +651,8 @@ body.sheet-open{overflow:hidden}
   .support-package{font-size:.6875rem}
   .support-stop-form .btn{width:100%}
   .support-details summary{min-height:var(--tap)}
+  .pwa-details summary{min-height:var(--tap)}
+  .pwa-install-row .btn{width:100%}
   .support-package-head .btn{width:100%}
   .form-grid.lg{gap:1rem}
   .filter-form{grid-template-columns:minmax(0,1fr);gap:.75rem}

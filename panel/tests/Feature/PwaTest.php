@@ -136,19 +136,30 @@ class PwaTest extends TestCase
             ->assertSee('name="apple-mobile-web-app-capable"', false)
             ->assertSee('name="mobile-web-app-capable"', false);
 
-        $this->actingAs($this->user)->get('/beallitasok')->assertOk()
+        $html = $this->actingAs($this->user)->get('/beallitasok')->assertOk()
             ->assertSee('rel="manifest"', false)
             ->assertSee('Mobilalkalmazás')
+            ->assertSee('Telepítés telefonra vagy asztali gépre')
+            ->assertSee('data-pwa-badge', false)
+            ->assertSee('data-pwa-badge-text', false)
             ->assertSee('data-pwa-status', false)
             ->assertSee('data-pwa-install', false)
             ->assertSee('data-pwa-install-button', false)
-            ->assertSee('Főképernyőhöz adás');
+            ->assertSee('Névjegy és offline működés')
+            ->assertSee('Főképernyőhöz adás')
+            ->assertDontSee('data-pwa-done', false)
+            ->getContent();
+
+        $this->assertStringContainsString('<details class="pwa-details"', $html);
+        $this->assertStringNotContainsString('data-pwa-done', $html);
 
         $js = file_get_contents(public_path('js/dokypanel.js'));
         $this->assertStringContainsString("serviceWorker.register('/sw.js'", $js);
         $this->assertStringContainsString('beforeinstallprompt', $js);
         $this->assertStringContainsString('appinstalled', $js);
         $this->assertStringContainsString('display-mode: standalone', $js);
+        $this->assertStringContainsString('function setPwaStatus(', $js);
+        $this->assertStringNotContainsString('data-pwa-done', $js);
     }
 
     public function test_installer_vhost_serves_service_worker_and_manifest_without_caching(): void

@@ -87,9 +87,10 @@
   var deferredPrompt = null;
   var installWraps = document.querySelectorAll('[data-pwa-install]');
   var installButtons = document.querySelectorAll('[data-pwa-install-button]');
+  var badgeEl = document.querySelector('[data-pwa-badge]');
+  var badgeTextEl = document.querySelector('[data-pwa-badge-text]');
   var statusEl = document.querySelector('[data-pwa-status]');
   var iosEl = document.querySelector('[data-pwa-ios]');
-  var doneEl = document.querySelector('[data-pwa-done]');
 
   function isStandalone() {
     return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
@@ -100,26 +101,34 @@
     installWraps.forEach(function (wrap) { wrap.hidden = !visible; });
   }
 
-  if (isStandalone()) {
+  function setPwaStatus(badgeText, badgeTone, message) {
+    if (badgeEl) {
+      badgeEl.className = 'badge ' + badgeTone;
+    }
+    if (badgeTextEl) {
+      badgeTextEl.textContent = badgeText;
+    }
     if (statusEl) {
-      statusEl.textContent = 'A DokyPanel alkalmazásként fut ezen az eszközön.';
+      statusEl.textContent = message;
     }
-    if (doneEl) {
-      doneEl.hidden = false;
-    }
+  }
+
+  if (isStandalone()) {
+    setPwaStatus('Telepítve', 'green', 'Az alkalmazás ezen az eszközön fut.');
   } else {
     var ua = navigator.userAgent || '';
     var isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (isIOS && iosEl) {
-      iosEl.hidden = false;
+    if (isIOS) {
+      if (iosEl) {
+        iosEl.hidden = false;
+      }
+      setPwaStatus('Telepíthető', 'teal', 'Telepítsd iPhone-on vagy iPaden a Safari Megosztás menüjéből.');
     }
     window.addEventListener('beforeinstallprompt', function (event) {
       event.preventDefault();
       deferredPrompt = event;
       setInstallVisible(true);
-      if (statusEl) {
-        statusEl.textContent = 'A DokyPanel telepíthető erre az eszközre.';
-      }
+      setPwaStatus('Telepíthető', 'teal', 'Telepítsd saját ikonnal, külön ablakban.');
     });
     window.addEventListener('appinstalled', function () {
       deferredPrompt = null;
@@ -127,12 +136,7 @@
       if (iosEl) {
         iosEl.hidden = true;
       }
-      if (doneEl) {
-        doneEl.hidden = false;
-      }
-      if (statusEl) {
-        statusEl.textContent = 'Az alkalmazás telepítve van.';
-      }
+      setPwaStatus('Telepítve', 'green', 'Az alkalmazás telepítve van – a kezdőképernyőről vagy az alkalmazáslistából indítható.');
     });
     installButtons.forEach(function (button) {
       button.addEventListener('click', function () {
@@ -147,8 +151,10 @@
         if (prompt.userChoice && prompt.userChoice.then) {
           prompt.userChoice.then(function (choice) {
             button.disabled = false;
-            if (choice && choice.outcome === 'accepted' && statusEl) {
-              statusEl.textContent = 'Az alkalmazás telepítve van.';
+            if (choice && choice.outcome === 'accepted') {
+              setPwaStatus('Telepítve', 'green', 'Az alkalmazás telepítve van – a kezdőképernyőről vagy az alkalmazáslistából indítható.');
+            } else {
+              setPwaStatus('Böngésző', 'gray', 'A telepítés most nem történt meg. Az oldal újratöltése után újra felajánlható.');
             }
           }).catch(function () { button.disabled = false; });
         } else {

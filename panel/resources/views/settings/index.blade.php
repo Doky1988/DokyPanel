@@ -222,22 +222,30 @@
     </div>
 
     <div class="stack">
-        <div class="card" id="pwa-card">
+        <div class="card pwa-card" id="pwa-card">
             <div class="card-head">
                 <div>
                     <div class="card-title">Mobilalkalmazás</div>
-                    <div class="card-sub">Telepítsd a DokyPanel-t telefonra vagy asztali gépre – saját ikonnal, külön ablakban indul</div>
+                    <div class="card-sub">Telepítés telefonra vagy asztali gépre</div>
                 </div>
                 <span class="icon-chip teal"><svg class="ic"><use href="#i-install"></use></svg></span>
             </div>
             <div class="card-body">
-                <p class="note mt-0" data-pwa-status>Telepíthető alkalmazásként (PWA). Ha a böngésző felkínálja, itt megjelenik a telepítés gomb; Chrome/Edge alatt a címsáv telepítés ikonja is működik.</p>
-                <div class="btn-row" data-pwa-install hidden>
+                <div class="pwa-status">
+                    <span class="badge gray" data-pwa-badge><span class="dot"></span><span data-pwa-badge-text>Böngésző</span></span>
+                    <p class="pwa-status-text" data-pwa-status>Telepíthető alkalmazásként (PWA). Ha a böngésző felkínálja, itt megjelenik a telepítés gomb.</p>
+                </div>
+                <div class="btn-row pwa-install-row" data-pwa-install hidden>
                     <button type="button" class="btn primary" data-pwa-install-button><svg class="ic"><use href="#i-install"></use></svg>Alkalmazás telepítése</button>
                 </div>
-                <p class="note mt-2" data-pwa-ios hidden><strong>iPhone / iPad (Safari):</strong> érintsd meg a <strong>Megosztás</strong> gombot (négyzet felfelé nyíllal), majd válaszd a <strong>Főképernyőhöz adás</strong> pontot.</p>
-                <p class="note mt-2" data-pwa-done hidden>Az alkalmazás telepítve van – a kezdőképernyőről vagy az alkalmazáslistából indítható.</p>
-                <p class="note mt-2">Névjegy: <span class="mono">{{ config('dokypanel.panel_host') }}</span> · internetkapcsolat nélkül csak egy „Nincs kapcsolat” képernyő jelenik meg, a panel adatai nem tárolódnak az eszközön.</p>
+                <details class="pwa-details" data-pwa-ios hidden>
+                    <summary>Telepítés iPhone / iPad készülékre</summary>
+                    <p>Nyisd meg Safariban, érintsd meg a <strong>Megosztás</strong> gombot (négyzet felfelé nyíllal), majd válaszd a <strong>Főképernyőhöz adás</strong> pontot.</p>
+                </details>
+                <details class="pwa-details">
+                    <summary>Névjegy és offline működés</summary>
+                    <p>Névjegy: <span class="mono">{{ config('dokypanel.panel_host') }}</span> · internetkapcsolat nélkül csak egy „Nincs kapcsolat” képernyő jelenik meg, a panel adatai nem tárolódnak az eszközön.</p>
+                </details>
             </div>
         </div>
         <div class="card">
