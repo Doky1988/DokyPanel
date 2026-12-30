@@ -36,7 +36,7 @@
         <pre class="support-package" id="support-package" tabindex="0">{{ $supportPackage }}</pre>
         <p class="note mt-2 mb-0">Mentsd el a kulcsot <span class="mono">dokypanel-support.key</span> néven, majd állítsd be a jogosultságot: <span class="mono">chmod 600 dokypanel-support.key</span>. A csomagban lévő gazdaqsort mentsd <span class="mono">dokypanel-support_known_hosts</span> néven ugyanabba a mappába: a megadott <span class="mono">ssh</span> parancs csak ezt a rögzített hostkulcsot fogadja el.</p>
         <div class="btn-row">
-            <a class="btn" href="{{ route('settings.index') }}#tamogatas"><svg class="ic"><use href="#i-sliders"></use></svg>Beállítások és állapot</a>
+            <a class="btn" href="{{ route('settings.index', ['tab' => 'tamogatas']) }}"><svg class="ic"><use href="#i-sliders"></use></svg>Beállítások és állapot</a>
         </div>
     </div>
 </div>

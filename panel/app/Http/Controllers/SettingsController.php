@@ -28,6 +28,8 @@ use Illuminate\View\View;
 
 class SettingsController extends Controller
 {
+    private const TABS = ['fiok', 'biztonsag', 'alkalmazas', 'rendszer', 'tamogatas'];
+
     public function index(Request $request, AgentClient $agent): View
     {
         return $this->settingsView($request, $agent);
@@ -83,8 +85,14 @@ class SettingsController extends Controller
         }
         $support = is_array($support) ? $support : null;
 
+        $activeTab = (string) $request->query('tab', 'fiok');
+        if (! in_array($activeTab, self::TABS, true)) {
+            $activeTab = 'fiok';
+        }
+
         return view('settings.index', [
             'user' => $user,
+            'activeTab' => $activeTab,
             'setup' => $setup,
             'newRecoveryCodes' => $request->session()->get('new_recovery_codes'),
             'trustedDevices' => $trustedDevices,
@@ -130,7 +138,7 @@ class SettingsController extends Controller
         try {
             $res = $agent->supportStart($mode, (int) $data['duration_hours']);
         } catch (AgentException $e) {
-            return redirect()->route('settings.index')
+            return $this->settingsRedirect($request)
                 ->withInput($request->only('mode', 'duration_hours', 'confirm_fix'))
                 ->with('error', 'A támogatási hozzáférés nem indítható el: '.$e->getMessage());
         }
@@ -138,7 +146,7 @@ class SettingsController extends Controller
         $support = is_array($res['support'] ?? null) ? $res['support'] : null;
         $privateKey = (string) ($res['private_key'] ?? '');
         if (! $support || empty($support['active']) || $privateKey === '') {
-            return redirect()->route('settings.index')
+            return $this->settingsRedirect($request)
                 ->with('error', 'Az agent hiányos választ adott a támogatási hozzáférés indításakor.');
         }
 
@@ -160,7 +168,7 @@ class SettingsController extends Controller
         } catch (AgentException $e) {
             AuditLogger::log('settings.support.stop', 'Hiba', mb_substr($e->getMessage(), 0, 500));
 
-            return redirect()->route('settings.index')
+            return $this->settingsRedirect($request)
                 ->with('error', 'A támogatási hozzáférés megszakítása sikertelen: '.$e->getMessage());
         }
 
@@ -174,14 +182,14 @@ class SettingsController extends Controller
                 AuditLogger::log('settings.support.stop', 'Megszakítva', 'Azonnali megszakítás a panelről.');
             }
 
-            return redirect()->route('settings.index')
+            return $this->settingsRedirect($request)
                 ->with('success', 'A támogatási hozzáférés megszakítva. A kulcs és a sudo-engedély azonnal törlődött, az aktív kapcsolatok lezárultak.');
         }
 
         // Mindig GET-es oldalra irányítunk vissza: a támogatás indítása POST
         // válaszként jeleníti meg a kulcsot, ezért a back() a POST-os címre
         // vinne vissza, ami 405 Method Not Allowed hibát okozna.
-        return redirect()->route('settings.index')
+        return $this->settingsRedirect($request)
             ->with('warning', 'Jelenleg nincs aktív támogatási munkamenet.');
     }
 
@@ -211,6 +219,13 @@ class SettingsController extends Controller
                 : '',
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             ->header('Pragma', 'no-cache');
+    }
+
+    private function settingsRedirect(Request $request): RedirectResponse
+    {
+        $tab = (string) $request->input('tab', '');
+
+        return redirect()->route('settings.index', in_array($tab, self::TABS, true) ? ['tab' => $tab] : []);
     }
 
     private function qrSvg(string $data): string
@@ -256,7 +271,7 @@ class SettingsController extends Controller
         $request->session()->regenerate();
         AuditLogger::log('settings.password_changed', $user->email);
 
-        return redirect()->route('settings.index')->with('success', 'A jelszó megváltozott.');
+        return $this->settingsRedirect($request)->with('success', 'A jelszó megváltozott.');
     }
 
     public function updateEmail(Request $request): RedirectResponse
@@ -282,7 +297,7 @@ class SettingsController extends Controller
 
         AuditLogger::log('settings.email_changed', $user->email, 'Korábbi cím: '.$old);
 
-        return redirect()->route('settings.index')->with('success', 'A belépési e-mail cím megváltozott. Mostantól ezzel az e-mail címmel jelentkezhetsz be.');
+        return $this->settingsRedirect($request)->with('success', 'A belépési e-mail cím megváltozott. Mostantól ezzel az e-mail címmel jelentkezhetsz be.');
     }
 
     public function totpInit(Request $request): RedirectResponse
@@ -290,14 +305,14 @@ class SettingsController extends Controller
         $this->requirePassword($request, 'totp_init');
         $request->session()->put('totp_setup_secret', Totp::generateSecret());
 
-        return redirect()->route('settings.index')->with('success', 'Olvasd be a QR-kódot a hitelesítő alkalmazásba, majd írd be az ott megjelenő 6 jegyű kódot.');
+        return $this->settingsRedirect($request)->with('success', 'Olvasd be a QR-kódot a hitelesítő alkalmazásba, majd írd be az ott megjelenő 6 jegyű kódot.');
     }
 
     public function totpCancel(Request $request): RedirectResponse
     {
         $request->session()->forget('totp_setup_secret');
 
-        return redirect()->route('settings.index');
+        return $this->settingsRedirect($request);
     }
 
     public function totpEnable(Request $request): RedirectResponse
@@ -305,7 +320,7 @@ class SettingsController extends Controller
         $data = $request->validateWithBag('totp_enable', ['code' => ['required', 'string', 'max:12']]);
         $secret = (string) $request->session()->get('totp_setup_secret');
         if ($secret === '') {
-            return redirect()->route('settings.index')->with('error', 'Nincs folyamatban lévő kétfaktoros beállítás.');
+            return $this->settingsRedirect($request)->with('error', 'Nincs folyamatban lévő kétfaktoros beállítás.');
         }
 
         $user = $request->user();
@@ -333,7 +348,7 @@ class SettingsController extends Controller
         $request->session()->flash('new_recovery_codes', $plainCodes);
         AuditLogger::log('settings.2fa_enabled', $user->email);
 
-        return redirect()->route('settings.index')->with('success', 'A kétfaktoros hitelesítés bekapcsolva. Őrizd meg a helyreállítási kódokat!');
+        return $this->settingsRedirect($request)->with('success', 'A kétfaktoros hitelesítés bekapcsolva. Őrizd meg a helyreállítási kódokat!');
     }
 
     public function totpDisable(Request $request): RedirectResponse
@@ -351,7 +366,7 @@ class SettingsController extends Controller
         $request->session()->forget(['totp_setup_secret', 'new_recovery_codes', '2fa_state']);
         AuditLogger::log('settings.2fa_disabled', $user->email);
 
-        return redirect()->route('settings.index')->with('success', 'A kétfaktoros hitelesítés kikapcsolva.');
+        return $this->settingsRedirect($request)->with('success', 'A kétfaktoros hitelesítés kikapcsolva.');
     }
 
     public function recoveryCodes(Request $request): RedirectResponse
@@ -359,7 +374,7 @@ class SettingsController extends Controller
         $this->requirePassword($request, 'totp_recovery');
         $user = $request->user();
         if (! $user->hasTwoFactor()) {
-            return redirect()->route('settings.index')->with('error', 'A kétfaktoros hitelesítés nincs bekapcsolva.');
+            return $this->settingsRedirect($request)->with('error', 'A kétfaktoros hitelesítés nincs bekapcsolva.');
         }
         $plainCodes = Totp::recoveryCodes();
         $hashed = array_map(fn ($c) => password_hash(str_replace('-', '', $c), PASSWORD_BCRYPT), $plainCodes);
@@ -371,7 +386,7 @@ class SettingsController extends Controller
         $request->session()->flash('new_recovery_codes', $plainCodes);
         AuditLogger::log('settings.recovery_codes_regenerated', $user->email);
 
-        return redirect()->route('settings.index')->with('success', 'Új helyreállítási kódok generálva. A korábbiak érvénytelenek.');
+        return $this->settingsRedirect($request)->with('success', 'Új helyreállítási kódok generálva. A korábbiak érvénytelenek.');
     }
 
     public function revokeTrustedDevice(Request $request, TrustedDevice $device): RedirectResponse
@@ -387,7 +402,7 @@ class SettingsController extends Controller
         }
         AuditLogger::log('settings.trusted_device.revoked', $user->email, $label);
 
-        return redirect()->route('settings.index')->with('success', 'A megbízható eszköz visszavonva.');
+        return $this->settingsRedirect($request)->with('success', 'A megbízható eszköz visszavonva.');
     }
 
     public function revokeAllTrustedDevices(Request $request): RedirectResponse
@@ -397,7 +412,7 @@ class SettingsController extends Controller
         TrustedDevices::revokeAll($user);
         AuditLogger::log('settings.trusted_devices.revoked_all', $user->email, $count.' eszköz');
 
-        return redirect()->route('settings.index')->with('success', $count > 0
+        return $this->settingsRedirect($request)->with('success', $count > 0
             ? 'Minden megbízható eszköz visszavonva.'
             : 'Jelenleg nem volt visszavonható megbízható eszköz.');
     }

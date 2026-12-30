@@ -164,6 +164,140 @@
     });
   }
 
+  // Gyorskereső: oldalak és beállítási szekciók közötti navigációhoz.
+  var searchDialog = document.querySelector('[data-search-dialog]');
+  var searchInput = document.querySelector('[data-search-input]');
+  var searchResults = document.querySelector('[data-search-results]');
+  var searchIndexEl = document.getElementById('dp-search-index');
+  var searchItems = [];
+  if (searchIndexEl) {
+    try { searchItems = JSON.parse(searchIndexEl.textContent || '[]'); } catch (e) { searchItems = []; }
+  }
+  var searchMatches = [];
+  var searchActive = 0;
+
+  function normalizeSearch(value) {
+    var text = (value || '').toLowerCase();
+    if (text.normalize) {
+      text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return text;
+  }
+
+  function updateSearchActive() {
+    if (!searchResults) {
+      return;
+    }
+    var items = searchResults.querySelectorAll('.search-item');
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.toggle('active', i === searchActive);
+    }
+    if (items[searchActive]) {
+      items[searchActive].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function renderSearch(query) {
+    if (!searchResults) {
+      return;
+    }
+    var needle = normalizeSearch(query).trim();
+    var tokens = needle ? needle.split(/\s+/) : [];
+    searchMatches = searchItems.filter(function (item) {
+      if (!tokens.length) {
+        return true;
+      }
+      var haystack = normalizeSearch([item.label, item.group, item.keywords].join(' '));
+      return tokens.every(function (token) { return haystack.indexOf(token) !== -1; });
+    }).slice(0, 20);
+    searchActive = 0;
+    searchResults.innerHTML = '';
+    if (!searchMatches.length) {
+      var empty = document.createElement('div');
+      empty.className = 'search-empty';
+      empty.textContent = 'Nincs találat. Próbáld más szóval, például: jelszó, mentés, tanúsítvány.';
+      searchResults.appendChild(empty);
+      return;
+    }
+    searchMatches.forEach(function (item, index) {
+      var link = document.createElement('a');
+      link.className = 'search-item' + (index === 0 ? ' active' : '');
+      link.href = item.url;
+      link.setAttribute('role', 'option');
+      var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('class', 'ic');
+      var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#' + item.icon);
+      icon.appendChild(use);
+      var label = document.createElement('span');
+      label.textContent = item.label;
+      var group = document.createElement('small');
+      group.textContent = item.group;
+      link.appendChild(icon);
+      link.appendChild(label);
+      link.appendChild(group);
+      searchResults.appendChild(link);
+    });
+  }
+
+  function openSearch() {
+    if (!searchDialog || !searchInput) {
+      return;
+    }
+    searchDialog.hidden = false;
+    document.body.classList.add('search-open');
+    searchInput.value = '';
+    renderSearch('');
+    window.setTimeout(function () { searchInput.focus(); }, 0);
+  }
+
+  function closeSearch() {
+    if (!searchDialog) {
+      return;
+    }
+    searchDialog.hidden = true;
+    document.body.classList.remove('search-open');
+  }
+
+  if (searchDialog && searchInput) {
+    document.querySelectorAll('[data-search-open]').forEach(function (button) {
+      button.addEventListener('click', openSearch);
+    });
+    searchInput.addEventListener('input', function () {
+      renderSearch(searchInput.value);
+    });
+    searchDialog.addEventListener('click', function (event) {
+      if (event.target === searchDialog) {
+        closeSearch();
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        openSearch();
+        return;
+      }
+      if (searchDialog.hidden) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSearch();
+      } else if (event.key === 'ArrowDown' && searchMatches.length) {
+        event.preventDefault();
+        searchActive = (searchActive + 1) % searchMatches.length;
+        updateSearchActive();
+      } else if (event.key === 'ArrowUp' && searchMatches.length) {
+        event.preventDefault();
+        searchActive = (searchActive - 1 + searchMatches.length) % searchMatches.length;
+        updateSearchActive();
+      } else if (event.key === 'Enter' && searchMatches[searchActive]) {
+        event.preventDefault();
+        window.location.href = searchMatches[searchActive].url;
+      }
+    });
+  }
+
   // Karbantartási feladat (frissítés) állapotának figyelése a Rendszerállapot oldalon
   var jobPoll = document.querySelector('[data-job-poll]');
   if (jobPoll) {

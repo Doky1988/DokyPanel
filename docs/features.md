@@ -5,7 +5,8 @@ Az alábbiakban azok a funkciók szerepelnek, amelyeket a panel használata köz
 
 ## Kezelőfelület
 
-- A felület magyar nyelvű, és telefonon is használható.
+- A felület magyar nyelvű, és telefonon is használható. A menü tetején lévő gyorskereső
+  (Ctrl+K) segít megtalálni az oldalakat és a beállítási részeket.
 - Belépés e-mail címmel és jelszóval. Kétfaktoros hitelesítés (TOTP) és helyreállítási kódok
   kapcsolhatók be. „Emlékezz rám” esetén a 2FA-val megerősített eszköz 30 napig megbízható marad,
   a Beállításokban pedig látható és visszavonható.
@@ -15,8 +16,8 @@ Az alábbiakban azok a funkciók szerepelnek, amelyeket a panel használata köz
   frissítési információk vannak.
 - A naplók oldalon a műveletek naplója kereshető, a rendszernaplók pedig szolgáltatásonként
   olvashatók.
-- A Beállításokban módosítható a belépési e-mail cím és a jelszó, kezelhető a 2FA, telepíthető a
-  webalkalmazás, és innen nyitható a támogatási hozzáférés is.
+- A Beállítások füles felépítésű: külön része van a fióknak, a biztonságnak, a mobilalkalmazásnak,
+  a rendszerinformációknak és a támogatási hozzáférésnek.
 - Az űrlapok mobilbarát panelen nyílnak meg, hiba esetén a mező mellett magyar hibaüzenet jelenik meg.
 
 ## Weboldalak és domainek

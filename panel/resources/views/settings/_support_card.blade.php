@@ -92,6 +92,7 @@
             <div class="divider"></div>
             <form method="POST" action="{{ route('settings.support.stop') }}" class="support-stop-form">
                 @csrf
+                <input type="hidden" name="tab" value="tamogatas">
                 <button type="submit" class="btn danger"><svg class="ic"><use href="#i-stop"></use></svg>Támogatás megszakítása</button>
                 <span class="note">Azonnali visszavonás, jelszó nélkül.</span>
             </form>
@@ -126,6 +127,7 @@
 
             <form method="POST" action="{{ route('settings.support.start') }}" autocomplete="off" data-submit-once data-support-start-form>
                 @csrf
+                <input type="hidden" name="tab" value="tamogatas">
                 <div class="field">
                     <span class="label">Mód</span>
                     <div class="support-options">

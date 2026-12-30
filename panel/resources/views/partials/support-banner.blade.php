@@ -21,9 +21,10 @@
         <span>· hátralévő idő: <strong class="mono" data-support-countdown data-seconds="{{ $remaining }}">{{ SupportAccess::countdown($remaining) }}</strong></span>
     </div>
     <div class="support-banner-actions">
-        <a class="btn sm" href="{{ route('settings.index') }}#tamogatas">Részletek</a>
+        <a class="btn sm" href="{{ route('settings.index', ['tab' => 'tamogatas']) }}">Részletek</a>
         <form method="POST" action="{{ route('settings.support.stop') }}">
             @csrf
+            <input type="hidden" name="tab" value="tamogatas">
             <button type="submit" class="btn sm danger"><svg class="ic"><use href="#i-stop"></use></svg>Megszakítás</button>
         </form>
     </div>

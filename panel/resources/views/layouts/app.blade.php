@@ -24,6 +24,26 @@
     $statusTitle = $agentOk
         ? ($allActive ? 'Minden szolgáltatás fut' : ($topbar['active'] ?? 0).' / '.($topbar['total'] ?? 0).' szolgáltatás fut')
         : 'Agent offline';
+    $searchItems = [
+        ['label' => 'Áttekintés', 'url' => route('dashboard'), 'group' => 'Oldalak', 'icon' => 'i-dashboard', 'keywords' => 'főoldal dashboard állapot kezdőoldal'],
+        ['label' => 'Weboldalak', 'url' => route('sites.index'), 'group' => 'Tárhely', 'icon' => 'i-globe', 'keywords' => 'site domain weboldal tárhely ssl tanúsítvány'],
+        ['label' => 'Adatbázisok', 'url' => route('databases.index'), 'group' => 'Tárhely', 'icon' => 'i-database', 'keywords' => 'database mysql mariadb phpmyadmin sql adatbázis'],
+        ['label' => 'DNS zónák', 'url' => route('dns.index'), 'group' => 'Tárhely', 'icon' => 'i-dns', 'keywords' => 'dns domain zóna rekord bind mx txt'],
+        ['label' => 'Levelezés', 'url' => route('mail.index'), 'group' => 'Tárhely', 'icon' => 'i-mail', 'keywords' => 'mail email levelezés postafiók domain dkim spf dmarc'],
+        ['label' => 'FTP fiókok', 'url' => route('ftp.index'), 'group' => 'Tárhely', 'icon' => 'i-folder', 'keywords' => 'ftp ftps fiók fájl'],
+        ['label' => 'Tűzfal', 'url' => route('firewall.index'), 'group' => 'Biztonság', 'icon' => 'i-firewall', 'keywords' => 'firewall ufw port szabály biztonság'],
+        ['label' => 'Tanúsítványok', 'url' => route('certs.index'), 'group' => 'Biztonság', 'icon' => 'i-shield-check', 'keywords' => 'ssl https tanúsítvány cert letencrypt let’s encrypt'],
+        ['label' => 'Rendszerállapot', 'url' => route('system.index'), 'group' => 'Üzemeltetés', 'icon' => 'i-activity', 'keywords' => 'állapot biztonság frissítés fail2ban laravel verzió'],
+        ['label' => 'Szolgáltatások', 'url' => route('services.index'), 'group' => 'Üzemeltetés', 'icon' => 'i-server', 'keywords' => 'service apache php mariadb postfix dovecot szolgáltatás'],
+        ['label' => 'Biztonsági mentés', 'url' => route('backup.index'), 'group' => 'Üzemeltetés', 'icon' => 'i-archive', 'keywords' => 'backup mentés visszaállítás restore'],
+        ['label' => 'Karbantartás', 'url' => route('maintenance.index'), 'group' => 'Üzemeltetés', 'icon' => 'i-wrench', 'keywords' => 'maintenance karbantartás frissítés automatikus csomagok'],
+        ['label' => 'Naplók', 'url' => route('audit.index'), 'group' => 'Üzemeltetés', 'icon' => 'i-file', 'keywords' => 'log audit napló műveletek rendszernapló'],
+        ['label' => 'Beállítások – Fiók', 'url' => route('settings.index', ['tab' => 'fiok']), 'group' => 'Beállítások', 'icon' => 'i-user', 'keywords' => 'fiók profil e-mail cím jelszó munkamenet kijelentkezés'],
+        ['label' => 'Beállítások – Biztonság', 'url' => route('settings.index', ['tab' => 'biztonsag']), 'group' => 'Beállítások', 'icon' => 'i-lock', 'keywords' => '2fa kétfaktor hitelesítés jelszó megbízható eszköz helyreállítási kód recovery'],
+        ['label' => 'Beállítások – Alkalmazás', 'url' => route('settings.index', ['tab' => 'alkalmazas']), 'group' => 'Beállítások', 'icon' => 'i-install', 'keywords' => 'pwa mobil alkalmazás telepítés telefon asztali'],
+        ['label' => 'Beállítások – Rendszer', 'url' => route('settings.index', ['tab' => 'rendszer']), 'group' => 'Beállítások', 'icon' => 'i-server', 'keywords' => 'verzió php laravel agent környezet rendszer'],
+        ['label' => 'Beállítások – Támogatás', 'url' => route('settings.index', ['tab' => 'tamogatas']), 'group' => 'Beállítások', 'icon' => 'i-key', 'keywords' => 'support támogatás ssh ideiglenes hozzáférés'],
+    ];
 @endphp
 <div class="app">
     <aside class="sidebar" id="sidebar" aria-label="Oldalsó menü">
@@ -39,6 +59,9 @@
                 <svg class="ic"><use href="#i-x"></use></svg>
             </button>
         </div>
+        <button type="button" class="nav-search" data-search-open aria-label="Keresés a menüben" title="Keresés (Ctrl K)">
+            <svg class="ic"><use href="#i-search"></use></svg><span>Keresés…</span><kbd>Ctrl K</kbd>
+        </button>
         <nav aria-label="Fő navigáció">
             <a class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" title="Áttekintés">
                 <svg class="ic"><use href="#i-dashboard"></use></svg><span class="nav-text">Áttekintés</span>
@@ -114,6 +137,9 @@
                 <div class="sub">@yield('subtitle')</div>
             </div>
             <div class="topbar-right">
+                <button type="button" class="icon-btn topbar-search" data-search-open aria-label="Keresés" title="Keresés">
+                    <svg class="ic"><use href="#i-search"></use></svg>
+                </button>
                 @if ($agentOk)
                     @if ($allActive)
                         <div class="pill success" title="{{ $statusTitle }}"><span class="status-dot"></span><span class="pill-text">{{ $statusTitle }}</span></div>
@@ -182,6 +208,18 @@
         </main>
     </div>
 </div>
+<div class="search-overlay" data-search-dialog hidden>
+    <div class="search-modal" role="dialog" aria-modal="true" aria-label="Keresés a DokyPanel felületén">
+        <div class="search-input-wrap">
+            <svg class="ic"><use href="#i-search"></use></svg>
+            <input type="search" id="dp-search-input" placeholder="Keress oldalt, beállítást vagy műveletet…" autocomplete="off" spellcheck="false" aria-label="Keresés" data-search-input>
+            <kbd>Esc</kbd>
+        </div>
+        <div class="search-results" data-search-results role="listbox" aria-label="Keresési találatok"></div>
+        <div class="search-foot"><span><b>↑ ↓</b> választás</span><span><b>Enter</b> megnyitás</span><span><b>Esc</b> bezárás</span></div>
+    </div>
+</div>
+<script type="application/json" id="dp-search-index">{!! json_encode($searchItems, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script src="{{ asset('js/dokypanel.js') }}?v={{ filemtime(public_path('js/dokypanel.js')) }}" defer></script>
 </body>
 </html>
