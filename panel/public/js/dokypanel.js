@@ -14,6 +14,26 @@
     }, 1800);
   }
 
+  function openHashDetails() {
+    if (!window.location.hash) {
+      return;
+    }
+    var target = document.getElementById(window.location.hash.slice(1));
+    if (!target) {
+      return;
+    }
+    var el = target;
+    while (el && el !== document.body) {
+      if (el.tagName === 'DETAILS') {
+        el.open = true;
+      }
+      el = el.parentElement;
+    }
+  }
+
+  window.addEventListener('hashchange', openHashDetails);
+  openHashDetails();
+
   // Mobile navigation drawer
   var body = document.body;
   var toggle = document.getElementById('nav-toggle');

@@ -49,6 +49,80 @@
         : [];
     $goOutdated = $go !== null && ! empty($go['outdated']);
     $goUnknown = $go !== null && (empty($go['reachable']) || ! empty($go['error']));
+
+    $securityWarnings = 0;
+    if (! $fw['enabled']) { $securityWarnings++; }
+    if (! $f2bOk) { $securityWarnings++; }
+    if (! $twoFactorEnabled) { $securityWarnings++; }
+    if ($rootLogin === 'yes') { $securityWarnings++; }
+    if ($pwAuth === 'yes') { $securityWarnings++; }
+    if ($reboot) { $securityWarnings++; }
+    if ($backupStale) { $securityWarnings++; }
+
+    $tasks = [];
+    if ($reboot) {
+        $tasks[] = [
+            'tone' => 'amber', 'icon' => 'i-zap', 'action' => 'reboot',
+            'title' => 'Újraindítás szükséges',
+            'desc' => 'Kernel vagy rendszerfrissítés után a rendszer újraindítást kér. A szerver nem indul újra magától.',
+            'label' => 'Újraindítás most',
+        ];
+    }
+    if ((int) ($updates['total'] ?? 0) > 0) {
+        $tasks[] = [
+            'tone' => ((int) ($updates['security'] ?? 0) > 0) ? 'amber' : 'blue',
+            'icon' => 'i-refresh', 'action' => 'anchor', 'href' => '#system-updates',
+            'title' => (int) $updates['total'].' csomagfrissítés érhető el',
+            'desc' => ((int) ($updates['security'] ?? 0)).' biztonsági frissítés · a telepítés előtt mentés készül.',
+            'label' => 'Frissítések',
+        ];
+    }
+    if (! $twoFactorEnabled) {
+        $tasks[] = [
+            'tone' => 'amber', 'icon' => 'i-lock', 'action' => 'link',
+            'href' => route('settings.index', ['tab' => 'biztonsag']),
+            'title' => 'Kétfaktoros hitelesítés nincs bekapcsolva',
+            'desc' => 'Ajánlott bekapcsolni a panelbejelentkezés védelméhez.',
+            'label' => 'Beállítások',
+        ];
+    }
+    if (! $fw['enabled']) {
+        $tasks[] = [
+            'tone' => 'rose', 'icon' => 'i-firewall', 'action' => 'link', 'href' => route('firewall.index'),
+            'title' => 'A tűzfal (UFW) ki van kapcsolva',
+            'desc' => 'Jelenleg minden port nyitva lehet. Kapcsold be és ellenőrizd a szabályokat.',
+            'label' => 'Tűzfal',
+        ];
+    }
+    if (! $f2bOk) {
+        $tasks[] = [
+            'tone' => 'amber', 'icon' => 'i-shield', 'action' => 'none',
+            'title' => 'A fail2ban nem ellenőrizhető',
+            'desc' => 'Nincs aktív jail, vagy a szolgáltatás nem válaszol.',
+        ];
+    }
+    if ($rootLogin === 'yes') {
+        $tasks[] = [
+            'tone' => 'amber', 'icon' => 'i-key', 'action' => 'none',
+            'title' => 'SSH root belépés engedélyezve',
+            'desc' => 'A felület csak figyelmeztet, az SSH beállításait nem módosítja.',
+        ];
+    }
+    if ($pwAuth === 'yes') {
+        $tasks[] = [
+            'tone' => 'amber', 'icon' => 'i-shield', 'action' => 'none',
+            'title' => 'SSH jelszavas belépés engedélyezve',
+            'desc' => 'A jelszavas belépést a fail2ban és az erős jelszó védi; kulcsos belépéssel kikapcsolható.',
+        ];
+    }
+    if ($backupStale) {
+        $tasks[] = [
+            'tone' => 'amber', 'icon' => 'i-archive', 'action' => 'link', 'href' => route('backup.index'),
+            'title' => 'Régen készült biztonsági mentés',
+            'desc' => 'Több mint 36 óra telt el az utolsó mentés óta – ellenőrizd a napi mentést.',
+            'label' => 'Mentések',
+        ];
+    }
 @endphp
 
 @section('content')
@@ -155,6 +229,11 @@
 @endif
 <div class="kpi-grid">
     <div class="kpi">
+        <div class="kpi-top"><span class="kpi-label">Biztonsági állapot</span><span class="icon-chip {{ $securityWarnings > 0 ? 'amber' : 'green' }}"><svg class="ic"><use href="#i-shield-check"></use></svg></span></div>
+        <div class="kpi-value">{{ $securityWarnings > 0 ? $securityWarnings.' figyelmeztetés' : 'Rendben' }}</div>
+        <div class="kpi-foot">{{ $securityWarnings > 0 ? 'a részletek lentebb láthatók' : 'nincs nyitott biztonsági teendő' }}</div>
+    </div>
+    <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Szolgáltatások</span><span class="icon-chip {{ $activeCount === count($services) ? 'green' : 'amber' }}"><svg class="ic"><use href="#i-server"></use></svg></span></div>
         <div class="kpi-value">{{ $activeCount }} / {{ count($services) }}</div>
         <div class="kpi-foot">{{ $activeCount === count($services) ? 'minden szolgáltatás fut' : count($services) - $activeCount.' szolgáltatás nem fut' }}</div>
@@ -162,12 +241,7 @@
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Frissítések</span><span class="icon-chip {{ ($updates['security'] ?? 0) > 0 ? 'amber' : 'blue' }}"><svg class="ic"><use href="#i-refresh"></use></svg></span></div>
         <div class="kpi-value">{{ $updates['total'] ?? 0 }}</div>
-        <div class="kpi-foot">{{ $updates['security'] ?? 0 }} biztonsági frissítés</div>
-    </div>
-    <div class="kpi">
-        <div class="kpi-top"><span class="kpi-label">Újraindítás</span><span class="icon-chip {{ $reboot ? 'rose' : 'green' }}"><svg class="ic"><use href="#i-zap"></use></svg></span></div>
-        <div class="kpi-value is-text">{{ $reboot ? 'Szükséges' : 'Nem szükséges' }}</div>
-        <div class="kpi-foot">{{ $reboot ? 'kernel vagy rendszerfrissítés után' : 'a rendszer naprakész' }}</div>
+        <div class="kpi-foot">{{ $updates['security'] ?? 0 }} biztonsági frissítés{{ $reboot ? ' · újraindítás szükséges' : '' }}</div>
     </div>
     <div class="kpi">
         <div class="kpi-top"><span class="kpi-label">Utolsó mentés</span><span class="icon-chip {{ $backupStale ? 'amber' : ($backupPending ? 'blue' : 'green') }}"><svg class="ic"><use href="#i-archive"></use></svg></span></div>
@@ -176,16 +250,58 @@
     </div>
 </div>
 
+<div class="card system-tasks-card">
+    <div class="card-head">
+        <div>
+            <div class="card-title"><svg class="ic"><use href="#i-alert"></use></svg>Teendők</div>
+            <div class="card-sub">Amire érdemes most figyelni</div>
+        </div>
+        <span class="badge {{ count($tasks) > 0 ? 'amber' : 'green' }}">@if (count($tasks) > 0)<span class="dot"></span>{{ count($tasks) }} elem @else<span class="dot"></span>Rendben @endif</span>
+    </div>
+    <div class="card-body tight">
+        @forelse (array_slice($tasks, 0, 4) as $task)
+            <div class="system-task">
+                <span class="icon-chip {{ $task['tone'] }}"><svg class="ic"><use href="#{{ $task['icon'] }}"></use></svg></span>
+                <div class="system-task-main">
+                    <div class="system-task-title">{{ $task['title'] }}</div>
+                    <div class="system-task-desc">{{ $task['desc'] }}</div>
+                </div>
+                @if (($task['action'] ?? '') === 'reboot')
+                    <form method="POST" action="{{ route('system.reboot') }}" class="inline-form" data-submit-once data-confirm="Biztosan újraindítod a szervert most? A panel, a weboldalak és a levelezés néhány percig nem lesz elérhető.">
+                        @csrf
+                        <button type="submit" class="btn sm danger"><svg class="ic"><use href="#i-reload"></use></svg>{{ $task['label'] }}</button>
+                    </form>
+                @elseif (($task['action'] ?? '') === 'anchor')
+                    <a class="btn sm" href="{{ $task['href'] }}">{{ $task['label'] }}</a>
+                @elseif (($task['action'] ?? '') === 'link')
+                    <a class="btn sm" href="{{ $task['href'] }}">{{ $task['label'] }}</a>
+                @endif
+            </div>
+        @empty
+            <div class="system-task-empty">
+                <span class="icon-chip green"><svg class="ic"><use href="#i-check"></use></svg></span>
+                <span>Nincs sürgős teendő. A részletes ellenőrzés a Biztonsági átvizsgálás szekcióban található.</span>
+            </div>
+        @endforelse
+        @if (count($tasks) > 4)
+            <p class="note mt-2 mb-0">További {{ count($tasks) - 4 }} figyelmeztetés a Biztonsági átvizsgálás szekcióban.</p>
+        @endif
+    </div>
+</div>
+
 <div class="grid-main top">
     <div class="stack">
-        <div class="card">
-            <div class="card-head">
-                <div>
+        <details class="card fold-card" id="security-checklist">
+            <summary>
+                <div class="fold-main">
                     <div class="card-title">Biztonsági átvizsgálás</div>
                     <div class="card-sub">Gyors ellenőrzőlista a legfontosabb kockázatokról</div>
                 </div>
-                <span class="icon-chip teal"><svg class="ic"><use href="#i-shield-check"></use></svg></span>
-            </div>
+                <div class="fold-side">
+                    <span class="badge {{ $securityWarnings > 0 ? 'amber' : 'green' }}">@if ($securityWarnings > 0){{ $securityWarnings }} figyelmeztetés @else<span class="dot"></span>Rendben @endif</span>
+                    <svg class="ic fold-chev" aria-hidden="true"><use href="#i-chev"></use></svg>
+                </div>
+            </summary>
             <div class="card-body tight">
                 <div class="check-row">
                     <svg class="ic {{ $fw['enabled'] ? 'check-ok' : 'check-fail' }}"><use href="#i-{{ $fw['enabled'] ? 'check' : 'alert' }}"></use></svg>
@@ -253,12 +369,6 @@
                     <div class="grow">
                         <div class="check-title">{{ $reboot ? 'Újraindítás szükséges' : 'Nem szükséges újraindítás' }}</div>
                         <div class="check-desc">{{ $reboot ? 'A rendszer egy frissítés után újraindítást kér (pl. kernel). A szerver soha nem indul újra magától – ha az időpont megfelelő, itt indíthatod újra.' : 'A legutóbbi frissítésekhez nem kért újraindítást a rendszer.' }}</div>
-                        @if ($reboot)
-                            <form method="POST" action="{{ route('system.reboot') }}" class="mt-2" data-submit-once data-confirm="Biztosan újraindítod a szervert most? A panel, a weboldalak és a levelezés néhány percig nem lesz elérhető.">
-                                @csrf
-                                <button type="submit" class="btn sm danger"><svg class="ic"><use href="#i-reload"></use></svg>Újraindítás most</button>
-                            </form>
-                        @endif
                     </div>
                 </div>
                 <div class="check-row">
@@ -287,9 +397,9 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </details>
 
-        <div class="card">
+        <div class="card" id="system-updates">
             <div class="card-head">
                 <div>
                     <div class="card-title">Frissítések</div>
@@ -618,14 +728,16 @@
             </div>
         </div>
 
-        <div class="card">
-            <div class="card-head">
-                <div>
+        <details class="card fold-card">
+            <summary>
+                <div class="fold-main">
                     <div class="card-title"><svg class="ic"><use href="#i-refresh"></use></svg>Frissítési útmutató</div>
                     <div class="card-sub">Mi történik automatikusan, mihez kell gombnyomás, és mi kézi teendő</div>
                 </div>
-                <span class="icon-chip teal"><svg class="ic"><use href="#i-shield-check"></use></svg></span>
-            </div>
+                <div class="fold-side">
+                    <svg class="ic fold-chev" aria-hidden="true"><use href="#i-chev"></use></svg>
+                </div>
+            </summary>
             <div class="card-body tight">
                 <div class="check-row">
                     <svg class="ic check-ok"><use href="#i-check"></use></svg>
@@ -656,7 +768,7 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </details>
     </div>
 
     <div class="stack">
@@ -725,14 +837,17 @@
         </div>
 
         @php($sitesBase = rtrim((string) config('dokypanel.sites_base', '/var/www'), '/'))
-        <div class="card">
-            <div class="card-head">
-                <div>
+        <details class="card fold-card">
+            <summary>
+                <div class="fold-main">
                     <div class="card-title">Fájlrendszer és útvonalak</div>
                     <div class="card-sub">Fontosabb mappák, ahol a fájlokat találod</div>
                 </div>
-                <span class="icon-chip blue"><svg class="ic"><use href="#i-folder"></use></svg></span>
-            </div>
+                <div class="fold-side">
+                    <span class="icon-chip blue"><svg class="ic"><use href="#i-folder"></use></svg></span>
+                    <svg class="ic fold-chev" aria-hidden="true"><use href="#i-chev"></use></svg>
+                </div>
+            </summary>
             <div class="card-body tight">
                 <div class="kv"><span class="k">Weboldal tartalma</span><span class="v mono break">{{ $sitesBase }}/&lt;domain&gt;/public</span></div>
                 <div class="kv"><span class="k">Weboldal naplói</span><span class="v mono break">{{ $sitesBase }}/&lt;domain&gt;/logs</span></div>
@@ -747,7 +862,7 @@
                 <div class="kv"><span class="k">Apache vhostok</span><span class="v mono break">/etc/apache2/sites-available/dokypanel-*.conf</span></div>
                 <p class="note mt-2 mb-0">A <span class="mono">/var/www/html</span> az Apache alapértelmezett mappája, weboldalakhoz nem tartozik.</p>
             </div>
-        </div>
+        </details>
     </div>
 </div>
 @endif

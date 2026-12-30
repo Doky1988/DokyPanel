@@ -397,6 +397,16 @@ details.restore .restore-box{margin-top:.625rem;padding:.75rem;border:1px solid 
 .cell-restore{min-width:16.5rem}
 .dns-records td[data-label="Név"]{min-width:13rem}
 details.restore label.check{font-size:.75rem}
+.system-tasks-card .card-body{padding-top:.5rem}
+.system-task{display:flex;align-items:flex-start;gap:.625rem;padding:.625rem 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.system-task:last-of-type{border-bottom:none}
+.system-task > .icon-chip{width:1.875rem;height:1.875rem;flex-basis:1.875rem;border-radius:.5625rem}
+.system-task-main{flex:1;min-width:0}
+.system-task-title{font-size:.78125rem;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.system-task-desc{font-size:.71875rem;color:var(--muted);line-height:1.45;margin-top:.125rem;overflow-wrap:anywhere}
+.system-task > .btn,.system-task > form{margin:0;flex:0 0 auto}
+.system-task-empty{display:flex;align-items:center;gap:.625rem;font-size:.78125rem;color:var(--muted);padding:.35rem 0}
+.system-task-empty .icon-chip{width:1.875rem;height:1.875rem;flex-basis:1.875rem;border-radius:.5625rem}
 .check-list{display:flex;flex-direction:column;gap:.5rem}
 .check-row{display:flex;align-items:flex-start;gap:.75rem;padding:.6875rem 0;border-bottom:1px solid var(--line);font-size:.78125rem}
 .check-row:last-child{border-bottom:none}
@@ -691,6 +701,8 @@ body.sheet-open{overflow:hidden}
   .support-package{font-size:.6875rem}
   .support-stop-form .btn{width:100%}
   .support-details summary{min-height:var(--tap)}
+  .system-task > .btn,.system-task > form{width:100%}
+  .system-task > .btn,.system-task > form .btn{width:100%}
   .settings-tabs{margin-bottom:0}
   .settings-tab{min-height:var(--tap);padding:.55rem .8rem}
   .settings-disclosure summary{min-height:var(--tap)}
