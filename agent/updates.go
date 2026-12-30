@@ -608,6 +608,16 @@ func diffPackages(before, after map[string]string) (upgraded, added, removed []s
 	return upgraded, added, removed
 }
 
+func aptUpgradeArgs() []string {
+	return []string{
+		"-y",
+		"--with-new-pkgs",
+		"-o", "Dpkg::Options::=--force-confdef",
+		"-o", "Dpkg::Options::=--force-confold",
+		"upgrade",
+	}
+}
+
 func runPackageUpdates() (map[string]any, error) {
 	if err := os.MkdirAll(updateLogDir, 0750); err != nil {
 		return nil, fmt.Errorf("a naplókönyvtár nem hozható létre: %v", err)
@@ -635,11 +645,8 @@ func runPackageUpdates() (map[string]any, error) {
 		return map[string]any{"output_tail": lastLines(out, 6)}, fmt.Errorf("az apt-get update sikertelen: %s", lastLines(out, 2))
 	}
 
-	logf("== apt-get upgrade (%s)", nowRFC3339())
-	out, err = runCmd(30*time.Minute, "apt-get", "-y",
-		"-o", "Dpkg::Options::=--force-confdef",
-		"-o", "Dpkg::Options::=--force-confold",
-		"upgrade")
+	logf("== apt-get --with-new-pkgs upgrade (%s)", nowRFC3339())
+	out, err = runCmd(30*time.Minute, "apt-get", aptUpgradeArgs()...)
 	logf("%s", out)
 	if err != nil {
 		health := collectHealth()

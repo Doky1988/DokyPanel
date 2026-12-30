@@ -67,9 +67,9 @@ Az alábbiakban azok a funkciók szerepelnek, amelyeket a panel használata köz
   minden használatkor kicserélődik a változatlan lejárati idő mellett.
 - A panel naponta biztonsági mentést készít. A mentésből az adatbázisok, weboldalak, levelezés vagy
   konfigurációk külön-külön is visszaállíthatók.
-- A csomagfrissítések automatikusan települnek, de a szerver nem indul újra magától. A kézi
-  frissítés a Rendszerállapot oldalon indítható, előtte mentés készül, hiba esetén pedig visszaáll az
-  előző állapot.
+- A csomagfrissítések automatikusan települnek, az új függőséget igénylő biztonsági frissítésekkel
+  együtt, de a szerver nem indul újra magától. A kézi frissítés a Rendszerállapot oldalon indítható,
+  előtte mentés készül, hiba esetén pedig visszaáll az előző állapot.
 - A phpMyAdmin és a Roundcube a panelről frissíthető, szintén mentéssel és automatikus
   visszaállítással.
 - A Rendszerállapot oldal mutatja az agentet fordító Go verzióját, jelzi, ha az már nem támogatott,

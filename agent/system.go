@@ -81,9 +81,10 @@ func parseSimulateOutput(out string) UpdateInfo {
 	return updates
 }
 
-// simulateUpgrades runs `apt-get -s upgrade` (no locks, no changes) and parses the result.
+// simulateUpgrades runs `apt-get -s --with-new-pkgs upgrade` (no locks, no changes)
+// and parses the result, matching what the actual package update will do.
 func simulateUpgrades() (UpdateInfo, error) {
-	out, err := runCmd(90*time.Second, "apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade")
+	out, err := runCmd(90*time.Second, "apt-get", "-s", "-o", "Debug::NoLocking=1", "--with-new-pkgs", "upgrade")
 	if err != nil && out == "" {
 		return UpdateInfo{List: []string{}, HeldBack: []string{}}, err
 	}

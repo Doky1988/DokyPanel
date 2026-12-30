@@ -19,6 +19,20 @@ import (
 	"time"
 )
 
+func TestAptUpgradeAllowsNewDependencyPackages(t *testing.T) {
+	args := aptUpgradeArgs()
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "--with-new-pkgs") {
+		t.Fatalf("apt upgrade must allow new dependency packages: %v", args)
+	}
+	if args[len(args)-1] != "upgrade" {
+		t.Fatalf("apt command must end with upgrade: %v", args)
+	}
+	if strings.Contains(joined, "dist-upgrade") || strings.Contains(joined, "autoremove") {
+		t.Fatalf("apt upgrade must not remove packages automatically: %v", args)
+	}
+}
+
 func TestCompareVersionsAndMajor(t *testing.T) {
 	cases := []struct {
 		a, b string

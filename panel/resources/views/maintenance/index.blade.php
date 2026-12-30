@@ -185,7 +185,7 @@
                             <span class="badge amber mono">{{ $pkg }}</span>
                         @endforeach
                     </div>
-                    <p class="note mt-2 mb-0">Ezeket az <span class="mono">apt-get upgrade</span> nem telepíti magától (pl. új függőség vagy csomageltávolítás kellene hozzá). A karbantartás soha nem futtat <span class="mono">dist-upgrade</span>-et – ha telepíteni szeretnéd őket, tudatosan, SSH-ból: <span class="mono">apt-get dist-upgrade</span>.</p>
+                    <p class="note mt-2 mb-0">A karbantartás <span class="mono">--with-new-pkgs</span> módban frissít, így az új függőséget igénylő csomagok is települnek. Ami mégis visszamarad, ahhoz csomageltávolítás vagy kézi döntés kellene; a karbantartás soha nem futtat <span class="mono">dist-upgrade</span>-et. Ilyenkor tudatosan, SSH-ból: <span class="mono">apt-get dist-upgrade</span>.</p>
                 @endif
                 <p class="note mt-2 mb-0"><a class="link" href="{{ route('system.index') }}">Rendszerállapot és kézi frissítés <svg class="ic ic-sm"><use href="#i-arrow"></use></svg></a></p>
             </div>
