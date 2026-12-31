@@ -232,6 +232,60 @@ apply_clamav_tuning() {
     rm -f "$tmp"
 }
 
+# A ClamAV frissítő daemon mellett a külön "once" egységek ugyanarra a
+# naplófájlra kérnek zárolást, ezért bootkor ütközhetnek. Csak ezeket
+# kapcsoljuk ki; a védelmet adó clamav-daemon és clamav-freshclam megmarad.
+disable_clamav_freshclam_once() {
+    systemctl disable --now \
+        clamav-freshclam-once.timer clamav-freshclam-once.service >>"$LOG_FILE" 2>&1 || true
+}
+
+clamav_database_present() {
+    local db
+    for db in main.cvd main.cld daily.cvd daily.cld; do
+        [[ -f "/var/lib/clamav/${db}" ]] && return 0
+    done
+    return 1
+}
+
+# A ClamAV daemon és a frissítő legyen enabled, és ha van szignatúra-adatbázis,
+# aktívan fusson. Ha friss telepítésnél még nincs adatbázis, egyszeri
+# letöltéssel pótoljuk, hogy a daemon már az első rebootkor elindulhasson.
+ensure_clamav_services_enabled() {
+    apt_installed clamav-daemon || return 0
+    disable_clamav_freshclam_once
+    systemctl enable clamav-freshclam clamav-daemon >>"$LOG_FILE" 2>&1 \
+        || warn "A ClamAV szolgáltatások engedélyezése sikertelen"
+
+    if ! systemctl is-active --quiet clamav-freshclam 2>/dev/null; then
+        systemctl start clamav-freshclam >>"$LOG_FILE" 2>&1 \
+            || warn "A clamav-freshclam indítása sikertelen"
+    fi
+
+    if ! clamav_database_present; then
+        # A frissítő daemon zárolja a naplófájlt, ezért az egyszeri letöltés
+        # idejére leállítjuk, majd utána újraindítjuk.
+        systemctl stop clamav-freshclam >>"$LOG_FILE" 2>&1 || true
+        if command -v freshclam >/dev/null 2>&1; then
+            log "ClamAV szignatúra-adatbázis letöltése"
+            if ! timeout 300 freshclam --quiet >>"$LOG_FILE" 2>&1; then
+                warn "A ClamAV szignatúra-adatbázis letöltése nem sikerült; a frissítő később újrapróbálja"
+            fi
+        fi
+        systemctl start clamav-freshclam >>"$LOG_FILE" 2>&1 \
+            || warn "A clamav-freshclam indítása sikertelen"
+    fi
+
+    if clamav_database_present; then
+        if ! systemctl is-active --quiet clamav-daemon 2>/dev/null; then
+            systemctl start clamav-daemon >>"$LOG_FILE" 2>&1 \
+                || warn "A clamav-daemon indítása sikertelen"
+        fi
+    else
+        warn "A ClamAV szignatúra-adatbázis még nincs meg; a clamav-daemon a letöltés után indítható"
+    fi
+}
+
 # A helyi Postfix ne legyen nyílt relay a weboldalak/unprivileged folyamatok felé.
 # A karbantartási leveleket az agent rootként a sendmail wrapperen keresztül adja fel.
 apply_postfix_local_hardening() {
@@ -732,6 +786,7 @@ apply_existing_update_migrations() {
     apply_existing_memory_tuning
     apply_existing_security_hardening
     apply_existing_mail_quota_config
+    ensure_clamav_services_enabled
     apply_serial_getty_fix
 }
 

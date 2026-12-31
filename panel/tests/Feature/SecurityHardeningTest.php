@@ -221,6 +221,29 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContainsString('swap file size in MB, "auto"', $installer);
     }
 
+    public function test_installer_disables_conflicting_clamav_freshclam_once_units(): void
+    {
+        $common = file_get_contents(base_path('../installer/lib/common.sh'));
+        $stack = file_get_contents(base_path('../installer/lib/stack.sh'));
+
+        foreach ([
+            'disable_clamav_freshclam_once()',
+            'clamav-freshclam-once.timer clamav-freshclam-once.service',
+            'ensure_clamav_services_enabled()',
+            'systemctl enable clamav-freshclam clamav-daemon',
+            'timeout 300 freshclam --quiet',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $common);
+        }
+        $this->assertMatchesRegularExpression(
+            '/apply_existing_update_migrations\(\)\s*\{[^}]*ensure_clamav_services_enabled/s',
+            $common
+        );
+        $this->assertStringContainsString('ensure_clamav_services_enabled', $stack);
+        $this->assertStringNotContainsString('systemctl disable --now clamav-daemon', $common);
+        $this->assertStringNotContainsString('systemctl disable --now clamav-freshclam ', $common);
+    }
+
     public function test_self_update_uses_maintenance_mode_and_preserves_the_flag(): void
     {
         $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
@@ -541,7 +564,7 @@ class SecurityHardeningTest extends TestCase
         $selfupdate = file_get_contents(base_path('../agent/selfupdate.sh'));
 
         $this->assertStringContainsString('apply_existing_update_migrations()', $common);
-        $this->assertStringContainsString("apply_existing_memory_tuning\n    apply_existing_security_hardening\n    apply_existing_mail_quota_config\n    apply_serial_getty_fix", $common);
+        $this->assertStringContainsString("apply_existing_memory_tuning\n    apply_existing_security_hardening\n    apply_existing_mail_quota_config\n    ensure_clamav_services_enabled\n    apply_serial_getty_fix", $common);
         $this->assertStringContainsString('apply_serial_getty_fix()', $common);
         $this->assertStringContainsString('serial-getty@ttyS0.service', $common);
         $this->assertStringContainsString('failed to get terminal attributes', $common);

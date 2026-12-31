@@ -212,18 +212,10 @@ EOF
 
     # ---------- ClamAV ----------
     apply_clamav_tuning
-    if [[ -f /var/lib/clamav/main.cvd || -f /var/lib/clamav/daily.cvd ]]; then
-        log "ClamAV démon engedélyezése (szignatúra-adatbázis megvan)"
-        systemctl enable --now clamav-daemon >>"$LOG_FILE" 2>&1 || warn "clamav-daemon indítási probléma"
-    else
-        warn "ClamAV szignatúra még nincs letöltve; a clamav-daemon később indítható."
-    fi
+    ensure_clamav_services_enabled
 
     # ---------- Egyéb szolgáltatások ----------
-    run_quiet systemctl enable --now redis-server rspamd clamav-freshclam
-    # A vírusadatbázist a clamav-freshclam daemon frissíti; a külön "once" timer
-    # ugyanazt a naplófájlt zárolná, ezért kikapcsoljuk (hibás systemd unitot okozna).
-    run_quiet systemctl disable --now clamav-freshclam-once.timer || true
+    run_quiet systemctl enable --now redis-server rspamd
     run_quiet systemctl restart rspamd
     run_quiet systemctl restart dovecot
 
